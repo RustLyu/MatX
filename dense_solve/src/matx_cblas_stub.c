@@ -1,4 +1,5 @@
 ﻿#include "matx/matx_dense_solve.h"
+#include "matx/matx_func.h"
 #include "matx/matx_log.h"
 #include "matx/matx_types_internal.h"
 
@@ -2140,256 +2141,150 @@ static matx_status_t ss_cond_dense_z_i8(const matx_alloc_t* alloc, const matx_de
     return MATX_OK;
 }
 
-// ---- Multi-RHS dense solve (DGETRS with nrhs > 1) ----
-
-static matx_status_t ss_solve_dense_mrhs_d_i8(const matx_alloc_t* alloc,
-                                              const matx_factor_dense_d_i8_t* F,
-                                              const matx_dense_d_i8_t B,
-                                              matx_dense_d_i8_t* X)
+// LAPACK uses one layout for both the factor and all right-hand sides.
+// Preserve the caller's RHS layout in the returned solution.
+static matx_status_t ss_mrhs_d(const matx_alloc_t* alloc,
+                               const matx_factor_dense_d_i8_t* F,
+                               const matx_dense_d_i8_t B,
+                               matx_dense_d_i8_t* X, int chol)
 {
-    if (!F || !B || !X) {
-        MATX_ERROR("%s: invalid argument", __func__);
+    if (!F || !B || !X || !B->data || B->nrows != F->n || !F->lu
+        || (chol ? F->piv != NULL : F->piv == NULL))
         return MATX_ERR_INVALID_ARG;
-    }
-    if (B->nrows != F->n) {
-        MATX_ERROR("%s: dimension mismatch", __func__);
-        return MATX_ERR_INVALID_ARG;
-    }
+
     const matx_int64_t n = F->n, nrhs = B->ncols;
-    const matx_int64_t ldb = ss_packed_lda(B->layout, n, nrhs);
+    matx_dense_d_i8_t result = NULL;
+    matx_status_t st = matx_dense_d_i8_create(alloc, &result, B->layout, n, nrhs, NULL);
+    if (st != MATX_OK)
+        return st;
 
-    matx_double* Bcopy = (matx_double*) matx_malloc(alloc, (size_t) n * (size_t) nrhs * sizeof(matx_double));
-    if (!Bcopy) {
-        MATX_ERROR("%s: out of memory", __func__);
-        return MATX_ERR_OUT_OF_MEMORY;
+    const matx_int64_t ldb = ss_packed_lda(F->layout, n, nrhs);
+    matx_double* rhs = result->data;
+    if (F->layout == B->layout) {
+        ss_pack_d_i8(B->layout, n, nrhs, B->stride, B->data, rhs);
+    } else {
+        rhs = matx_malloc(alloc, (size_t)n * (size_t)nrhs * sizeof(*rhs));
+        if (!rhs) {
+            matx_dense_d_i8_destroy(alloc, result);
+            return MATX_ERR_OUT_OF_MEMORY;
+        }
+        for (matx_int64_t i = 0; i < n; ++i)
+            for (matx_int64_t j = 0; j < nrhs; ++j)
+                rhs[ss_dense_index(F->layout, ldb, i, j)] =
+                    B->data[ss_dense_index(B->layout, B->stride, i, j)];
     }
 
-    ss_pack_d_i8(B->layout, n, nrhs, B->stride, B->data, Bcopy);
-
-    matx_int64_t info = LAPACKE_dgetrs(ss_layout_to_lapack(B->layout),
-                                       'N',
-                                       n,
-                                       nrhs,
-                                       F->lu,
-                                       F->lda,
-                                       F->piv,
-                                       Bcopy,
-                                       ldb);
-    if (info != 0) {
-        MATX_ERROR("LAPACKE_dgetrs error: %d", (int) info);
-        matx_free(alloc, Bcopy);
+    const int layout = ss_layout_to_lapack(F->layout);
+    matx_int64_t info = chol
+        ? LAPACKE_dpotrs(layout, matx_uplo_to_lapack(F->uplo), n, nrhs,
+                         F->lu, F->lda, rhs, ldb)
+        : LAPACKE_dgetrs(layout, 'N', n, nrhs, F->lu,
+                         F->lda, F->piv, rhs, ldb);
+    if (rhs != result->data) {
+        if (!info) {
+            for (matx_int64_t i = 0; i < n; ++i)
+                for (matx_int64_t j = 0; j < nrhs; ++j)
+                    result->data[ss_dense_index(B->layout, result->stride, i, j)] =
+                        rhs[ss_dense_index(F->layout, ldb, i, j)];
+        }
+        matx_free(alloc, rhs);
+    }
+    if (info) {
+        MATX_ERROR("%s: LAPACK error %d", __func__, (int)info);
+        matx_dense_d_i8_destroy(alloc, result);
         return MATX_ERR_INTERNAL;
     }
+    matx_dense_d_i8_destroy(alloc, *X);
+    *X = result;
+    return MATX_OK;
+}
 
-    matx_dense_d_i8_opaque_t* xe = (matx_dense_d_i8_opaque_t*) matx_malloc(alloc,
-        sizeof(matx_dense_d_i8_opaque_t));
-    if (!xe) {
-        matx_free(alloc, Bcopy);
-        return MATX_ERR_OUT_OF_MEMORY;
+static matx_status_t ss_solve_dense_mrhs_d_i8(const matx_alloc_t* alloc,
+                                             const matx_factor_dense_d_i8_t* F,
+                                             const matx_dense_d_i8_t B,
+                                             matx_dense_d_i8_t* X)
+{
+    return ss_mrhs_d(alloc, F, B, X, 0);
+}
+
+static matx_status_t ss_potrs_mrhs_d_i8(const matx_alloc_t* alloc,
+                                             const matx_factor_dense_d_i8_t* F,
+                                             const matx_dense_d_i8_t B,
+                                             matx_dense_d_i8_t* X)
+{
+    return ss_mrhs_d(alloc, F, B, X, 1);
+}
+
+static matx_status_t ss_mrhs_z(const matx_alloc_t* alloc,
+                               const matx_factor_dense_z_i8_t* F,
+                               const matx_dense_z_i8_t B,
+                               matx_dense_z_i8_t* X, int chol)
+{
+    if (!F || !B || !X || !B->data || B->nrows != F->n || !F->lu
+        || (chol ? F->piv != NULL : F->piv == NULL))
+        return MATX_ERR_INVALID_ARG;
+
+    const matx_int64_t n = F->n, nrhs = B->ncols;
+    matx_dense_z_i8_t result = NULL;
+    matx_status_t st = matx_dense_z_i8_create(alloc, &result, B->layout, n, nrhs, NULL);
+    if (st != MATX_OK)
+        return st;
+
+    const matx_int64_t ldb = ss_packed_lda(F->layout, n, nrhs);
+    matx_complex_d_t* rhs = result->data;
+    if (F->layout == B->layout) {
+        ss_pack_z_i8(B->layout, n, nrhs, B->stride, B->data, rhs);
+    } else {
+        rhs = matx_malloc(alloc, (size_t)n * (size_t)nrhs * sizeof(*rhs));
+        if (!rhs) {
+            matx_dense_z_i8_destroy(alloc, result);
+            return MATX_ERR_OUT_OF_MEMORY;
+        }
+        for (matx_int64_t i = 0; i < n; ++i)
+            for (matx_int64_t j = 0; j < nrhs; ++j)
+                rhs[ss_dense_index(F->layout, ldb, i, j)] =
+                    B->data[ss_dense_index(B->layout, B->stride, i, j)];
     }
-    memset(xe, 0, sizeof(*xe));
-    xe->alloc = *alloc;
-    xe->nrows = n;
-    xe->ncols = nrhs;
-    xe->layout = B->layout;
-    xe->stride = ldb;
-    xe->flags = 1u;
-    xe->data = Bcopy;
-    if (*X) {
-        if ((*X)->flags & 1u)
-            matx_free(alloc, (*X)->data);
-        matx_free(alloc, *X);
+
+    const int layout = ss_layout_to_lapack(F->layout);
+    matx_int64_t info = chol
+        ? LAPACKE_zpotrs(layout, matx_uplo_to_lapack(F->uplo), n, nrhs,
+                         (lapack_complex_double*) F->lu, F->lda, (lapack_complex_double*) rhs, ldb)
+        : LAPACKE_zgetrs(layout, 'N', n, nrhs, (lapack_complex_double*) F->lu,
+                         F->lda, F->piv, (lapack_complex_double*) rhs, ldb);
+    if (rhs != result->data) {
+        if (!info) {
+            for (matx_int64_t i = 0; i < n; ++i)
+                for (matx_int64_t j = 0; j < nrhs; ++j)
+                    result->data[ss_dense_index(B->layout, result->stride, i, j)] =
+                        rhs[ss_dense_index(F->layout, ldb, i, j)];
+        }
+        matx_free(alloc, rhs);
     }
-    *X = xe;
+    if (info) {
+        MATX_ERROR("%s: LAPACK error %d", __func__, (int)info);
+        matx_dense_z_i8_destroy(alloc, result);
+        return MATX_ERR_INTERNAL;
+    }
+    matx_dense_z_i8_destroy(alloc, *X);
+    *X = result;
     return MATX_OK;
 }
 
 static matx_status_t ss_solve_dense_mrhs_z_i8(const matx_alloc_t* alloc,
-                                              const matx_factor_dense_z_i8_t* F,
-                                              const matx_dense_z_i8_t B,
-                                              matx_dense_z_i8_t* X)
+                                             const matx_factor_dense_z_i8_t* F,
+                                             const matx_dense_z_i8_t B,
+                                             matx_dense_z_i8_t* X)
 {
-    if (!F || !B || !X) {
-        MATX_ERROR("%s: invalid argument", __func__);
-        return MATX_ERR_INVALID_ARG;
-    }
-    if (B->nrows != F->n) {
-        MATX_ERROR("%s: dimension mismatch", __func__);
-        return MATX_ERR_INVALID_ARG;
-    }
-    const matx_int64_t n = F->n, nrhs = B->ncols;
-    const matx_int64_t ldb = ss_packed_lda(B->layout, n, nrhs);
-
-    matx_complex_d_t* Bcopy = (matx_complex_d_t*) matx_malloc(alloc,
-        (size_t) n * (size_t) nrhs * sizeof(matx_complex_d_t));
-    if (!Bcopy) {
-        MATX_ERROR("%s: out of memory", __func__);
-        return MATX_ERR_OUT_OF_MEMORY;
-    }
-
-    ss_pack_z_i8(B->layout, n, nrhs, B->stride, B->data, Bcopy);
-
-    matx_int64_t info = LAPACKE_zgetrs(ss_layout_to_lapack(B->layout),
-                                       'N',
-                                       n,
-                                       nrhs,
-                                       (lapack_complex_double*) F->lu,
-                                       F->lda,
-                                       F->piv,
-                                       (lapack_complex_double*) Bcopy,
-                                       ldb);
-    if (info != 0) {
-        MATX_ERROR("LAPACKE_zgetrs error: %d", (int) info);
-        matx_free(alloc, Bcopy);
-        return MATX_ERR_INTERNAL;
-    }
-
-    matx_dense_z_i8_opaque_t* xe = (matx_dense_z_i8_opaque_t*) matx_malloc(alloc,
-        sizeof(matx_dense_z_i8_opaque_t));
-    if (!xe) {
-        matx_free(alloc, Bcopy);
-        return MATX_ERR_OUT_OF_MEMORY;
-    }
-    memset(xe, 0, sizeof(*xe));
-    xe->alloc = *alloc;
-    xe->nrows = n;
-    xe->ncols = nrhs;
-    xe->layout = B->layout;
-    xe->stride = ldb;
-    xe->flags = 1u;
-    xe->data = (matx_complex_d_t*) Bcopy;
-    if (*X) {
-        if ((*X)->flags & 1u)
-            matx_free(alloc, (*X)->data);
-        matx_free(alloc, *X);
-    }
-    *X = xe;
-    return MATX_OK;
-}
-
-// ---- Multi-RHS Cholesky solve (DPOTRS with nrhs > 1) ----
-
-static matx_status_t ss_potrs_mrhs_d_i8(const matx_alloc_t* alloc,
-                                        const matx_factor_dense_d_i8_t* F,
-                                        const matx_dense_d_i8_t B,
-                                        matx_dense_d_i8_t* X)
-{
-    if (!F || !B || !X) {
-        MATX_ERROR("%s: invalid argument", __func__);
-        return MATX_ERR_INVALID_ARG;
-    }
-    if (B->nrows != F->n) {
-        MATX_ERROR("%s: dimension mismatch", __func__);
-        return MATX_ERR_INVALID_ARG;
-    }
-    const matx_int64_t n = F->n, nrhs = B->ncols;
-    const matx_int64_t ldb = ss_packed_lda(B->layout, n, nrhs);
-
-    matx_double* Bcopy = (matx_double*) matx_malloc(alloc, (size_t) n * (size_t) nrhs * sizeof(matx_double));
-    if (!Bcopy) {
-        MATX_ERROR("%s: out of memory", __func__);
-        return MATX_ERR_OUT_OF_MEMORY;
-    }
-
-    ss_pack_d_i8(B->layout, n, nrhs, B->stride, B->data, Bcopy);
-
-    matx_int64_t info = LAPACKE_dpotrs(ss_layout_to_lapack(B->layout),
-                                       matx_uplo_to_lapack(F->uplo),
-                                       n,
-                                       nrhs,
-                                       F->lu,
-                                       F->lda,
-                                       Bcopy,
-                                       ldb);
-    if (info != 0) {
-        MATX_ERROR("LAPACKE_dpotrs error: %d", (int) info);
-        matx_free(alloc, Bcopy);
-        return MATX_ERR_INTERNAL;
-    }
-
-    matx_dense_d_i8_opaque_t* xe = (matx_dense_d_i8_opaque_t*) matx_malloc(alloc,
-        sizeof(matx_dense_d_i8_opaque_t));
-    if (!xe) {
-        matx_free(alloc, Bcopy);
-        return MATX_ERR_OUT_OF_MEMORY;
-    }
-    memset(xe, 0, sizeof(*xe));
-    xe->alloc = *alloc;
-    xe->nrows = n;
-    xe->ncols = nrhs;
-    xe->layout = B->layout;
-    xe->stride = ldb;
-    xe->flags = 1u;
-    xe->data = Bcopy;
-    if (*X) {
-        if ((*X)->flags & 1u)
-            matx_free(alloc, (*X)->data);
-        matx_free(alloc, *X);
-    }
-    *X = xe;
-    return MATX_OK;
+    return ss_mrhs_z(alloc, F, B, X, 0);
 }
 
 static matx_status_t ss_potrs_mrhs_z_i8(const matx_alloc_t* alloc,
-                                        const matx_factor_dense_z_i8_t* F,
-                                        const matx_dense_z_i8_t B,
-                                        matx_dense_z_i8_t* X)
+                                             const matx_factor_dense_z_i8_t* F,
+                                             const matx_dense_z_i8_t B,
+                                             matx_dense_z_i8_t* X)
 {
-    if (!F || !B || !X) {
-        MATX_ERROR("%s: invalid argument", __func__);
-        return MATX_ERR_INVALID_ARG;
-    }
-    if (B->nrows != F->n) {
-        MATX_ERROR("%s: dimension mismatch", __func__);
-        return MATX_ERR_INVALID_ARG;
-    }
-    const matx_int64_t n = F->n, nrhs = B->ncols;
-    const matx_int64_t ldb = ss_packed_lda(B->layout, n, nrhs);
-
-    matx_complex_d_t* Bcopy = (matx_complex_d_t*) matx_malloc(alloc,
-        (size_t) n * (size_t) nrhs * sizeof(matx_complex_d_t));
-    if (!Bcopy) {
-        MATX_ERROR("%s: out of memory", __func__);
-        return MATX_ERR_OUT_OF_MEMORY;
-    }
-
-    ss_pack_z_i8(B->layout, n, nrhs, B->stride, B->data, Bcopy);
-
-    matx_int64_t info = LAPACKE_zpotrs(ss_layout_to_lapack(B->layout),
-                                       matx_uplo_to_lapack(F->uplo),
-                                       n,
-                                       nrhs,
-                                       (lapack_complex_double*) F->lu,
-                                       F->lda,
-                                       (lapack_complex_double*) Bcopy,
-                                       ldb);
-    if (info != 0) {
-        MATX_ERROR("LAPACKE_zpotrs error: %d", (int) info);
-        matx_free(alloc, Bcopy);
-        return MATX_ERR_INTERNAL;
-    }
-
-    matx_dense_z_i8_opaque_t* xe = (matx_dense_z_i8_opaque_t*) matx_malloc(alloc,
-        sizeof(matx_dense_z_i8_opaque_t));
-    if (!xe) {
-        matx_free(alloc, Bcopy);
-        return MATX_ERR_OUT_OF_MEMORY;
-    }
-    memset(xe, 0, sizeof(*xe));
-    xe->alloc = *alloc;
-    xe->nrows = n;
-    xe->ncols = nrhs;
-    xe->layout = B->layout;
-    xe->stride = ldb;
-    xe->flags = 1u;
-    xe->data = (matx_complex_d_t*) Bcopy;
-    if (*X) {
-        if ((*X)->flags & 1u)
-            matx_free(alloc, (*X)->data);
-        matx_free(alloc, *X);
-    }
-    *X = xe;
-    return MATX_OK;
+    return ss_mrhs_z(alloc, F, B, X, 1);
 }
 
 // ---- LDL^T factorization (symmetric indefinite) ----

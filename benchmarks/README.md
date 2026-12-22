@@ -135,3 +135,33 @@ For comparisons, use the same machine, compiler, build type, and thread settings
 Set BLAS and OpenMP thread counts explicitly (for example,
 OPENBLAS_NUM_THREADS=4 OMP_NUM_THREADS=4) and record the CPU model, memory, and
 command alongside the CSV.
+
+## Repeated linear solves
+
+With the benchmark configuration above, build and run the solver benchmark.
+
+~~~sh
+cmake --build build-verify --target matx_solve_reuse
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 ./build-verify/benchmarks/matx_solve_reuse
+OPENBLAS_NUM_THREADS=4 OMP_NUM_THREADS=4 ./build-verify/benchmarks/matx_solve_reuse
+~~~
+
+Each time is the median of five warmed batches in microseconds per system.
+Sparse inputs are diagonally dominant band matrices. The first diagonal entry
+alternates between two values in the full and numeric runs. The benchmark
+checks the known solution after each series. Disabled backends are skipped.
+
+- **full** includes symbolic analysis, numeric factorization and a solve.
+- **numeric** calls `matx_refactor_csc_d_i8` and then solves. A value of -1
+  indicates that the backend has no numeric update hook. KLU and UMFPACK
+  cache the index mapping. Unchanged COO ordering avoids sorting. A changed
+  sparsity pattern requires a fresh factorization. After a failed update,
+  the old factor still represents the previous system.
+- **reuse** calls `matx_solve_csc_d_i8_factor` with fixed coefficients.
+- The dense case compares 16 separate solves against one multi-RHS call
+  using the same LU factor. Thread counts are process settings, and the BLAS
+  implementation decides how many workers to use for each kernel.
+
+For accuracy-sensitive real dense solves, `matx_solve_dense_d_i8_refined`
+tries up to three LU corrections and can return componentwise backward error.
+Use `matx_cond_dense_d_i8` separately when sensitivity to input error matters.

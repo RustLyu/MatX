@@ -1,4 +1,5 @@
 ﻿#include "matx/matx_sparse_solve.h"
+#include "matx_refactor_internal.h"
 #include "matx/matx_types_internal.h"
 
 #include <limits.h>
@@ -14,6 +15,7 @@
 
 typedef struct matx_factor_sparse_d_i8_klu
 {
+    matx_refactor_pattern pattern;
     klu_l_symbolic* S;
     klu_l_numeric* N;
     klu_l_common common;
@@ -33,8 +35,10 @@ static void ss_factor_csc_d_i8_destroy(const matx_alloc_t* alloc, matx_factor_sp
     if (!F || !F->reserved)
         return;
     matx_factor_sparse_d_i8_klu_t* ptr = (matx_factor_sparse_d_i8_klu_t*) F->reserved;
+    matx_pattern_free(alloc, &ptr->pattern);
     klu_l_free_numeric(&ptr->N, &ptr->common);
     klu_l_free_symbolic(&ptr->S, &ptr->common);
+    F->reserved = NULL;
     matx_free(alloc, ptr);
 }
 
@@ -45,6 +49,7 @@ static void ss_factor_csc_z_i8_destroy(const matx_alloc_t* alloc, matx_factor_sp
     matx_factor_sparse_z_i8_klu_t* ptr = (matx_factor_sparse_z_i8_klu_t*) F->reserved;
     klu_zl_free_numeric(&ptr->N, &ptr->common);
     klu_l_free_symbolic(&ptr->S, &ptr->common);
+    F->reserved = NULL;
     matx_free(alloc, ptr);
 }
 
@@ -123,7 +128,10 @@ static matx_status_t ss_factor_csc_d_i8(const matx_alloc_t* alloc, matx_coo_d_i8
     }
 
     out_F->reserved = F;
-    return MATX_OK;
+    st = matx_pattern_init(alloc, &F->pattern, A);
+    if (st != MATX_OK)
+        ss_factor_csc_d_i8_destroy(alloc, out_F);
+    return st;
 }
 
 static matx_status_t ss_solve_csc_d_i8(const matx_alloc_t* alloc,
@@ -234,18 +242,30 @@ static matx_status_t ss_solve_csc_z_i8(const matx_alloc_t* alloc,
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-    if (b->stride != 1 || x->stride != 1) {
-        MATX_ERROR("%s: operation not supported", __func__);
-        return MATX_ERR_NOT_SUPPORTED;
-    }
     matx_factor_sparse_z_i8_klu_t* ptr = (matx_factor_sparse_z_i8_klu_t*) F->reserved;
-    matx_int64_t n = ptr->n;
+    const matx_int64_t n = ptr->n;
+    if (!b->data || !x->data || b->n < n || x->n < n || b->stride <= 0 || x->stride <= 0)
+        return MATX_ERR_INVALID_ARG;
 
-    if (x->data != b->data)
-        memmove(x->data, b->data, (size_t) n * sizeof(matx_complex_d_t));
-
-    matx_int64_t status = klu_zl_solve(ptr->S, ptr->N, n, 1, (matx_double*) x->data, &ptr->common);
-
+    matx_complex_d_t* rhs = x->data;
+    const size_t bytes = (size_t)n * sizeof(*rhs);
+    if (b->stride == 1 && x->stride == 1) {
+        memmove(rhs, b->data, bytes);
+    } else {
+        rhs = matx_malloc(alloc, bytes);
+        if (!rhs)
+            return MATX_ERR_OUT_OF_MEMORY;
+        for (matx_int64_t i = 0; i < n; ++i)
+            rhs[i] = b->data[i * b->stride];
+    }
+    matx_int64_t status = klu_zl_solve(ptr->S, ptr->N, n, 1, (matx_double*)rhs, &ptr->common);
+    if (rhs != x->data) {
+        if (status) {
+            for (matx_int64_t i = 0; i < n; ++i)
+                x->data[i * x->stride] = rhs[i];
+        }
+        matx_free(alloc, rhs);
+    }
     if (!status) {
         MATX_ERROR("klu_zl_solve failed");
         return MATX_ERR_INTERNAL;
@@ -322,6 +342,8 @@ static matx_status_t ss_factor_chol_csc_d_i8(const matx_alloc_t* alloc, matx_coo
     F->n = n;
 
     cholmod_l_start(&F->common);
+    F->common.final_asis = 0;
+    F->common.final_ll = 1; /* Reject non-positive pivots even in simplicial mode. */
 
     cholmod_sparse A_chol_struct;
     memset(&A_chol_struct, 0, sizeof(A_chol_struct));
@@ -346,11 +368,11 @@ static matx_status_t ss_factor_chol_csc_d_i8(const matx_alloc_t* alloc, matx_coo
         return MATX_ERR_INTERNAL;
     }
 
-    cholmod_l_factorize(&A_chol_struct, F->L, &F->common);
-    if (F->common.status != CHOLMOD_OK) {
+    if (!cholmod_l_factorize(&A_chol_struct, F->L, &F->common)
+        || F->common.status != CHOLMOD_OK || F->L->minor < (size_t)n) {
         MATX_ERROR("%s: cholmod_l_factorize failed, status=%d", __func__, F->common.status);
-        ss_factor_chol_csc_d_i8_destroy(alloc, out_F);
-        out_F->reserved = NULL;
+        matx_factor_sparse_d_i8_t failed = {.reserved = F};
+        ss_factor_chol_csc_d_i8_destroy(alloc, &failed);
         return MATX_ERR_INTERNAL;
     }
 
@@ -464,6 +486,8 @@ static matx_status_t ss_factor_chol_csc_z_i8(const matx_alloc_t* alloc, matx_coo
     F->n = n;
 
     cholmod_l_start(&F->common);
+    F->common.final_asis = 0;
+    F->common.final_ll = 1; /* Reject non-positive pivots even in simplicial mode. */
 
     cholmod_sparse A_chol_struct;
     memset(&A_chol_struct, 0, sizeof(A_chol_struct));
@@ -488,11 +512,11 @@ static matx_status_t ss_factor_chol_csc_z_i8(const matx_alloc_t* alloc, matx_coo
         return MATX_ERR_INTERNAL;
     }
 
-    cholmod_l_factorize(&A_chol_struct, F->L, &F->common);
-    if (F->common.status != CHOLMOD_OK) {
+    if (!cholmod_l_factorize(&A_chol_struct, F->L, &F->common)
+        || F->common.status != CHOLMOD_OK || F->L->minor < (size_t)n) {
         MATX_ERROR("%s: cholmod_l_factorize failed, status=%d", __func__, F->common.status);
-        ss_factor_chol_csc_z_i8_destroy(alloc, out_F);
-        out_F->reserved = NULL;
+        matx_factor_sparse_z_i8_t failed = {.reserved = F};
+        ss_factor_chol_csc_z_i8_destroy(alloc, &failed);
         return MATX_ERR_INTERNAL;
     }
 
@@ -511,6 +535,9 @@ static matx_status_t ss_solve_chol_csc_z_i8(const matx_alloc_t* alloc,
     }
     matx_factor_sparse_z_i8_cholmod_t* ptr = (matx_factor_sparse_z_i8_cholmod_t*) F->reserved;
     const matx_int64_t n = ptr->n;
+
+    if (!b->data || !x->data || b->n < n || x->n < n || b->stride <= 0 || x->stride <= 0)
+        return MATX_ERR_INVALID_ARG;
 
     if (!ptr->rhs_work) {
         ptr->rhs_work = cholmod_l_allocate_dense(n, 1, n, CHOLMOD_COMPLEX, &ptr->common);
@@ -563,28 +590,19 @@ static matx_status_t ss_refactor_csc_d_i8(const matx_alloc_t* alloc,
     }
 
     matx_factor_sparse_d_i8_klu_t* ptr = (matx_factor_sparse_d_i8_klu_t*) F->reserved;
-    if (!ptr->S) {
-        MATX_ERROR("%s: no symbolic factorization available", __func__);
+    if (!ptr->S)
         return MATX_ERR_INVALID_ARG;
-    }
-
-    matx_status_t st = coo_to_csc_d_i8_value_remap(A);
-    if (st != MATX_OK) {
-        MATX_ERROR("coo_to_csc_d_i8_value_remap error:%d", st);
+    matx_status_t st = matx_pattern_values(&F->alloc, &ptr->pattern, A);
+    if (st != MATX_OK)
         return st;
-    }
-
-    /* Free old numeric factorization, recompute with new values */
-    klu_l_free_numeric(&ptr->N, &ptr->common);
-    ptr->N = klu_l_factor(A->handle_csc->col_ptr,
-                          A->handle_csc->row_ind,
-                          A->handle_csc->values,
-                          ptr->S,
-                          &ptr->common);
-    if (!ptr->N) {
+    klu_l_numeric* next = klu_l_factor(ptr->pattern.columns, ptr->pattern.rows,
+                                       ptr->pattern.work, ptr->S, &ptr->common);
+    if (!next) {
         MATX_ERROR("klu_l_factor (refactor) error:%d", ptr->common.status);
         return MATX_ERR_INTERNAL;
     }
+    klu_l_free_numeric(&ptr->N, &ptr->common);
+    ptr->N = next;
     return MATX_OK;
 }
 

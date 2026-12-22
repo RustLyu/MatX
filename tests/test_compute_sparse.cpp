@@ -1273,6 +1273,101 @@ TEST(compute_sparse, spadd_coo_z_i8)
 
 // ---- Phase 3: SpGEMM ----
 
+TEST(compute_sparse, spgemm_d_outer_product_fill_in)
+{
+    auto alloc = matx_alloc_default();
+    matx_int64_t indices[9] = {0, 1, 2, 3, 4, 5, 6, 7, 8};
+    matx_int64_t zeros[9] = {};
+    matx_double values[9];
+    for (auto& v : values)
+        v = 2.0;
+    const matx_double alpha = 1.0;
+    matx_coo_d_i8_t A = nullptr, B = nullptr, C = nullptr, small = nullptr;
+    ASSERT_EQ(matx_coo_sparse_d_i8_create(&alloc, &A, 9, 1, 9, indices, zeros, values), MATX_OK);
+    ASSERT_EQ(matx_coo_sparse_d_i8_create(&alloc, &B, 1, 9, 9, zeros, indices, values), MATX_OK);
+    ASSERT_EQ(matx_coo_sparse_d_i8_create(&alloc, &C, 9, 9, 81, nullptr, nullptr, nullptr), MATX_OK);
+    ASSERT_EQ(matx_coo_sparse_d_i8_create(&alloc, &small, 9, 9, 1, indices, indices, values), MATX_OK);
+    for (auto backend : {matx_sparse_default(), matx_sparse_by_type(MATX_SPARSE_BACKEND_AOCL_CPARSE)}) {
+        ASSERT_EQ(matx_spgemm_coo_d_i8(&backend, alpha, A, B, C), MATX_OK);
+        ASSERT_EQ(C->nnz, 81);
+        bool seen[81] = {};
+        for (int p = 0; p < 81; ++p) {
+            ASSERT_EQ(C->rows[p] >= 0 && C->rows[p] < 9, true);
+            ASSERT_EQ(C->columns[p] >= 0 && C->columns[p] < 9, true);
+            auto index = C->rows[p] * 9 + C->columns[p];
+            EXPECT_EQ(seen[index], false);
+            seen[index] = true;
+            EXPECT_EQ(C->values[p], 4.0);
+        }
+        EXPECT_EQ(matx_spgemm_coo_d_i8(&backend, alpha, A, B, small), MATX_ERR_INVALID_ARG);
+        EXPECT_EQ(small->nnz, 1);
+        EXPECT_EQ(small->values[0], 2.0);
+        matx_finalize(&backend);
+    }
+    matx_coo_sparse_d_i8_destroy(&alloc, A);
+    matx_coo_sparse_d_i8_destroy(&alloc, B);
+    matx_coo_sparse_d_i8_destroy(&alloc, C);
+    matx_coo_sparse_d_i8_destroy(&alloc, small);
+}
+
+TEST(compute_sparse, spgemm_z_outer_product_fill_in)
+{
+    auto alloc = matx_alloc_default();
+    matx_int64_t indices[9] = {0, 1, 2, 3, 4, 5, 6, 7, 8};
+    matx_int64_t zeros[9] = {};
+    matx_complex_d_t values[9];
+    for (auto& v : values)
+        v = matx_complex_d_t{1.0, 1.0};
+    const matx_complex_d_t alpha = {1.0, 0.0};
+    matx_coo_z_i8_t A = nullptr, B = nullptr, C = nullptr, small = nullptr;
+    ASSERT_EQ(matx_coo_sparse_z_i8_create(&alloc, &A, 9, 1, 9, indices, zeros, values), MATX_OK);
+    ASSERT_EQ(matx_coo_sparse_z_i8_create(&alloc, &B, 1, 9, 9, zeros, indices, values), MATX_OK);
+    ASSERT_EQ(matx_coo_sparse_z_i8_create(&alloc, &C, 9, 9, 81, nullptr, nullptr, nullptr), MATX_OK);
+    ASSERT_EQ(matx_coo_sparse_z_i8_create(&alloc, &small, 9, 9, 1, indices, indices, values), MATX_OK);
+    for (auto backend : {matx_sparse_default(), matx_sparse_by_type(MATX_SPARSE_BACKEND_AOCL_CPARSE)}) {
+        ASSERT_EQ(matx_spgemm_coo_z_i8(&backend, alpha, A, B, C), MATX_OK);
+        ASSERT_EQ(C->nnz, 81);
+        bool seen[81] = {};
+        for (int p = 0; p < 81; ++p) {
+            ASSERT_EQ(C->rows[p] >= 0 && C->rows[p] < 9, true);
+            ASSERT_EQ(C->columns[p] >= 0 && C->columns[p] < 9, true);
+            auto index = C->rows[p] * 9 + C->columns[p];
+            EXPECT_EQ(seen[index], false);
+            seen[index] = true;
+            EXPECT_EQ(C->values[p].real, 0.0);
+            EXPECT_EQ(C->values[p].imag, 2.0);
+        }
+        EXPECT_EQ(matx_spgemm_coo_z_i8(&backend, alpha, A, B, small), MATX_ERR_INVALID_ARG);
+        EXPECT_EQ(small->nnz, 1);
+        EXPECT_EQ(small->values[0].real, 1.0);
+        matx_finalize(&backend);
+    }
+    matx_coo_sparse_z_i8_destroy(&alloc, A);
+    matx_coo_sparse_z_i8_destroy(&alloc, B);
+    matx_coo_sparse_z_i8_destroy(&alloc, C);
+    matx_coo_sparse_z_i8_destroy(&alloc, small);
+}
+
+TEST(compute_sparse, spgemm_cancellation_fits_one_slot)
+{
+    auto alloc = matx_alloc_default();
+    auto backend = matx_sparse_default();
+    matx_int64_t zeros[] = {0, 0, 0}, rows[] = {2, 0, 2}, cols[] = {1, 0, 1};
+    matx_double av[] = {1, 3}, bv[] = {2, 4, -2};
+    matx_coo_d_i8_t A = nullptr, B = nullptr, C = nullptr;
+    ASSERT_EQ(matx_coo_sparse_d_i8_create(&alloc, &A, 1, 3, 2, zeros, rows, av), MATX_OK);
+    ASSERT_EQ(matx_coo_sparse_d_i8_create(&alloc, &B, 3, 2, 3, rows, cols, bv), MATX_OK);
+    ASSERT_EQ(matx_coo_sparse_d_i8_create(&alloc, &C, 1, 2, 1, nullptr, nullptr, nullptr), MATX_OK);
+    ASSERT_EQ(matx_spgemm_coo_d_i8(&backend, 1.0, A, B, C), MATX_OK);
+    ASSERT_EQ(C->nnz, 1);
+    EXPECT_EQ(C->columns[0], 0);
+    EXPECT_EQ(C->values[0], 12.0);
+    matx_coo_sparse_d_i8_destroy(&alloc, A);
+    matx_coo_sparse_d_i8_destroy(&alloc, B);
+    matx_coo_sparse_d_i8_destroy(&alloc, C);
+    matx_finalize(&backend);
+}
+
 TEST(compute_sparse, spgemm_coo_d_i8_2x2)
 {
     matx_alloc_t a = matx_alloc_default();

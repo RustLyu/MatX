@@ -25,3 +25,6 @@ target_link_libraries(matx_benchmarks
     MatX::sparse_solve
     OpenMP::OpenMP_CXX
 )
+
+add_executable(matx_solve_reuse solve_reuse.cpp)
+target_link_libraries(matx_solve_reuse PRIVATE MatX::dense_solve MatX::sparse_solve)

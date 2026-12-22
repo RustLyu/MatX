@@ -191,6 +191,16 @@ MATX_DENSE_SOLVE_API matx_status_t matx_solve_dense_d_i8(const matx_dense_linsol
                                              const matx_double* b,
                                              matx_double* x);
 
+/**
+ * Solve A*x=b and try up to three corrections with the same LU factors.
+ * Optional backward_error receives max_i |b-Ax|_i / (|b|+|A||x|)_i.
+ * A small backward error does not guarantee accuracy on ill-conditioned A.
+ * The input and output vectors may alias. On failure x is unchanged.
+ */
+MATX_DENSE_SOLVE_API matx_status_t matx_solve_dense_d_i8_refined(
+    const matx_dense_linsolve_t* ls, const matx_dense_d_i8_t A,
+    const matx_double* b, matx_double* x, matx_double* backward_error);
+
 // ---- Dense complex LU ----
 
 /**

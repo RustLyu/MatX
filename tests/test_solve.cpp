@@ -332,6 +332,18 @@ TEST(solve, sparse_complex_factor_solve_strided_vectors)
     ASSERT_EQ(matx_vec_z_i8_wrap(&alloc, &rhs, 2, 2, rhs_storage), MATX_OK);
     ASSERT_EQ(matx_vec_z_i8_wrap(&alloc, &solution, 2, 2, solution_storage), MATX_OK);
 
+    auto direct = matx_sparse_linsolve_default(alloc);
+    solution_storage[1] = {42, -7};
+    auto direct_status = matx_solve_csc_z_i8(&direct, matrix, rhs, solution);
+    if (direct_status != MATX_ERR_NOT_SUPPORTED) {
+        ASSERT_EQ(direct_status, MATX_OK);
+        EXPECT_NEAR(solution_storage[2].real, 2.0, 1e-12);
+        EXPECT_NEAR(solution_storage[2].imag, -0.5, 1e-12);
+        EXPECT_EQ(solution_storage[1].real, 42.0);
+        EXPECT_EQ(solution_storage[1].imag, -7.0);
+        solution_storage[0] = solution_storage[2] = {0, 0};
+    }
+
     const matx_sparse_linsolve_backend_kind_t backends[] = {
         MATX_LINSOLVE_BACKEND_UMFPACK,
         MATX_LINSOLVE_BACKEND_CXSPARSE,
@@ -344,9 +356,14 @@ TEST(solve, sparse_complex_factor_solve_strided_vectors)
         matx_status_t status = matx_factor_csc_z_i8(&solver, matrix, &factor);
         if (status == MATX_ERR_NOT_SUPPORTED) continue;
         ASSERT_EQ(status, MATX_OK);
+        if (kind == MATX_LINSOLVE_BACKEND_SUITESPARSE_KLU) {
+            solution->n = 1;
+            EXPECT_EQ(matx_solve_csc_z_i8_factor(&solver, &factor, rhs, solution),
+                      MATX_ERR_INVALID_ARG);
+            solution->n = 2;
+        }
         status = matx_solve_csc_z_i8_factor(&solver, &factor, rhs, solution);
         matx_factor_csc_z_i8_destroy(&solver, &factor);
-        if (status == MATX_ERR_NOT_SUPPORTED) continue;
         ASSERT_EQ(status, MATX_OK);
         ++supported_backends;
         EXPECT_NEAR(solution_storage[0].real, 1.0, 1e-12);
@@ -750,7 +767,7 @@ TEST(solve, refactor_csc_d_i8)
 
     // Refactorize
     st = matx_refactor_csc_d_i8(&ls, coo_A, &F);
-    if (st == MATX_ERR_NOT_SUPPORTED || st == MATX_ERR_INVALID_ARG) {
+    if (st == MATX_ERR_NOT_SUPPORTED) {
         matx_factor_csc_d_i8_destroy(&ls, &F);
         matx_coo_sparse_d_i8_destroy(&a, coo_A);
         return;
@@ -767,4 +784,221 @@ TEST(solve, refactor_csc_d_i8)
 
     matx_factor_csc_d_i8_destroy(&ls, &F);
     matx_coo_sparse_d_i8_destroy(&a, coo_A);
+}
+
+TEST(solve, mixed_layout_mrhs_d)
+{
+    auto alloc = matx_alloc_default();
+    auto ls = matx_dense_linsolve_default(alloc);
+    const matx_layout_t layouts[] = {MATX_ROW_MAJOR, MATX_COL_MAJOR};
+    for (auto layout : layouts) {
+        auto rhs_layout = layout == MATX_COL_MAJOR ? MATX_ROW_MAJOR : MATX_COL_MAJOR;
+        matx_dense_d_i8_t A = nullptr, B = nullptr, X = nullptr;
+        ASSERT_EQ(matx_dense_d_i8_create(&alloc, &A, layout, 2, 2, nullptr), MATX_OK);
+        ASSERT_EQ(matx_dense_d_i8_create(&alloc, &B, rhs_layout, 2, 3, nullptr), MATX_OK);
+        A->data[0] = 4;
+        A->data[1] = 1;
+        A->data[2] = 1;
+        A->data[3] = 3;
+        for (int i = 0; i < 6; ++i)
+            B->data[i] = i + 1.0;
+        for (int chol = 0; chol <= 1; ++chol) {
+            matx_factor_dense_d_i8_t* F = nullptr;
+            auto st = chol ? matx_factor_chol_d_i8(&ls, A, MATX_LOWER, &F)
+                           : matx_factor_dense_d_i8(&ls, A, &F);
+            ASSERT_EQ(st, MATX_OK);
+            st = chol ? matx_solve_chol_d_i8_factor_mrhs(&ls, F, B, &X)
+                      : matx_solve_dense_d_i8_factor_mrhs(&ls, F, B, &X);
+            matx_factor_dense_d_i8_destroy(&ls, F);
+            ASSERT_EQ(st, MATX_OK);
+            ASSERT_EQ(X->layout, rhs_layout);
+            for (int r = 0; r < 2; ++r) {
+                for (int c = 0; c < 3; ++c) {
+                    int idx = rhs_layout == MATX_ROW_MAJOR ? r * 3 + c : c * 2 + r;
+                    double sum = 0;
+                    for (int k = 0; k < 2; ++k) {
+                        auto a = A->data[layout == MATX_ROW_MAJOR ? r * 2 + k : k * 2 + r];
+                        auto x = X->data[rhs_layout == MATX_ROW_MAJOR ? k * 3 + c : c * 2 + k];
+                        sum += a * x;
+                    }
+                    EXPECT_NEAR(sum, idx + 1.0, 1e-12);
+                }
+            }
+        }
+        matx_dense_d_i8_destroy(&alloc, A);
+        matx_dense_d_i8_destroy(&alloc, B);
+        matx_dense_d_i8_destroy(&alloc, X);
+    }
+}
+
+TEST(solve, mixed_layout_mrhs_z)
+{
+    auto alloc = matx_alloc_default();
+    auto ls = matx_dense_linsolve_default(alloc);
+    const matx_layout_t layouts[] = {MATX_ROW_MAJOR, MATX_COL_MAJOR};
+    for (auto layout : layouts) {
+        auto rhs_layout = layout == MATX_COL_MAJOR ? MATX_ROW_MAJOR : MATX_COL_MAJOR;
+        matx_dense_z_i8_t A = nullptr, B = nullptr, X = nullptr;
+        ASSERT_EQ(matx_dense_z_i8_create(&alloc, &A, layout, 2, 2, nullptr), MATX_OK);
+        ASSERT_EQ(matx_dense_z_i8_create(&alloc, &B, rhs_layout, 2, 3, nullptr), MATX_OK);
+        A->data[0] = {4, 0};
+        A->data[1] = {1, 1};
+        A->data[2] = {1, -1};
+        A->data[3] = {3, 0};
+        for (int i = 0; i < 6; ++i)
+            B->data[i] = {i + 1.0, 0.5};
+        for (int chol = 0; chol <= 1; ++chol) {
+            matx_factor_dense_z_i8_t* F = nullptr;
+            auto st = chol ? matx_factor_chol_z_i8(&ls, A, MATX_LOWER, &F)
+                           : matx_factor_dense_z_i8(&ls, A, &F);
+            ASSERT_EQ(st, MATX_OK);
+            st = chol ? matx_solve_chol_z_i8_factor_mrhs(&ls, F, B, &X)
+                      : matx_solve_dense_z_i8_factor_mrhs(&ls, F, B, &X);
+            matx_factor_dense_z_i8_destroy(&ls, F);
+            ASSERT_EQ(st, MATX_OK);
+            ASSERT_EQ(X->layout, rhs_layout);
+            for (int r = 0; r < 2; ++r) {
+                for (int c = 0; c < 3; ++c) {
+                    int idx = rhs_layout == MATX_ROW_MAJOR ? r * 3 + c : c * 2 + r;
+                    matx_complex_d_t sum{};
+                    for (int k = 0; k < 2; ++k) {
+                        auto a = A->data[layout == MATX_ROW_MAJOR ? r * 2 + k : k * 2 + r];
+                        auto x = X->data[rhs_layout == MATX_ROW_MAJOR ? k * 3 + c : c * 2 + k];
+                        sum.real += a.real * x.real - a.imag * x.imag;
+                        sum.imag += a.real * x.imag + a.imag * x.real;
+                    }
+                    EXPECT_NEAR(sum.real, idx + 1.0, 1e-12);
+                    EXPECT_NEAR(sum.imag, 0.5, 1e-12);
+                }
+            }
+        }
+        matx_dense_z_i8_destroy(&alloc, A);
+        matx_dense_z_i8_destroy(&alloc, B);
+        matx_dense_z_i8_destroy(&alloc, X);
+    }
+}
+
+TEST(solve, klu_failed_refactor_preserves_factor)
+{
+    auto alloc = matx_alloc_default();
+    auto ls = matx_sparse_linsolve_by_type(MATX_LINSOLVE_BACKEND_SUITESPARSE_KLU, alloc);
+    matx_int64_t idx[] = {0, 1};
+    double vals[] = {2, 3}, b[] = {4, 9}, x[2] = {};
+    matx_coo_d_i8_t A = nullptr;
+    ASSERT_EQ(matx_coo_sparse_d_i8_create(&alloc, &A, 2, 2, 2, idx, idx, vals), MATX_OK);
+    matx_factor_sparse_d_i8_t F{};
+    auto st = matx_factor_csc_d_i8(&ls, A, &F);
+    if (st != MATX_ERR_NOT_SUPPORTED) {
+        ASSERT_EQ(st, MATX_OK);
+        A->values[1] = 0;
+        ASSERT_NE(matx_refactor_csc_d_i8(&ls, A, &F), MATX_OK);
+        ASSERT_EQ(matx_solve_csc_d_i8_factor(&ls, &F, b, x), MATX_OK);
+        EXPECT_NEAR(x[0], 2.0, 1e-12);
+        EXPECT_NEAR(x[1], 3.0, 1e-12);
+        matx_factor_csc_d_i8_destroy(&ls, &F);
+        EXPECT_EQ(F.reserved, nullptr);
+    }
+    matx_coo_sparse_d_i8_destroy(&alloc, A);
+}
+
+TEST(solve, cholmod_rejects_indefinite)
+{
+    auto alloc = matx_alloc_default();
+    auto ls = matx_sparse_linsolve_by_type(MATX_LINSOLVE_BACKEND_SUITESPARSE_KLU, alloc);
+    matx_int64_t idx[] = {0, 1};
+    double vals[] = {2, -1};
+    matx_complex_d_t zvals[] = {{2, 0}, {-1, 0}};
+    matx_coo_d_i8_t A = nullptr;
+    matx_coo_z_i8_t Z = nullptr;
+    ASSERT_EQ(matx_coo_sparse_d_i8_create(&alloc, &A, 2, 2, 2, idx, idx, vals), MATX_OK);
+    ASSERT_EQ(matx_coo_sparse_z_i8_create(&alloc, &Z, 2, 2, 2, idx, idx, zvals), MATX_OK);
+    matx_factor_sparse_d_i8_t F{};
+    matx_factor_sparse_z_i8_t G{};
+    if (ls.vt.factor_chol_csc_d_i8)
+        EXPECT_EQ(matx_factor_chol_coo_d_i8(&ls, A, &F), MATX_ERR_INTERNAL);
+    if (ls.vt.factor_chol_csc_z_i8)
+        EXPECT_EQ(matx_factor_chol_coo_z_i8(&ls, Z, &G), MATX_ERR_INTERNAL);
+    EXPECT_EQ(F.reserved, nullptr);
+    EXPECT_EQ(G.reserved, nullptr);
+    matx_coo_sparse_d_i8_destroy(&alloc, A);
+    matx_coo_sparse_z_i8_destroy(&alloc, Z);
+}
+
+TEST(solve, refactor_pattern_and_rollback)
+{
+    auto a = matx_alloc_default();
+    const matx_sparse_linsolve_backend_kind_t kinds[] = {
+        MATX_LINSOLVE_BACKEND_UMFPACK, MATX_LINSOLVE_BACKEND_SUITESPARSE_KLU};
+    for (auto kind : kinds) {
+        auto ls = matx_sparse_linsolve_by_type(kind, a);
+        matx_int64_t idx[] = {0, 1, 0};
+        double v[] = {1, 3, 1}, b[] = {8, 12}, x[2]{};
+        matx_coo_d_i8_t A = nullptr;
+        ASSERT_EQ(matx_coo_sparse_d_i8_create(&a, &A, 2, 2, 3, idx, idx, v), MATX_OK);
+        matx_factor_sparse_d_i8_t F{};
+        auto st = matx_factor_csc_d_i8(&ls, A, &F);
+        if (st == MATX_ERR_NOT_SUPPORTED) {
+            matx_coo_sparse_d_i8_destroy(&a, A);
+            continue;
+        }
+        ASSERT_EQ(st, MATX_OK);
+        A->values[0] = 3;
+        ASSERT_EQ(matx_refactor_csc_d_i8(&ls, A, &F), MATX_OK);
+        A->columns[0] = 1;
+        EXPECT_EQ(matx_refactor_csc_d_i8(&ls, A, &F), MATX_ERR_INVALID_ARG);
+        A->columns[0] = 0;
+        A->values[1] = 0;
+        ASSERT_NE(matx_refactor_csc_d_i8(&ls, A, &F), MATX_OK);
+        ASSERT_EQ(matx_solve_csc_d_i8_factor(&ls, &F, b, x), MATX_OK);
+        EXPECT_NEAR(x[0], 2.0, 1e-12);
+        EXPECT_NEAR(x[1], 4.0, 1e-12);
+        A->rows[0] = A->columns[0] = 1;
+        A->rows[1] = A->columns[1] = 0;
+        A->values[0] = 6;
+        A->values[1] = 7;
+        ASSERT_EQ(matx_refactor_csc_d_i8(&ls, A, &F), MATX_OK);
+        matx_coo_sparse_d_i8_destroy(&a, A);
+        ASSERT_EQ(matx_solve_csc_d_i8_factor(&ls, &F, b, x), MATX_OK);
+        EXPECT_NEAR(x[0], 1.0, 1e-12);
+        EXPECT_NEAR(x[1], 2.0, 1e-12);
+        matx_factor_csc_d_i8_destroy(&ls, &F);
+    }
+}
+
+TEST(solve, refined_hilbert_and_singular)
+{
+    auto a = matx_alloc_default();
+    auto ls = matx_dense_linsolve_default(a);
+    const matx_layout_t layouts[] = {MATX_ROW_MAJOR, MATX_COL_MAJOR};
+    for (auto layout : layouts) {
+        constexpr int n = 8;
+        double h[n*n], b[n]{}, x[n]{}, cond = 0, err = -1;
+        for (int i = 0; i < n; ++i)
+            for (int j = 0; j < n; ++j) {
+                h[i*n+j] = 1.0 / (i+j+1);
+                b[i] += h[i*n+j];
+            }
+        matx_dense_d_i8_t A = nullptr;
+        ASSERT_EQ(matx_dense_d_i8_create(&a, &A, layout, n, n, h), MATX_OK);
+        ASSERT_EQ(matx_cond_dense_d_i8(&ls, A, &cond), MATX_OK);
+        EXPECT_TRUE(cond > 1e9);
+        ASSERT_EQ(matx_solve_dense_d_i8_refined(&ls, A, b, x, &err), MATX_OK);
+        EXPECT_TRUE(err >= 0 && err < 1e-14);
+        for (int i = 0; i < n; ++i) {
+            double ax = 0;
+            for (int j = 0; j < n; ++j)
+                ax += h[i*n+j] * x[j];
+            EXPECT_NEAR(ax, b[i], 1e-13);
+            EXPECT_NEAR(x[i], 1.0, 1e-4);
+        }
+        ASSERT_EQ(matx_solve_dense_d_i8_refined(&ls, A, b, b, nullptr), MATX_OK);
+        for (int i = 0; i < n; ++i)
+            EXPECT_NEAR(b[i], x[i], 1e-10);
+        for (int i = 0; i < n*n; ++i)
+            A->data[i] = 0;
+        x[0] = 42;
+        ASSERT_NE(matx_solve_dense_d_i8_refined(&ls, A, b, x, nullptr), MATX_OK);
+        EXPECT_EQ(x[0], 42.0);
+        matx_dense_d_i8_destroy(&a, A);
+    }
 }

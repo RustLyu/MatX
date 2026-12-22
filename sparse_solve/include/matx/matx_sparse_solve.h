@@ -209,6 +209,9 @@ MATX_SPARSE_SOLVE_API void matx_factor_chol_coo_z_i8_destroy(const matx_sparse_l
  * @brief Refactorize a real sparse matrix with new numeric values but same sparsity pattern
  * @formula Reuses the symbolic factorization from a previous call to matx_factor_csc_d_i8,
  *          performing only numeric factorization with updated matrix values.
+ * KLU and UMFPACK require the same sparsity pattern after combining duplicates.
+ * Entry reordering is supported. On error the previous factor remains usable.
+ * Serialize updates with solves and destruction of the same factor.
  */
 MATX_SPARSE_SOLVE_API matx_status_t matx_refactor_csc_d_i8(const matx_sparse_linsolve_t* ls,
                                               matx_coo_d_i8_t A,

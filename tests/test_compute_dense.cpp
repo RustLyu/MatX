@@ -1,4 +1,5 @@
 ﻿#include "matx_test_harness.h"
+#include <initializer_list>
 #include <math.h>
 
 extern "C" {
@@ -543,6 +544,37 @@ TEST(compute_dense, hadamard_d_i8_2x2)
     matx_dense_d_i8_destroy(&a, A);
     matx_dense_d_i8_destroy(&a, B);
     matx_dense_d_i8_destroy(&a, C);
+}
+
+TEST(compute_dense, hadamard_in_place)
+{
+    auto alloc = matx_alloc_default();
+    auto blas = matx_blas_default();
+    for (auto layout : {MATX_ROW_MAJOR, MATX_COL_MAJOR}) {
+        matx_dense_z_i8_t A = nullptr, B = nullptr;
+        ASSERT_EQ(matx_dense_z_i8_create(&alloc, &A, layout, 2, 3, nullptr), MATX_OK);
+        ASSERT_EQ(matx_dense_z_i8_create(&alloc, &B, layout, 2, 3, nullptr), MATX_OK);
+        for (auto out : {A, B}) {
+            for (int i = 0; i < 6; ++i) {
+                A->data[i] = {1, 2};
+                B->data[i] = {3, 4};
+            }
+            ASSERT_EQ(matx_hadamard_z_i8(&blas, A, B, out), MATX_OK);
+            for (int i = 0; i < 6; ++i) {
+                EXPECT_EQ(out->data[i].real, -5.0);
+                EXPECT_EQ(out->data[i].imag, 10.0);
+            }
+        }
+        matx_dense_z_i8_destroy(&alloc, A);
+        matx_dense_z_i8_destroy(&alloc, B);
+
+        matx_dense_d_i8_t D = nullptr;
+        ASSERT_EQ(matx_dense_d_i8_create(&alloc, &D, layout, 1, 1, nullptr), MATX_OK);
+        D->data[0] = -3;
+        ASSERT_EQ(matx_hadamard_d_i8(&blas, D, D, D), MATX_OK);
+        EXPECT_EQ(D->data[0], 9.0);
+        matx_dense_d_i8_destroy(&alloc, D);
+    }
 }
 
 TEST(compute_dense, hadamard_z_i8_2x2)

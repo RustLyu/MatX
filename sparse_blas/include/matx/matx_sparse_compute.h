@@ -488,7 +488,9 @@ MATX_SPARSE_BLAS_API matx_status_t matx_coo_to_dense_z_i8(matx_coo_z_i8_t A, mat
 /**
  * @brief Sparse-sparse multiply producing sparse COO result, real
  * @formula C := alpha * A * B
- *          A and B are sparse (COO), C is a new COO matrix.
+ *          On entry, out->nnz specifies available COO slots. On success it
+ *          holds the number of nonzeros. Insufficient space returns
+ *          MATX_ERR_INVALID_ARG without modifying out.
  */
 MATX_SPARSE_BLAS_API matx_status_t matx_spgemm_coo_d_i8(const matx_sparse_backend_t* backend,
                                            matx_double alpha,
@@ -499,7 +501,9 @@ MATX_SPARSE_BLAS_API matx_status_t matx_spgemm_coo_d_i8(const matx_sparse_backen
 /**
  * @brief Sparse-sparse multiply producing sparse COO result, complex
  * @formula C := alpha * A * B
- *          A and B are sparse (COO), C is a new COO matrix.
+ *          On entry, out->nnz specifies available COO slots. On success it
+ *          holds the number of nonzeros. Insufficient space returns
+ *          MATX_ERR_INVALID_ARG without modifying out.
  */
 MATX_SPARSE_BLAS_API matx_status_t matx_spgemm_coo_z_i8(const matx_sparse_backend_t* backend,
                                            matx_complex_d_t alpha,

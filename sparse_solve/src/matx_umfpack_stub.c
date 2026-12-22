@@ -1,4 +1,5 @@
 ﻿#include "matx/matx_log.h"
+#include "matx_refactor_internal.h"
 #include "matx/matx_sparse_solve.h"
 #include "matx/matx_types_internal.h"
 
@@ -15,6 +16,7 @@
  */
 typedef struct matx_factor_sparse_d_i8_umfpack
 {
+    matx_refactor_pattern pattern;
     void* symbolic;
     void* numeric;
     matx_int64_t n;
@@ -65,8 +67,7 @@ static void umf_factor_csc_d_i8_destroy(const matx_alloc_t* alloc, matx_factor_s
     if (ptr->symbolic)
         umfpack_dl_free_symbolic(&ptr->symbolic);
 #endif
-    matx_free(alloc, ptr->Ap);
-    matx_free(alloc, ptr->Ai);
+    matx_pattern_free(alloc, &ptr->pattern);
     matx_free(alloc, ptr->Ax);
     matx_free(alloc, ptr->solve_iwork);
     matx_free(alloc, ptr->solve_work);
@@ -119,12 +120,15 @@ static matx_status_t umf_factor_csc_d_i8(const matx_alloc_t* alloc, matx_coo_d_i
     F->n = A->nrows;
     F->nnz = A->handle_csc->nnz;
 
-    F->Ap = A->handle_csc->col_ptr;
-    F->Ai = A->handle_csc->row_ind;
-    F->Ax = A->handle_csc->values;
-    A->handle_csc->col_ptr = NULL;
-    A->handle_csc->row_ind = NULL;
-    A->handle_csc->values = NULL;
+    st = matx_pattern_init(alloc, &F->pattern, A);
+    F->Ap = F->pattern.columns;
+    F->Ai = F->pattern.rows;
+    F->Ax = matx_malloc(alloc, (size_t)F->nnz * sizeof(*F->Ax));
+    if (st != MATX_OK || !F->Ax) {
+        umf_factor_csc_d_i8_destroy(alloc, out_F);
+        return MATX_ERR_OUT_OF_MEMORY;
+    }
+    memcpy(F->Ax, A->handle_csc->values, (size_t)F->nnz * sizeof(*F->Ax));
 
     int status = umfpack_dl_symbolic((int64_t) F->n,
                                      (int64_t) F->n,
@@ -307,11 +311,16 @@ static matx_status_t umf_factor_csc_z_i8(const matx_alloc_t* alloc, matx_coo_z_i
     out_F->reserved = F;
     F->n = A->nrows;
     F->nnz = A->handle_csc->nnz;
-    // Transfer index arrays from CSC handle
-    F->Ap = A->handle_csc->col_ptr;
-    F->Ai = A->handle_csc->row_ind;
-    A->handle_csc->col_ptr = NULL;
-    A->handle_csc->row_ind = NULL;
+    const size_t cb = ((size_t)F->n + 1) * sizeof(*F->Ap);
+    const size_t rb = (size_t)F->nnz * sizeof(*F->Ai);
+    F->Ap = matx_malloc(alloc, cb);
+    F->Ai = matx_malloc(alloc, rb);
+    if (!F->Ap || !F->Ai) {
+        umf_factor_csc_z_i8_destroy(alloc, out_F);
+        return MATX_ERR_OUT_OF_MEMORY;
+    }
+    memcpy(F->Ap, A->handle_csc->col_ptr, cb);
+    memcpy(F->Ai, A->handle_csc->row_ind, rb);
 
     // Allocate and interleave complex values for UMFPACK (split real/imag)
     F->Ax = (matx_double*) matx_malloc(alloc, sizeof(matx_double) * (size_t) F->nnz);
@@ -510,29 +519,24 @@ static matx_status_t umf_refactor_csc_d_i8(const matx_alloc_t* alloc,
         return MATX_ERR_INVALID_ARG;
     }
 
-    matx_status_t st = coo_to_csc_d_i8_value_remap(A);
-    if (st != MATX_OK) {
-        MATX_ERROR("coo_to_csc_d_i8_value_remap error:%d", st);
+    matx_status_t st = matx_pattern_values(&F->alloc, &ptr->pattern, A);
+    if (st != MATX_OK)
         return st;
-    }
-
-    if (ptr->numeric) {
-        umfpack_dl_free_numeric(&ptr->numeric);
-        ptr->numeric = NULL;
-    }
-    ptr->Ax = A->handle_csc->values;
-
-    int status = umfpack_dl_numeric((const int64_t*) ptr->Ap,
-                                    (const int64_t*) ptr->Ai,
-                                    (const double*) ptr->Ax,
-                                    ptr->symbolic,
-                                    &ptr->numeric,
-                                    NULL,
-                                    NULL);
+    void* next = NULL;
+    int status = umfpack_dl_numeric(ptr->Ap, ptr->Ai, ptr->pattern.work,
+                                    ptr->symbolic, &next, NULL, NULL);
     if (status != UMFPACK_OK) {
+        if (next)
+            umfpack_dl_free_numeric(&next);
         MATX_ERROR("umfpack_dl_numeric (refactor) failed status=%d", status);
         return MATX_ERR_INTERNAL;
     }
+    /* wsolve needs the values corresponding to the active numeric factor. */
+    umfpack_dl_free_numeric(&ptr->numeric);
+    ptr->numeric = next;
+    double* previous = ptr->Ax;
+    ptr->Ax = ptr->pattern.work;
+    ptr->pattern.work = previous;
     return MATX_OK;
 #endif
 }

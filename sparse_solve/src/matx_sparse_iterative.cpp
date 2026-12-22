@@ -103,6 +103,7 @@ double stable_norm(const std::vector<T>& v)
             components[0] = std::abs(item);
         }
         for (double a : components) {
+            if (!std::isfinite(a)) return a;
             if (a == 0.0) continue;
             if (scale < a) {
                 const double ratio = scale / a;
@@ -184,10 +185,12 @@ matx_status_t solve(SolverState* state,
     for (matx_int64_t i = 0; i < b_handle->n; ++i) {
         if constexpr (std::is_same_v<T, double>) {
             b[static_cast<std::size_t>(i)] = b_handle->data[i * b_handle->stride];
-            x[static_cast<std::size_t>(i)] = x_handle->data[i * x_handle->stride];
+            x[static_cast<std::size_t>(i)] = state->options.use_initial_guess
+                ? x_handle->data[i * x_handle->stride] : T{};
         } else {
             const auto bv = b_handle->data[i * b_handle->stride];
-            const auto xv = x_handle->data[i * x_handle->stride];
+            const auto xv = state->options.use_initial_guess
+                ? x_handle->data[i * x_handle->stride] : matx_complex_d_t{};
             if (!std::isfinite(bv.real) || !std::isfinite(bv.imag) ||
                 (state->options.use_initial_guess &&
                  (!std::isfinite(xv.real) || !std::isfinite(xv.imag)))) {
@@ -216,35 +219,29 @@ matx_status_t solve(SolverState* state,
     }
     if (status != MATX_OK) return status;
 
-    /* ══ MatX-side residual verification ──────────────────────────────────
-     * Backends (Ginkgo, PETSc, hypre) already compute convergence residuals
-     * internally.  This second SpMV is useful for debugging but wastes a
-     * full COO SpMV in production.  Enable with:
-     *   -DMATX_ITERATIVE_VERIFY_RESIDUAL
-     */
-    matx_sparse_iterative_reason_t reason;
-    double rnorm, rel;
-#if MATX_ITERATIVE_VERIFY_RESIDUAL
-    std::vector<T> residual(b.size());
-    compute_residual(matrix, b, x, residual);
-    rnorm = stable_norm(residual);
-    const double bnorm = stable_norm(b);
-    rel = bnorm == 0.0 ? rnorm : rnorm / bnorm;
-    const double threshold = std::max(state->options.absolute_tolerance,
-                                      state->options.relative_tolerance * bnorm);
-    reason = backend_result.reason;
-    if (rnorm <= threshold) {
-        reason = MATX_ITERATIVE_REASON_CONVERGED;
-    } else if (reason != MATX_ITERATIVE_REASON_BREAKDOWN) {
-        reason = backend_result.iterations >= state->options.max_iterations
-            ? MATX_ITERATIVE_REASON_MAX_ITERATIONS
-            : MATX_ITERATIVE_REASON_BREAKDOWN;
+    // Report the true, unpreconditioned residual only when requested.
+    if (out) {
+        std::vector<T> residual(b.size());
+        compute_residual(matrix, b, x, residual);
+        const double rnorm = stable_norm(residual);
+        const double bnorm = stable_norm(b);
+        const double rel = bnorm == 0.0 ? rnorm : rnorm / bnorm;
+        auto reason = backend_result.reason;
+        if (!std::isfinite(rnorm) || !std::isfinite(bnorm)) {
+            reason = MATX_ITERATIVE_REASON_BREAKDOWN;
+        } else if (rnorm <= state->options.absolute_tolerance ||
+                   (bnorm > 0.0 && rel <= state->options.relative_tolerance)) {
+            reason = MATX_ITERATIVE_REASON_CONVERGED;
+        } else if (reason == MATX_ITERATIVE_REASON_CONVERGED) {
+            reason = backend_result.iterations >= state->options.max_iterations
+                ? MATX_ITERATIVE_REASON_MAX_ITERATIONS
+                : MATX_ITERATIVE_REASON_BREAKDOWN;
+        }
+        out->iterations = backend_result.iterations;
+        out->residual_norm = rnorm;
+        out->relative_residual = rel;
+        out->reason = reason;
     }
-#else
-    reason = backend_result.reason;
-    rnorm = 0.0; /* not computed — trust backend */
-    rel = 0.0;
-#endif
     for (matx_int64_t i = 0; i < x_handle->n; ++i) {
         if constexpr (std::is_same_v<T, double>) {
             x_handle->data[i * x_handle->stride] = x[static_cast<std::size_t>(i)];
@@ -252,12 +249,6 @@ matx_status_t solve(SolverState* state,
             const T value = x[static_cast<std::size_t>(i)];
             x_handle->data[i * x_handle->stride] = {value.real(), value.imag()};
         }
-    }
-    if (out) {
-        out->iterations = backend_result.iterations;
-        out->residual_norm = rnorm;
-        out->relative_residual = rel;
-        out->reason = reason;
     }
     return MATX_OK;
   } catch (const std::bad_alloc&) {

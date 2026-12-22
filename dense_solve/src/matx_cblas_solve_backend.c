@@ -1,5 +1,9 @@
 ﻿#include "matx/matx_dense_solve.h"
 #include "matx/matx_log.h"
+#include "matx/matx_types_internal.h"
+#include <float.h>
+#include <math.h>
+#include <string.h>
 
 // Forward decls
 matx_dense_linsolve_t matx_dense_linsolve_make_cblas(matx_alloc_t alloc);
@@ -76,6 +80,77 @@ matx_status_t matx_solve_dense_d_i8(const matx_dense_linsolve_t* ls,
     if (st != MATX_OK)
         return st;
     st = matx_solve_dense_d_i8_factor(ls, F, b, x);
+    matx_factor_dense_d_i8_destroy(ls, F);
+    return st;
+}
+
+static double dense_backward_error(const matx_dense_d_i8_t A, const double* b,
+                                   const double* x, double* residual)
+{
+    long double worst = 0;
+    for (matx_int64_t i = 0; i < A->nrows; ++i) {
+        long double r = b[i], scale = fabsl(r);
+        const matx_int64_t step = A->layout == MATX_COL_MAJOR ? A->stride : 1;
+        const double* row = A->data + (A->layout == MATX_COL_MAJOR ? i : i * A->stride);
+        for (matx_int64_t j = 0; j < A->ncols; ++j) {
+            long double term = (long double)row[j * step] * x[j];
+            r -= term;
+            scale += fabsl(term);
+        }
+        if (!isfinite(scale) || !isfinite(r) || fabsl(r) > DBL_MAX)
+            return INFINITY;
+        residual[i] = (double)r;
+        if (scale > 0)
+            worst = fmaxl(worst, fabsl(r) / scale);
+    }
+    return (double)worst;
+}
+
+matx_status_t matx_solve_dense_d_i8_refined(const matx_dense_linsolve_t* ls,
+                                             const matx_dense_d_i8_t A,
+                                             const double* b, double* x,
+                                             double* backward_error)
+{
+    if (!ls || !A || !A->data || !b || !x || A->nrows != A->ncols ||
+        A->nrows <= 0 || (uint64_t)A->nrows > SIZE_MAX / (4 * sizeof(double)))
+        return MATX_ERR_INVALID_ARG;
+    const size_t n = (size_t)A->nrows;
+    matx_factor_dense_d_i8_t* F = NULL;
+    matx_status_t st = matx_factor_dense_d_i8(ls, A, &F);
+    if (st != MATX_OK)
+        return st;
+    double* work = matx_malloc(&ls->alloc, 4 * n * sizeof(double));
+    if (!work) {
+        matx_factor_dense_d_i8_destroy(ls, F);
+        return MATX_ERR_OUT_OF_MEMORY;
+    }
+    double *best = work, *trial = work + n, *residual = work + 2*n, *delta = work + 3*n;
+    st = matx_solve_dense_d_i8_factor(ls, F, b, best);
+    if (st == MATX_OK) {
+        double err = dense_backward_error(A, b, best, residual);
+        if (!isfinite(err))
+            st = MATX_ERR_INTERNAL;
+        for (int iter = 0; st == MATX_OK && iter < 3 && err > DBL_EPSILON / 4; ++iter) {
+            st = matx_solve_dense_d_i8_factor(ls, F, residual, delta);
+            if (st != MATX_OK)
+                break;
+            for (size_t j = 0; j < n; ++j)
+                trial[j] = best[j] + delta[j];
+            double next = dense_backward_error(A, b, trial, residual);
+            if (!(next < err))
+                break;
+            double* tmp = best;
+            best = trial;
+            trial = tmp;
+            err = next;
+        }
+        if (st == MATX_OK) {
+            memcpy(x, best, n * sizeof(double));
+            if (backward_error)
+                *backward_error = err;
+        }
+    }
+    matx_free(&ls->alloc, work);
     matx_factor_dense_d_i8_destroy(ls, F);
     return st;
 }

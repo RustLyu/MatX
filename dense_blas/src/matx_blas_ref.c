@@ -2250,11 +2250,11 @@ static matx_status_t ref_normfro_z_i8(matx_layout_t layout,
 static matx_status_t ref_hadamard_d_i8(matx_layout_t layout,
                                        matx_int64_t rows,
                                        matx_int64_t cols,
-                                       const matx_double* restrict A,
+                                       const matx_double* A,
                                        matx_int64_t lda,
-                                       const matx_double* restrict B,
+                                       const matx_double* B,
                                        matx_int64_t ldb,
-                                       matx_double* restrict C,
+                                       matx_double* C,
                                        matx_int64_t ldc)
 {
     if (!A || !B || !C) {
@@ -2297,9 +2297,9 @@ static matx_status_t ref_hadamard_z_i8(matx_layout_t layout,
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-    const matx_complex_d_t* restrict a_data = (const matx_complex_d_t*) A;
-    const matx_complex_d_t* restrict b_data = (const matx_complex_d_t*) B;
-    matx_complex_d_t* restrict c_data = (matx_complex_d_t*) C;
+    const matx_complex_d_t* a_data = (const matx_complex_d_t*) A;
+    const matx_complex_d_t* b_data = (const matx_complex_d_t*) B;
+    matx_complex_d_t* c_data = (matx_complex_d_t*) C;
     if (layout == MATX_COL_MAJOR) {
         for (matx_int64_t j = 0; j < cols; ++j) {
             const matx_int64_t a_col = j * lda;
@@ -2307,10 +2307,10 @@ static matx_status_t ref_hadamard_z_i8(matx_layout_t layout,
             const matx_int64_t c_col = j * ldc;
             #pragma omp simd
             for (matx_int64_t i = 0; i < rows; ++i) {
-                c_data[c_col + i].real = a_data[a_col + i].real * b_data[b_col + i].real
-                    - a_data[a_col + i].imag * b_data[b_col + i].imag;
-                c_data[c_col + i].imag = a_data[a_col + i].real * b_data[b_col + i].imag
-                    + a_data[a_col + i].imag * b_data[b_col + i].real;
+                const matx_complex_d_t x = a_data[a_col + i];
+                const matx_complex_d_t y = b_data[b_col + i];
+                c_data[c_col + i].real = x.real * y.real - x.imag * y.imag;
+                c_data[c_col + i].imag = x.real * y.imag + x.imag * y.real;
             }
         }
     } else {
@@ -2320,10 +2320,10 @@ static matx_status_t ref_hadamard_z_i8(matx_layout_t layout,
             const matx_int64_t c_row = i * ldc;
             #pragma omp simd
             for (matx_int64_t j = 0; j < cols; ++j) {
-                c_data[c_row + j].real = a_data[a_row + j].real * b_data[b_row + j].real
-                    - a_data[a_row + j].imag * b_data[b_row + j].imag;
-                c_data[c_row + j].imag = a_data[a_row + j].real * b_data[b_row + j].imag
-                    + a_data[a_row + j].imag * b_data[b_row + j].real;
+                const matx_complex_d_t x = a_data[a_row + j];
+                const matx_complex_d_t y = b_data[b_row + j];
+                c_data[c_row + j].real = x.real * y.real - x.imag * y.imag;
+                c_data[c_row + j].imag = x.real * y.imag + x.imag * y.real;
             }
         }
     }
