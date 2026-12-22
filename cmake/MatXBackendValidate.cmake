@@ -3,6 +3,9 @@
 # BLAS/LAPACK backend validation + install prefix setup
 # =========================================================
 
+if(MATX_BACKEND STREQUAL "AMD_AOCL" AND NOT LINUX)
+    message(FATAL_ERROR "The bundled AMD_AOCL build requires Linux")
+endif()
 set(BLAS_LIST "")
 
 if (MATX_ENABLE_OPENBLAS)
@@ -13,20 +16,28 @@ if (MATX_ENABLE_BLIS)
     list(APPEND BLAS_LIST "BLIS")
 endif()
 
+if(MATX_ENABLE_NETLIB)
+    list(APPEND BLAS_LIST Netlib)
+endif()
 list(LENGTH BLAS_LIST BLAS_COUNT)
 
 if (BLAS_COUNT EQUAL 0)
     message(FATAL_ERROR
-        "No BLAS backend enabled. Enable one of: OpenBLAS, BLIS, MKL.")
+        "No BLAS backend enabled. Enable one of: OpenBLAS, BLIS, Netlib.")
 elseif (BLAS_COUNT GREATER 1)
     message(FATAL_ERROR
         "Multiple BLAS backends enabled (${BLAS_LIST}). Only one BLAS backend is allowed.")
 endif()
 
-if (MATX_BACKEND STREQUAL "OPENBLAS")
-    set(DEPEND_LIB_OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/deps_output_openblas")
-elseif (MATX_BACKEND STREQUAL "AMD_AOCL")
-    set(DEPEND_LIB_OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/deps_output_amd_aocl")
+if(DEFINED MATX_CONFIGURED_BACKEND AND NOT MATX_CONFIGURED_BACKEND STREQUAL MATX_BACKEND)
+  message(FATAL_ERROR "Use a separate build directory for each BLAS provider")
 endif()
-
-set(AOCL_ROOT ${DEPEND_LIB_OUTPUT}/aocl_root)
+set(MATX_CONFIGURED_BACKEND "${MATX_BACKEND}" CACHE INTERNAL "Resolved BLAS provider")
+string(TOLOWER "${MATX_BACKEND}" _provider)
+set(MATX_DEPS_ROOT "" CACHE PATH "Optional matching MatX dependency prefix")
+if(MATX_DEPS_ROOT)
+  set(DEPEND_LIB_OUTPUT "${MATX_DEPS_ROOT}")
+else()
+  set(DEPEND_LIB_OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/deps_output_${_provider}")
+endif()
+set(AOCL_ROOT "${DEPEND_LIB_OUTPUT}/aocl_root")

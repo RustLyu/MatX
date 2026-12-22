@@ -214,6 +214,7 @@ if(MATX_ENABLE_LIBFLAME)
             set(LAPACK_LIBRARIES ${AOCL_ROOT}/lib/libflame.so)
         endif()
     endif()
+    set(LAPACK_LIBRARIES "${LIBFLAME_LIBRARY_PATH}")
     set(libflame_DIR "${CMAKE_CURRENT_SOURCE_DIR}/aocl_cmake/")
     find_package(libflame REQUIRED)
 
@@ -272,14 +273,6 @@ if(MATX_ENABLE_AOCL_SPARSE)
         message(FATAL_ERROR "AOCL Sparse install failed")
     endif()
 
-    set(AOCLSPARSE_INCLUDE_DIR ${AOCL_ROOT}/include)
-    set(AOCLSPARSE_LIBRARY ${AOCL_ROOT}/lib/libaoclsparse.so)
-
-    add_library(AOCLSPARSE::AOCLSPARSE STATIC IMPORTED GLOBAL)
-    set_target_properties(AOCLSPARSE::AOCLSPARSE PROPERTIES
-        IMPORTED_LOCATION ${AOCLSPARSE_LIBRARY}
-        INTERFACE_INCLUDE_DIRECTORIES ${AOCLSPARSE_INCLUDE_DIR}
-    )
     set(aoclsparse_DIR "${CMAKE_CURRENT_SOURCE_DIR}/aocl_cmake/")
     find_package(aoclsparse REQUIRED)
 endif()

@@ -9,7 +9,7 @@
 #include <math.h>
 #include <string.h>
 
-#if MATX_ENABLE_OPENBLAS
+#if MATX_ENABLE_OPENBLAS || MATX_ENABLE_NETLIB
 #include "cblas.h"
 #elif MATX_ENABLE_BLIS
 #include "blis.h"
@@ -23,7 +23,7 @@ static matx_status_t ref_dscal(matx_int64_t n, matx_double alpha, matx_double* x
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-#if MATX_ENABLE_OPENBLAS || MATX_ENABLE_BLIS
+#if MATX_ENABLE_OPENBLAS || MATX_ENABLE_BLIS || MATX_ENABLE_NETLIB
     cblas_dscal(n, alpha, x, incx);
 #else
     for (matx_int64_t i = 0; i < n; ++i)
@@ -38,7 +38,7 @@ static matx_status_t ref_zscal(matx_int64_t n, const void* alpha, void* x, matx_
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-#if MATX_ENABLE_OPENBLAS || MATX_ENABLE_BLIS
+#if MATX_ENABLE_OPENBLAS || MATX_ENABLE_BLIS || MATX_ENABLE_NETLIB
     cblas_zscal(n, alpha, x, incx);
 #else
     const matx_complex_d_t* a = (const matx_complex_d_t*) alpha;
@@ -60,7 +60,7 @@ static matx_status_t ref_dcopy(
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-#if MATX_ENABLE_OPENBLAS || MATX_ENABLE_BLIS
+#if MATX_ENABLE_OPENBLAS || MATX_ENABLE_BLIS || MATX_ENABLE_NETLIB
     cblas_dcopy(n, x, incx, y, incy);
 #else
     for (matx_int64_t i = 0; i < n; ++i)
@@ -76,7 +76,7 @@ static matx_status_t ref_zcopy(
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-#if MATX_ENABLE_OPENBLAS || MATX_ENABLE_BLIS
+#if MATX_ENABLE_OPENBLAS || MATX_ENABLE_BLIS || MATX_ENABLE_NETLIB
     cblas_zcopy(n, x, incx, y, incy);
 #else
     const matx_complex_d_t* xd = (const matx_complex_d_t*) x;
@@ -95,7 +95,7 @@ static matx_status_t ref_dswap(
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-#if MATX_ENABLE_OPENBLAS || MATX_ENABLE_BLIS
+#if MATX_ENABLE_OPENBLAS || MATX_ENABLE_BLIS || MATX_ENABLE_NETLIB
     cblas_dswap(n, x, incx, y, incy);
 #else
     for (matx_int64_t i = 0; i < n; ++i) {
@@ -113,7 +113,7 @@ static matx_status_t ref_zswap(matx_int64_t n, void* x, matx_int64_t incx, void*
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-#if MATX_ENABLE_OPENBLAS || MATX_ENABLE_BLIS
+#if MATX_ENABLE_OPENBLAS || MATX_ENABLE_BLIS || MATX_ENABLE_NETLIB
     cblas_zswap(n, x, incx, y, incy);
 #else
     matx_complex_d_t* xd = (matx_complex_d_t*) x;
@@ -138,7 +138,7 @@ static matx_status_t ref_ddot(matx_int64_t n,
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-#if MATX_ENABLE_OPENBLAS || MATX_ENABLE_BLIS
+#if MATX_ENABLE_OPENBLAS || MATX_ENABLE_BLIS || MATX_ENABLE_NETLIB
     *result = cblas_ddot(n, x, incx, y, incy);
 #else
     matx_double sum = 0.0;
@@ -156,7 +156,7 @@ static matx_status_t ref_zdotu(
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-#if MATX_ENABLE_OPENBLAS || MATX_ENABLE_BLIS
+#if MATX_ENABLE_OPENBLAS || MATX_ENABLE_BLIS || MATX_ENABLE_NETLIB
     cblas_zdotu_sub(n, x, incx, y, incy, result);
 #else
     const matx_complex_d_t* xd = (const matx_complex_d_t*) x;
@@ -179,7 +179,7 @@ static matx_status_t ref_zdotc(
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-#if MATX_ENABLE_OPENBLAS || MATX_ENABLE_BLIS
+#if MATX_ENABLE_OPENBLAS || MATX_ENABLE_BLIS || MATX_ENABLE_NETLIB
     cblas_zdotc_sub(n, x, incx, y, incy, result);
 #else
     const matx_complex_d_t* xd = (const matx_complex_d_t*) x;
@@ -204,7 +204,7 @@ static matx_status_t ref_dnrm2(matx_int64_t n,
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-#if MATX_ENABLE_OPENBLAS || MATX_ENABLE_BLIS
+#if MATX_ENABLE_OPENBLAS || MATX_ENABLE_BLIS || MATX_ENABLE_NETLIB
     *result = cblas_dnrm2(n, x, incx);
 #else
     matx_double sum = 0.0;
@@ -224,7 +224,7 @@ static matx_status_t ref_dznrm2(matx_int64_t n,
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-#if MATX_ENABLE_OPENBLAS || MATX_ENABLE_BLIS
+#if MATX_ENABLE_OPENBLAS || MATX_ENABLE_BLIS || MATX_ENABLE_NETLIB
     *result = cblas_dznrm2(n, x, incx);
 #else
     const matx_complex_d_t* xd = (const matx_complex_d_t*) x;
@@ -248,7 +248,7 @@ static matx_status_t ref_dasum(matx_int64_t n,
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-#if MATX_ENABLE_OPENBLAS || MATX_ENABLE_BLIS
+#if MATX_ENABLE_OPENBLAS || MATX_ENABLE_BLIS || MATX_ENABLE_NETLIB
     *result = cblas_dasum(n, x, incx);
 #else
     matx_double sum = 0.0;
@@ -268,7 +268,7 @@ static matx_status_t ref_dzasum(matx_int64_t n,
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-#if MATX_ENABLE_OPENBLAS || MATX_ENABLE_BLIS
+#if MATX_ENABLE_OPENBLAS || MATX_ENABLE_BLIS || MATX_ENABLE_NETLIB
     *result = cblas_dzasum(n, x, incx);
 #else
     const matx_complex_d_t* xd = (const matx_complex_d_t*) x;
@@ -289,7 +289,7 @@ static matx_status_t ref_idamax(matx_int64_t n,
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-#if MATX_ENABLE_OPENBLAS || MATX_ENABLE_BLIS
+#if MATX_ENABLE_OPENBLAS || MATX_ENABLE_BLIS || MATX_ENABLE_NETLIB
     *result = (matx_int64_t) cblas_idamax(n, x, incx);
 #else
     matx_double max_val = -1.0;
@@ -315,7 +315,7 @@ static matx_status_t ref_izamax(matx_int64_t n,
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-#if MATX_ENABLE_OPENBLAS || MATX_ENABLE_BLIS
+#if MATX_ENABLE_OPENBLAS || MATX_ENABLE_BLIS || MATX_ENABLE_NETLIB
     *result = (matx_int64_t) cblas_izamax(n, x, incx);
 #else
     const matx_complex_d_t* xd = (const matx_complex_d_t*) x;
@@ -346,7 +346,7 @@ static matx_status_t ref_daxpy(matx_int64_t n,
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-#if MATX_ENABLE_OPENBLAS || MATX_ENABLE_BLIS
+#if MATX_ENABLE_OPENBLAS || MATX_ENABLE_BLIS || MATX_ENABLE_NETLIB
     cblas_daxpy(n, alpha, x, lda, y, ldy);
 #else
     matx_double* yd = (matx_double*) y;
@@ -363,7 +363,7 @@ static matx_status_t ref_zaxpy(
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-#if MATX_ENABLE_OPENBLAS || MATX_ENABLE_BLIS
+#if MATX_ENABLE_OPENBLAS || MATX_ENABLE_BLIS || MATX_ENABLE_NETLIB
     cblas_zaxpy(n, alpha, x, lda, y, ldy);
 #else
     const matx_complex_d_t* a = (const matx_complex_d_t*) alpha;
@@ -525,7 +525,7 @@ static matx_status_t ref_drot(matx_int64_t n,
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-#if MATX_ENABLE_OPENBLAS || MATX_ENABLE_BLIS
+#if MATX_ENABLE_OPENBLAS || MATX_ENABLE_BLIS || MATX_ENABLE_NETLIB
     cblas_drot(n, x, incx, y, incy, c, s);
 #else
     for (matx_int64_t i = 0; i < n; ++i) {
@@ -544,7 +544,7 @@ static matx_status_t ref_drotg(matx_double* a, matx_double* b,
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-#if MATX_ENABLE_OPENBLAS || MATX_ENABLE_BLIS
+#if MATX_ENABLE_OPENBLAS || MATX_ENABLE_BLIS || MATX_ENABLE_NETLIB
     cblas_drotg(a, b, c, s);
 #else
     double aa = *a, bb = *b;
@@ -613,7 +613,7 @@ static matx_status_t ref_zrotg(void* a, void* b, double* c, void* s)
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-#if MATX_ENABLE_OPENBLAS || MATX_ENABLE_BLIS
+#if MATX_ENABLE_OPENBLAS || MATX_ENABLE_BLIS || MATX_ENABLE_NETLIB
     cblas_zrotg(a, b, c, s);
 #else
     matx_complex_d_t* aa = (matx_complex_d_t*) a;
@@ -735,6 +735,8 @@ matx_vec_backend_t matx_vec_blas_make_reference(void)
         .kind = MATX_VEC_BACKEND_BLIS,
 #elif MATX_ENABLE_OPENBLAS
         .kind = MATX_VEC_BACKEND_OPENBLAS,
+#elif MATX_ENABLE_NETLIB
+        .kind = MATX_VEC_BACKEND_NETLIB,
 #else
         .kind = MATX_VEC_BACKEND_REFERENCE,
 #endif

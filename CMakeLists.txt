@@ -42,15 +42,21 @@ include(MatXBackendValidate)
 include(DepSpdlog)
 include(DepOpenBLAS)
 include(DepAOCL)
+if(MATX_ENABLE_NETLIB)
+  include(MatXNetlib)
+  set(BLAS_LIBRARIES "${MATX_blas_LIB}")
+  set(LAPACK_LIBRARIES "${MATX_lapack_LIB}")
+endif()
 include(DepSuiteSparse)
 include(DepSuperLU)
 include(DepMUMPS)
 include(DepGinkgo)
-include(DepAGMG)
+
 include(DepPETSc)
 include(DepHYPRE)
 
 # ---- MatX library subdirectories ----
+include(MatXProvider)
 add_subdirectory(types)
 add_subdirectory(tools)
 add_subdirectory(core)
@@ -102,6 +108,17 @@ install(FILES
   ${CMAKE_CURRENT_BINARY_DIR}/MatXConfig.cmake
   DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/MatX
 )
+
+if(MATX_ENABLE_BLIS)
+  install(DIRECTORY "${AOCL_ROOT}/" DESTINATION .)
+  install(DIRECTORY aocl_cmake/ DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/MatX/aocl)
+endif()
+foreach(dep IN ITEMS openblas suitesparse mumps superlu_lib spdlog)
+  string(TOUPPER "${dep}" flag)
+  if(MATX_ENABLE_${flag} OR dep STREQUAL "spdlog" OR (dep STREQUAL "superlu_lib" AND MATX_ENABLE_SUPERLU))
+    install(DIRECTORY "${DEPEND_LIB_OUTPUT}/${dep}/bin/" DESTINATION ${CMAKE_INSTALL_BINDIR} OPTIONAL FILES_MATCHING PATTERN "*.dll")
+  endif()
+endforeach()
 
 # Stage dependencies built from upstream sources so an installed MatX package
 # can be consumed without access to this build tree.

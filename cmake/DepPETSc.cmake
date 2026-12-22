@@ -8,6 +8,10 @@ if(MATX_ENABLE_PETSC)
     find_program(MATX_PETSC_MAKE_EXECUTABLE NAMES make gmake REQUIRED)
 
     set(MATX_PETSC_INSTALL_DIR "${CMAKE_BINARY_DIR}/iterative-deps/petsc")
+    # Preserve LAPACK-before-BLAS link order for installations with split libraries.
+    set(_matx_petsc_math ${LAPACK_LIBRARIES} ${BLAS_LIBRARIES})
+    list(REMOVE_DUPLICATES _matx_petsc_math)
+    list(JOIN _matx_petsc_math "," _matx_petsc_math)
     set(_matx_petsc_configure_args
       "--prefix=<INSTALL_DIR>"
       "PETSC_ARCH=arch-matx"
@@ -20,15 +24,9 @@ if(MATX_ENABLE_PETSC)
       "--with-mpi=0"
       "--with-shared-libraries=1"
       "--with-debugging=0"
-      "--download-f2cblaslapack"
+      "--with-64-bit-blas-indices=1"
+      "--with-blaslapack-lib=[${_matx_petsc_math}]"
     )
-    # MatX may link against an ILP64 OpenBLAS whose BLAS symbols have the same
-    # ELF names as PETSc's bundled LP64 f2cblaslapack. Bind PETSc's own calls
-    # locally so the application's BLAS cannot interpose incompatible symbols.
-    if(UNIX AND NOT APPLE)
-      list(APPEND _matx_petsc_configure_args
-        "-LDFLAGS=-Wl,-Bsymbolic-functions")
-    endif()
     if(MATX_ENABLE_PETSC_HYPRE)
       list(APPEND _matx_petsc_configure_args "--download-hypre")
     endif()

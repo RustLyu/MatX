@@ -19,7 +19,7 @@ typedef struct {
     size_t elem_size;
 } matx_test_csr_matrix_t;
 
-extern "C" int coo_to_csr_optimized(const matx_alloc_t* alloc,
+extern "C" MATX_SPARSE_BLAS_API int coo_to_csr_optimized(const matx_alloc_t* alloc,
                                      matx_int64_t nrows,
                                      matx_int64_t ncols,
                                      matx_int64_t nnz,

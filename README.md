@@ -18,33 +18,46 @@ the selected build directory; nothing is installed system-wide by default.
 - `vec_blas`: vector compute wrappers (`scal/copy/swap/dot/nrm2/asum/iamax/axpy/norm`) with vtable backend dispatch.
 - `dense_blas`: dense compute wrappers (`gemm/gemv/geadd/ger/trsv/trsm/syrk/herk/transpose/conj_transpose/norm`) with vtable backend dispatch.
 - `sparse_blas`: sparse compute wrappers (`spmv/spmm/dsp2md/transpose/conj/mat_norm/spadd`) with vtable backend dispatch.
-- `dense_solve`: dense linear factor + solve APIs (f64/c64), backed by OpenBLAS / libFLAME.
+- `dense_solve`: dense linear factor + solve APIs (f64/c64), backed by the selected LAPACK provider.
 - `sparse_solve`: sparse direct factor + solve APIs (f64/c64), plus optional iterative APIs backed by Ginkgo, PETSc KSP, and hypre.
-- `tests`: GoogleTest-based unit tests.
+- `tests`: unit tests using the local test harness.
 - `cmake/`: CMake module files for platform detection, options, CPU vendor auto-detection, backend validation, and dependency discovery/fetching.
 
 ### Module Dependency Graph
 
+Arrows point from each module to the services it uses.
+
+```mermaid
+flowchart TD
+    API[MatX C API] --> vec_blas & dense_blas & sparse_blas & dense_solve & sparse_solve & io
+    vec_blas & dense_blas & sparse_blas & dense_solve & sparse_solve & io --> core
+    core --> types
+    core --> tools
+    vec_blas & dense_blas --> BLAS[MatX::BLAS]
+    dense_solve & dense_blas --> LAPACK[MatX::LAPACK]
+    LAPACK --> BLAS
+    BLAS --> provider{One ILP64 provider per build}
+    provider -.-> OpenBLAS
+    provider -.-> AOCL[BLIS + libFLAME]
+    provider -.-> Netlib
+    sparse_blas --> compressed[Native CSR and CSC operations]
+    sparse_blas --> sparse_ops[GraphBLAS or AOCL-Sparse]
+    sparse_solve --> direct[SuiteSparse / SuperLU / MUMPS]
+    sparse_solve --> iterative[Ginkgo / PETSc / hypre]
 ```
-types  (leaf — version, ABI types, opaque handle definitions)
-tools  → types          (spdlog logging, timing)
-core   → types, tools   (allocators, container create/destroy/wrap/dup/fill)
-io     → types, core    (MTX format print/read)
-vec_blas      → types, core, tools (+ OpenBLAS/BLIS at link)
-dense_blas    → types, core, tools (+ OpenBLAS/BLIS/libFLAME)
-sparse_blas   → types, core, tools (+ GraphBLAS, AOCL_SPARSE)
-dense_solve   → types, core, tools (+ OpenBLAS/libFLAME via CBLAS/LAPACK)
-sparse_solve  → types, tools, core (+ SuiteSparse, SuperLU, MUMPS; optional Ginkgo, PETSc, hypre)
-tests         → all above + GTest + OpenMP
-```
+
+### Build compatibility
+
+Recompile consumers when upgrading. The sparse solver vtable has new fields.
+Keep headers, archives and runtime dependencies from the same installation.
 
 ### Code Conventions
 
 - **Commit messages**: lowercase, terse English sentence fragments
 - **Branch naming**: lowercase with underscores (e.g., `del_3party`)
-- **Core is pure C**, tools/io are C++ (for spdlog integration), tests are C++ with GTest
+- **Core is pure C**, tools/io are C++ (for spdlog integration), tests use the local C++ harness
 - Public API functions follow `matx_<module>_<op>_<precision>` naming (e.g., `matx_gemm_d_i8`)
-- Header-only public API: all headers under `include/matx/`
+- Public API declarations: all headers under `include/matx/`
 
 ## Architecture
 
@@ -59,7 +72,7 @@ Public types are **opaque pointers** (`typedef struct *_opaque_t*`). Concrete st
 
 ### Numeric Types
 
-Every operation has two precision variants: `_d_i8` (double real) and `_z_i8` (double complex). Complex type is defined as an aligned `{double real, imag}` struct — not `double _Complex`.
+Most operations support `_d_i8` (double real) and `_z_i8` (double complex). Complex type is defined as an aligned `{double real, imag}` struct — not `double _Complex`.
 
 ### Memory Layout
 
@@ -69,30 +82,56 @@ Column-major is the default/optimized layout for solve and most compute paths. S
 
 `matx_alloc_t` provides custom malloc/free with user-data pointer. All object creation accepts an optional allocator for user-controlled memory management.
 
-## Backend auto-selection
+## Open-source backend selection
 
-Top-level CMake detects CPU vendor via a generated `try_run` program and applies defaults unless manually overridden:
+Configure one preset per output directory. Each SDK binds one dense BLAS and
+LAPACK pair. Select the SDK at build or deployment time. A loaded library
+keeps its provider for its lifetime. Sparse kernels and sparse solver choices
+are independent of this selection.
 
-| Vendor | BLAS Backend | libFLAME | AOCL-Sparse | SuiteSparse | GraphBLAS | mumps	   | superlu   |	
-|--------|-------------|----------|--------------|-------------|-----------|-----------|-----------|
-| AMD    | BLIS        | ON       |  ON          |ON           | ON        | ON        | ON        |
-| Intel  | OpenBLAS    | OFF      |  OFF         |ON           | ON        | ON        | ON        |
-| Other  | OpenBLAS    | OFF      |  OFF         |ON           | ON        | ON        | ON        |
+| Ninja preset | Provider | Requirements |
+|---|---|---|
+| `openblas` | OpenBLAS | Default |
+| `amd_aocl` | BLIS and libFLAME with AOCL-Sparse | Linux |
+| `netlib` | Netlib BLAS and LAPACK | Set the `MATX_NETLIB_ROOT` environment variable to an ILP64 installation including CBLAS and LAPACKE |
+| `auto` | AMD AOCL on native AMD Linux, OpenBLAS elsewhere | Resolved at configure time |
 
-Exactly one dense BLAS provider (OpenBLAS / BLIS) is enforced at configure time.
+```sh
+cmake --preset openblas
+cmake --build --preset openblas
+ctest --preset openblas
+cmake --install build/openblas
+```
+
+The default install destination is `build/<preset>/install`. Build other
+presets independently. The Netlib SDK requires the matching external
+`-DMATX_NETLIB_ROOT=...` when configuring a consumer. LP64 is incompatible. A native configure checks both CBLAS dimensions and
+LAPACK pivots. Cross builds need an emulator or an independently verified
+ILP64 installation with MATX_NETLIB_ASSUME_ILP64=ON. Bundled SuperLU 7.0.1
+is disabled because it passes 32-bit BLAS dimensions.
+
+Include `matx/matx_backend.h` for `matx_backend_get_info()` and feature queries.
+Set the process-wide BLAS thread count before concurrent use. With
+`MATX_BATCH_OPENMP=ON`, `matx_set_dynamic_threads` controls outer parallelism
+for independent strided GEMMs when BLAS reports one thread. Input stride zero
+broadcasts a matrix. Output matrices must be disjoint. Strides count elements.
+Use `matx_set_small_gemm_limit(0)` to disable the small GEMM paths. The initial limit is 4 for OpenBLAS and 16 elsewhere.
+Build the matx_tune_gemm benchmark to estimate a cutoff for square, column-major
+real products on your CPU. Apply its suggestion explicitly in the application.
+Check status values for unavailable features.
 
 ## CMake options
 
 | Option | Default | Purpose |
 |--------|---------|---------|
-| `-DMATX_BACKEND` | `OPENBLAS` | Dense BLAS backend: `OPENBLAS` / `AMD_AOCL` / `AUTO` |
+| `-DMATX_BACKEND` | `OPENBLAS` | Dense BLAS backend: `OPENBLAS` / `AMD_AOCL` / `NETLIB` / `AUTO` |
+| `-DMATX_ARCH` | `GENERIC` | GENERIC, NATIVE, AVX2 or AVX512 |
+| `-DMATX_ENABLE_LTO` | `OFF` | Release link-time optimization on supported compilers |
+| `-DMATX_BATCH_OPENMP` | `OFF` | Parallel strided GEMM |
+| `-DMATX_ENABLE_GINKGO_HIP` | `OFF` | Requires Ginkgo and AMD HIP. Select MATX_ITERATIVE_EXECUTOR_HIP for device 0 |
 | `-DMATX_BUILD_TESTS` | `ON` | Build the unit test executable |
 | `-DMATX_ENABLE_SUITESPARSE` | `ON` | SuiteSparse sparse solvers (KLU, UMFPACK) |
-| `-DMATX_ENABLE_OPENBLAS` | `ON` | OpenBLAS dense + sparse BLAS |
-| `-DMATX_ENABLE_BLIS` | `OFF` | BLIS dense BLAS (AMD path) |
-| `-DMATX_ENABLE_LIBFLAME` | `OFF` | libFLAME LAPACK replacement (AMD path) |
-| `-DMATX_ENABLE_GRAPHBLAS` | `OFF` | GraphBLAS sparse operations |
-| `-DMATX_ENABLE_AOCL_SPARSE` | `OFF` | AOCL-Sparse sparse operations |
+| `-DMATX_ENABLE_GRAPHBLAS` | `ON` | GraphBLAS sparse operations |
 | `-DMATX_ENABLE_GINKGO` | `OFF` | Ginkgo iterative sparse solver backend |
 | `-DMATX_ENABLE_PETSC` | `OFF` | PETSc KSP iterative sparse solver backend |
 | `-DMATX_ENABLE_HYPRE` | `OFF` | hypre iterative sparse solver backend |
@@ -145,6 +184,9 @@ The default install prefix is `build-iterative/install`. Ginkgo enables its
 reference and OpenMP CPU executors; hypre builds serially with OpenMP; PETSc
 builds serially with real double precision. Pass a corresponding
 `MATX_BUILD_*_FROM_SOURCE=OFF` option to use an existing package instead.
+Source-built PETSc receives the selected ILP64 BLAS/LAPACK paths.
+Check the ABI and transitive dependencies of externally supplied solver packages
+before linking them into the same process.
 
 **Run a single test:** use `ctest -R <filter>` or set `MATX_TEST_FILTER` to a
 substring of the test name. For example:
@@ -159,6 +201,10 @@ for optional iterative backend correctness and performance runs.
 ## Public API snapshot
 
 ### Dense compute
+
+Raw-buffer single precision GEMM uses `matx_gemm_s_i8` and `matx_gemm_c_i8`.
+Double precision adds pointer-array GEMM/GEMV, strided GEMM, banded and packed operations.
+
 `matx_gemm_*`, `matx_gemv_*`, `matx_geadd_*`, `matx_ger_*`, `matx_zgerc_*`, `matx_trsv_*`, `matx_trsm_*`, `matx_syrk_*`, `matx_dsyr2k_*`, `matx_herk_*`, `matx_zher2k_*`, `matx_hadamard_*`, `matx_transpose_*`, `matx_conj_transpose_*`, `matx_mat_norm*`, `matx_inv_dense_*`, `matx_expm_dense_d_i8`, `matx_diag_create_*`, `matx_get_diag_*`
 ### Dense element-wise math
 `matx_dense_*_{exp,log,sqrt,sin,cos,abs,pow}`, `matx_dense_*_{add,sub,mul,div}`, `matx_dense_*_add_scalar`, `matx_dense_*_mul_scalar`
@@ -169,12 +215,24 @@ for optional iterative backend correctness and performance runs.
 `matx_vec_*_{exp,log,sqrt,sin,cos,abs,pow}`, `matx_vec_*_{add,sub,mul,div}`, `matx_vec_*_add_scalar`, `matx_vec_*_mul_scalar`, `matx_vec_*_cumsum`
 
 ### Sparse compute
+
+`matx_compress_{d,z}_i8` copies COO into a reusable CSR or CSC handle,
+combines duplicates and removes zeros. Use the matching SpMV, SpMM and
+SpGEMM routines, selection, Hadamard and Kronecker products. Release with
+`matx_compressed_{d,z}_i8_destroy`.
+
 `matx_spmv_*`, `matx_spmm_*`, `matx_dsp2md_*`, `matx_zsp2md_*`, sparse-sparse to dense, transpose/conjugate, sparse matrix norms, sparse addition, row/column NNZ counts (`spnnz_rows`, `spnnz_cols`), row/column sums (`sprowsums`, `spcolsums`), diagonal extraction (`spdiag`), row/column scaling (`scale_rows`, `scale_cols`), COO helpers (`matx_coo_*_get_row`, `matx_coo_*_get_col`, `matx_coo_*_to_dense`)
 
 ### Dense solve
 Factor + solve and one-shot solve for d_i8 / z_i8. Eigenvalue solvers (`matx_syev_*`, `matx_geev_*`), QR factorization (`matx_qr_*`), determinant (`matx_det_dense_*`), condition number (`matx_cond_dense_*`).
 
 ### Sparse solve
+
+Query `matx_sparse_solver_list` and `matx_sparse_solver_available` before use.
+KLU and UMFPACK support fixed-pattern numeric updates, transpose and
+adjoint solves and column-major multiple right-hand sides. Sparse QR
+assumes full rank. The CHOLMOD LDL path uses the lower triangle without pivoting.
+
 Factor + solve and one-shot solve for COO/CSC pathways (LU and Cholesky). Direct backends: **KLU**, **UMFPACK**, **SuperLU**, **MUMPS**. Optional iterative backends and setup guidance are documented in [ITERATIVE_SOLVERS.md](sparse_solve/ITERATIVE_SOLVERS.md).
 
 ### Random

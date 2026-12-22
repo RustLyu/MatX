@@ -2,6 +2,7 @@
 
 add_library(${PROJECT_NAME}
   src/matx_alloc.c
+  src/matx_backend.c
   src/matx_dense.c
   src/matx_error.c
   src/matx_vec.c
@@ -16,6 +17,7 @@ target_link_libraries(${PROJECT_NAME}
     MatX::types
   PRIVATE
     MatX::tools
+    MatX::LAPACK
 )
 
 target_include_directories(${PROJECT_NAME}
@@ -47,3 +49,5 @@ install(DIRECTORY
 install(TARGETS ${PROJECT_NAME}
   EXPORT MatXConfig
 )
+
+target_compile_definitions(matx_core PRIVATE MATX_BATCH_OPENMP=$<BOOL:${MATX_BATCH_OPENMP}>)

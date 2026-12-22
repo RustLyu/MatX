@@ -38,3 +38,26 @@ void matx_free(const matx_alloc_t* a, void* ptr)
         return;
     a->free_fn(ptr, a->user);
 }
+
+/* An explicit allocator preserves compatibility with existing free callbacks. */
+static void* aligned_malloc_64(size_t size, void* user)
+{
+    (void)user;
+    if (!size || size > SIZE_MAX - 63 - sizeof(void*)) return NULL;
+    void* base = malloc(size + 63 + sizeof(void*));
+    if (!base) return NULL;
+    uintptr_t addr = ((uintptr_t)base + sizeof(void*) + 63) & ~(uintptr_t)63;
+    ((void**)addr)[-1] = base;
+    return (void*)addr;
+}
+
+static void aligned_free_64(void* ptr, void* user)
+{
+    (void)user;
+    if (ptr) free(((void**)ptr)[-1]);
+}
+
+matx_alloc_t matx_alloc_aligned64(void)
+{
+    return (matx_alloc_t){aligned_malloc_64, aligned_free_64, NULL};
+}

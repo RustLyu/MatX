@@ -12,6 +12,7 @@ extern "C" {
 MATX_CORE_API const char* matx_status_string(matx_status_t st);
 
 MATX_CORE_API matx_alloc_t matx_alloc_default(void);
+MATX_CORE_API matx_alloc_t matx_alloc_aligned64(void);
 MATX_CORE_API void* matx_malloc(const matx_alloc_t* a, size_t size);
 MATX_CORE_API void matx_free(const matx_alloc_t* a, void* ptr);
 

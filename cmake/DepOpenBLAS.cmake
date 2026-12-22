@@ -27,6 +27,10 @@ set(OPENBLAS_BUILD_DIR
     ${CMAKE_BINARY_DIR}/openblas-build)
 
 file(MAKE_DIRECTORY ${OPENBLAS_BUILD_DIR})
+set(_matx_openblas_arch)
+if(MATX_ARCH STREQUAL "GENERIC" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(AMD64|amd64|x86_64)$")
+    set(_matx_openblas_arch -DDYNAMIC_ARCH=ON)
+endif()
 
 execute_process(
     COMMAND
@@ -36,6 +40,7 @@ execute_process(
     -B ${OPENBLAS_BUILD_DIR}
     -DBUILD_SHARED_LIBS=ON
     -DINTERFACE64=1
+    ${_matx_openblas_arch}
     -DCMAKE_BUILD_TYPE=Release
     -DCMAKE_INSTALL_PREFIX=${DEPEND_LIB_OUTPUT}/openblas
 

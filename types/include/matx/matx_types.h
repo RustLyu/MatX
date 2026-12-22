@@ -73,7 +73,6 @@ extern "C" {
 #define MATX_VERSION_MAJOR 0
 #define MATX_VERSION_MINOR 1
 #define MATX_VERSION_PATCH 0
-//#define MKL_ILP64
 //#define OPENBLAS_USE64BITINT
 #define aoclsparse_ILP64
 #define HAVE_LAPACK_CONFIG_H
@@ -139,7 +138,7 @@ typedef enum matx_side_t { MATX_LEFT = 141, MATX_RIGHT = 142 } matx_side_t;
 typedef enum matx_handle_type_t {
     MATX_HANDLE_TYPE_GRB_MATRIX = 1,
     MATX_HANDLE_TYPE_GRB_VECTOR = 2,
-    MATX_HANDLE_TYPE_MKL_MATRIX = 3,
+    MATX_HANDLE_TYPE_RESERVED_3 = 3,
     MATX_HANDLE_TYPE_AOCL_MATRIX = 4
 } matx_handle_type_t;
 
@@ -155,6 +154,7 @@ typedef struct matx_handle_t
 } matx_handle_t;
 
 // ---- Real/complex scalar ----
+typedef struct matx_complex_s_t { float real, imag; } matx_complex_s_t;
 #define MATX_COMPLEX_ALIGNMENT 16
 typedef struct MATX_ALIGNED(MATX_COMPLEX_ALIGNMENT) matx_complex_d_t
 {

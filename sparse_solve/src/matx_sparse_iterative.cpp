@@ -55,7 +55,7 @@ bool valid_options(const matx_sparse_iterative_options_t& o)
            o.preconditioner >= MATX_ITERATIVE_PRECOND_NONE &&
            o.preconditioner <= MATX_ITERATIVE_PRECOND_AMG &&
            o.executor >= MATX_ITERATIVE_EXECUTOR_AUTO &&
-           o.executor <= MATX_ITERATIVE_EXECUTOR_OMP &&
+           o.executor <= MATX_ITERATIVE_EXECUTOR_HIP &&
            std::isfinite(o.relative_tolerance) && o.relative_tolerance > 0.0 &&
            std::isfinite(o.absolute_tolerance) && o.absolute_tolerance >= 0.0 &&
            o.max_iterations > 0 && o.gmres_restart > 0;
@@ -232,7 +232,7 @@ matx_status_t solve(SolverState* state,
         } else if (rnorm <= state->options.absolute_tolerance ||
                    (bnorm > 0.0 && rel <= state->options.relative_tolerance)) {
             reason = MATX_ITERATIVE_REASON_CONVERGED;
-        } else if (reason == MATX_ITERATIVE_REASON_CONVERGED) {
+        } else if (reason == MATX_ITERATIVE_REASON_CONVERGED || reason == MATX_ITERATIVE_REASON_NOT_RUN) {
             reason = backend_result.iterations >= state->options.max_iterations
                 ? MATX_ITERATIVE_REASON_MAX_ITERATIONS
                 : MATX_ITERATIVE_REASON_BREAKDOWN;
@@ -306,6 +306,9 @@ matx_status_t matx_sparse_iterative_solver_create(
     if (runtime_finalization_started) return MATX_ERR_NOT_SUPPORTED;
     const auto selected = options ? *options : matx_sparse_iterative_options_default();
     if (!valid_options(selected)) return MATX_ERR_INVALID_ARG;
+    if (selected.executor == MATX_ITERATIVE_EXECUTOR_HIP &&
+        (!MATX_HAVE_GINKGO_HIP || backend != MATX_SPARSE_ITERATIVE_BACKEND_GINKGO))
+        return MATX_ERR_NOT_SUPPORTED;
     const auto allocator = valid_allocator(alloc);
     if (!allocator.malloc_fn || !allocator.free_fn) return MATX_ERR_INVALID_ARG;
 

@@ -28,3 +28,6 @@ target_link_libraries(matx_benchmarks
 
 add_executable(matx_solve_reuse solve_reuse.cpp)
 target_link_libraries(matx_solve_reuse PRIVATE MatX::dense_solve MatX::sparse_solve)
+
+add_executable(matx_tune_gemm tune_gemm.cpp)
+target_link_libraries(matx_tune_gemm PRIVATE MatX::dense_blas)

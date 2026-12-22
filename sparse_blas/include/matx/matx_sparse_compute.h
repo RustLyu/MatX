@@ -11,7 +11,8 @@ extern "C" {
 typedef enum matx_sparse_backend_kind_t {
     MATX_SPARSE_BACKEND_REFERENCE = 0,
     MATX_SPARSE_BACKEND_GRAPHBLAS = 1,
-    MATX_SPARSE_BACKEND_AOCL_CPARSE = 3,
+    MATX_SPARSE_BACKEND_AOCL_SPARSE = 3,
+    MATX_SPARSE_BACKEND_AOCL_CPARSE = MATX_SPARSE_BACKEND_AOCL_SPARSE,
 } matx_sparse_backend_kind_t;
 
 typedef struct matx_sparse_vtable_t
@@ -535,6 +536,53 @@ MATX_SPARSE_BLAS_API matx_status_t matx_sptrsv_coo_z_i8(const matx_sparse_backen
                                            matx_diag_t diag,
                                            matx_coo_z_i8_t A,
                                            matx_vec_z_i8_t x);
+
+/* Immutable, owned CSR (ROW_MAJOR) or CSC (COL_MAJOR) matrices.
+ * Initialize output handles to NULL. A successful call replaces the old handle.
+ * Compression sums duplicate entries and drops magnitudes <= tolerance.
+ * Select unique indices in desired order for extraction or permutation.
+ * SpGEMM and Hadamard require matching formats. */
+typedef struct matx_compressed_d_i8* matx_compressed_d_i8_t;
+typedef struct matx_compressed_z_i8* matx_compressed_z_i8_t;
+
+MATX_SPARSE_BLAS_API matx_status_t matx_compress_d_i8(matx_coo_d_i8_t A, matx_layout_t format,
+    double tolerance, matx_compressed_d_i8_t* out);
+MATX_SPARSE_BLAS_API matx_status_t matx_compressed_d_i8_destroy(matx_compressed_d_i8_t* A);
+MATX_SPARSE_BLAS_API matx_status_t matx_compressed_shape_d_i8(matx_compressed_d_i8_t A,
+    matx_int64_t* rows, matx_int64_t* cols, matx_int64_t* nnz);
+MATX_SPARSE_BLAS_API matx_status_t matx_sparse_select_d_i8(matx_compressed_d_i8_t A, matx_int64_t nr,
+    const matx_int64_t* rows, matx_int64_t nc, const matx_int64_t* cols, matx_compressed_d_i8_t* out);
+MATX_SPARSE_BLAS_API matx_status_t matx_sparse_hadamard_d_i8(matx_compressed_d_i8_t A, matx_compressed_d_i8_t B, matx_compressed_d_i8_t* out);
+MATX_SPARSE_BLAS_API matx_status_t matx_sparse_kron_d_i8(matx_compressed_d_i8_t A, matx_compressed_d_i8_t B, matx_compressed_d_i8_t* out);
+MATX_SPARSE_BLAS_API matx_status_t matx_spmv_csr_d_i8(double alpha, matx_compressed_d_i8_t A,
+    matx_vec_d_i8_t x, double beta, matx_vec_d_i8_t y);
+MATX_SPARSE_BLAS_API matx_status_t matx_spmm_csr_d_i8(double alpha, matx_compressed_d_i8_t A,
+    matx_dense_d_i8_t B, double beta, matx_dense_d_i8_t C);
+MATX_SPARSE_BLAS_API matx_status_t matx_spgemm_csr_d_i8(matx_compressed_d_i8_t A, matx_compressed_d_i8_t B, matx_compressed_d_i8_t* out);
+MATX_SPARSE_BLAS_API matx_status_t matx_spmv_csc_d_i8(double alpha, matx_compressed_d_i8_t A,
+    matx_vec_d_i8_t x, double beta, matx_vec_d_i8_t y);
+MATX_SPARSE_BLAS_API matx_status_t matx_spmm_csc_d_i8(double alpha, matx_compressed_d_i8_t A,
+    matx_dense_d_i8_t B, double beta, matx_dense_d_i8_t C);
+MATX_SPARSE_BLAS_API matx_status_t matx_spgemm_csc_d_i8(matx_compressed_d_i8_t A, matx_compressed_d_i8_t B, matx_compressed_d_i8_t* out);
+MATX_SPARSE_BLAS_API matx_status_t matx_compress_z_i8(matx_coo_z_i8_t A, matx_layout_t format,
+    double tolerance, matx_compressed_z_i8_t* out);
+MATX_SPARSE_BLAS_API matx_status_t matx_compressed_z_i8_destroy(matx_compressed_z_i8_t* A);
+MATX_SPARSE_BLAS_API matx_status_t matx_compressed_shape_z_i8(matx_compressed_z_i8_t A,
+    matx_int64_t* rows, matx_int64_t* cols, matx_int64_t* nnz);
+MATX_SPARSE_BLAS_API matx_status_t matx_sparse_select_z_i8(matx_compressed_z_i8_t A, matx_int64_t nr,
+    const matx_int64_t* rows, matx_int64_t nc, const matx_int64_t* cols, matx_compressed_z_i8_t* out);
+MATX_SPARSE_BLAS_API matx_status_t matx_sparse_hadamard_z_i8(matx_compressed_z_i8_t A, matx_compressed_z_i8_t B, matx_compressed_z_i8_t* out);
+MATX_SPARSE_BLAS_API matx_status_t matx_sparse_kron_z_i8(matx_compressed_z_i8_t A, matx_compressed_z_i8_t B, matx_compressed_z_i8_t* out);
+MATX_SPARSE_BLAS_API matx_status_t matx_spmv_csr_z_i8(matx_complex_d_t alpha, matx_compressed_z_i8_t A,
+    matx_vec_z_i8_t x, matx_complex_d_t beta, matx_vec_z_i8_t y);
+MATX_SPARSE_BLAS_API matx_status_t matx_spmm_csr_z_i8(matx_complex_d_t alpha, matx_compressed_z_i8_t A,
+    matx_dense_z_i8_t B, matx_complex_d_t beta, matx_dense_z_i8_t C);
+MATX_SPARSE_BLAS_API matx_status_t matx_spgemm_csr_z_i8(matx_compressed_z_i8_t A, matx_compressed_z_i8_t B, matx_compressed_z_i8_t* out);
+MATX_SPARSE_BLAS_API matx_status_t matx_spmv_csc_z_i8(matx_complex_d_t alpha, matx_compressed_z_i8_t A,
+    matx_vec_z_i8_t x, matx_complex_d_t beta, matx_vec_z_i8_t y);
+MATX_SPARSE_BLAS_API matx_status_t matx_spmm_csc_z_i8(matx_complex_d_t alpha, matx_compressed_z_i8_t A,
+    matx_dense_z_i8_t B, matx_complex_d_t beta, matx_dense_z_i8_t C);
+MATX_SPARSE_BLAS_API matx_status_t matx_spgemm_csc_z_i8(matx_compressed_z_i8_t A, matx_compressed_z_i8_t B, matx_compressed_z_i8_t* out);
 
 #ifdef __cplusplus
 }

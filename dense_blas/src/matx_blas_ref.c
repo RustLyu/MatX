@@ -3,12 +3,13 @@
 #endif
 
 #include "matx/matx_dense_compute.h"
+#include "matx/matx_backend.h"
 #include "matx/matx_log.h"
 
 #include <math.h>
 #include <string.h>
 
-#if MATX_ENABLE_OPENBLAS
+#if MATX_ENABLE_OPENBLAS || MATX_ENABLE_NETLIB
 #include "cblas.h"
 #include "lapacke.h"
 #elif MATX_ENABLE_BLIS
@@ -40,15 +41,12 @@ static matx_status_t ref_dgemm(matx_layout_t layout,
         return MATX_ERR_INVALID_ARG;
     }
 
-    if (m > INT_MAX || n > INT_MAX || k > INT_MAX || lda > INT_MAX || ldb > INT_MAX
-        || ldc > INT_MAX) {
-        MATX_ERROR("%s: operation not supported", __func__);
-        return MATX_ERR_NOT_SUPPORTED;
-    }
+
 
     /* Small-n direct path: bypass CBLAS overhead for very small matrices.
      * Handles all four transpose combinations for m,n,k <= 16. */
-    if (m <= 16 && n <= 16 && k <= 16) {
+    const int limit = matx_get_small_gemm_limit();
+    if (m <= limit && n <= limit && k <= limit) {
         int ta = (trans_a != MATX_NO_TRANS);
         int tb = (trans_b != MATX_NO_TRANS);
         if (layout == MATX_COL_MAJOR) {
@@ -191,11 +189,7 @@ static matx_status_t ref_zgemm(matx_layout_t layout,
         return MATX_ERR_INVALID_ARG;
     }
 
-    if (m > INT_MAX || n > INT_MAX || k > INT_MAX || lda > INT_MAX || ldb > INT_MAX
-        || ldc > INT_MAX) {
-        MATX_ERROR("%s: operation not supported", __func__);
-        return MATX_ERR_NOT_SUPPORTED;
-    }
+
 
     const matx_complex_d_t* a = (const matx_complex_d_t*) A;
     const matx_complex_d_t* b = (const matx_complex_d_t*) B;
@@ -206,7 +200,8 @@ static matx_status_t ref_zgemm(matx_layout_t layout,
     const matx_double beta_im  = ((const matx_complex_d_t*)beta)->imag;
 
     /* Small-n direct path: bypass CBLAS overhead for very small matrices. */
-    if (m <= 16 && n <= 16 && k <= 16 && trans_a == MATX_NO_TRANS
+    const int limit = matx_get_small_gemm_limit();
+    if (m <= limit && n <= limit && k <= limit && trans_a == MATX_NO_TRANS
         && trans_b == MATX_NO_TRANS) {
         if (layout == MATX_COL_MAJOR) {
             for (matx_int64_t j = 0; j < n; ++j) {
@@ -269,9 +264,11 @@ static matx_status_t ref_zgemm(matx_layout_t layout,
 
     const enum CBLAS_ORDER order = (layout == MATX_COL_MAJOR) ? CblasColMajor : CblasRowMajor;
 
-    const enum CBLAS_TRANSPOSE ta = (trans_a == MATX_NO_TRANS) ? CblasNoTrans : CblasTrans;
+    const enum CBLAS_TRANSPOSE ta = trans_a == MATX_NO_TRANS ? CblasNoTrans
+        : trans_a == MATX_CONJ_TRANS ? CblasConjTrans : CblasTrans;
 
-    const enum CBLAS_TRANSPOSE tb = (trans_b == MATX_NO_TRANS) ? CblasNoTrans : CblasTrans;
+    const enum CBLAS_TRANSPOSE tb = trans_b == MATX_NO_TRANS ? CblasNoTrans
+        : trans_b == MATX_CONJ_TRANS ? CblasConjTrans : CblasTrans;
     cblas_zgemm(order, ta, tb, m, n, k, alpha, A, lda, B, ldb, beta, C, ldc);
 
     return MATX_OK;
@@ -295,10 +292,7 @@ static matx_status_t ref_zgemv(matx_layout_t layout,
         return MATX_ERR_INVALID_ARG;
     }
 
-    if (m > INT_MAX || n > INT_MAX || lda > INT_MAX || ldx > INT_MAX || ldc > INT_MAX) {
-        MATX_ERROR("%s: operation not supported", __func__);
-        return MATX_ERR_NOT_SUPPORTED;
-    }
+
 
     const matx_complex_d_t* a = (const matx_complex_d_t*) A;
     const matx_complex_d_t* x = (const matx_complex_d_t*) X;
@@ -366,7 +360,8 @@ static matx_status_t ref_zgemv(matx_layout_t layout,
 
     const enum CBLAS_ORDER order = (layout == MATX_COL_MAJOR) ? CblasColMajor : CblasRowMajor;
 
-    const enum CBLAS_TRANSPOSE ta = (trans_a == MATX_NO_TRANS) ? CblasNoTrans : CblasTrans;
+    const enum CBLAS_TRANSPOSE ta = trans_a == MATX_NO_TRANS ? CblasNoTrans
+        : trans_a == MATX_CONJ_TRANS ? CblasConjTrans : CblasTrans;
     cblas_zgemv(order, ta, m, n, alpha, A, lda, X, ldx, beta, C, ldc);
 
     return MATX_OK;
@@ -390,10 +385,7 @@ static matx_status_t ref_dgemv(matx_layout_t layout,
         return MATX_ERR_INVALID_ARG;
     }
 
-    if (m > INT_MAX || n > INT_MAX || lda > INT_MAX || ldb > INT_MAX || ldc > INT_MAX) {
-        MATX_ERROR("%s: operation not supported", __func__);
-        return MATX_ERR_NOT_SUPPORTED;
-    }
+
 
     /* Small-n direct path: bypass CBLAS overhead. */
     if (m <= 16 && n <= 16 && trans_a == MATX_NO_TRANS) {
@@ -451,16 +443,13 @@ static matx_status_t ref_dgeadd(matx_layout_t trans_a,
         return MATX_ERR_INVALID_ARG;
     }
 
-    if (rows > INT_MAX || cols > INT_MAX || lda > INT_MAX || ldb > INT_MAX) {
-        MATX_ERROR("%s: operation not supported", __func__);
-        return MATX_ERR_NOT_SUPPORTED;
-    }
+
 
 #if MATX_ENABLE_OPENBLAS
     const enum CBLAS_ORDER order = (trans_a == MATX_COL_MAJOR) ? CblasColMajor : CblasRowMajor;
 
     cblas_dgeadd(order, rows, cols, alpha, A, lda, beta, B, ldb);
-#elif MATX_ENABLE_BLIS
+#elif MATX_ENABLE_BLIS || MATX_ENABLE_NETLIB
 
     if (trans_a == MATX_ROW_MAJOR) {
         if (lda == cols && ldb == cols) {
@@ -509,15 +498,12 @@ static matx_status_t ref_zgeadd(matx_layout_t trans_a,
         return MATX_ERR_INVALID_ARG;
     }
 
-    if (rows > INT_MAX || cols > INT_MAX || lda > INT_MAX || ldb > INT_MAX) {
-        MATX_ERROR("%s: operation not supported", __func__);
-        return MATX_ERR_NOT_SUPPORTED;
-    }
+
 #if MATX_ENABLE_OPENBLAS
     const enum CBLAS_ORDER order = (trans_a == MATX_COL_MAJOR) ? CblasColMajor : CblasRowMajor;
 
     cblas_zgeadd(order, rows, cols, alpha, A, lda, beta, B, ldb);
-#elif MATX_ENABLE_BLIS
+#elif MATX_ENABLE_BLIS || MATX_ENABLE_NETLIB
 
     const matx_complex_d_t* a = (const matx_complex_d_t*) alpha;
     const matx_complex_d_t* b = (const matx_complex_d_t*) beta;
@@ -980,7 +966,7 @@ static matx_status_t ref_expm_dense_d_i8(matx_layout_t layout,
         MATX_ERROR("%s: only column-major supported", __func__);
         return MATX_ERR_NOT_SUPPORTED;
     }
-    if (n > INT_MAX) {
+    if ((uint64_t)n > SIZE_MAX / sizeof(double) / (uint64_t)n) {
         MATX_ERROR("%s: matrix too large", __func__);
         return MATX_ERR_NOT_SUPPORTED;
     }
@@ -1849,14 +1835,11 @@ static matx_status_t ref_transpose_d_i8(matx_layout_t layout,
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-    if (rows > INT_MAX || cols > INT_MAX || lda > INT_MAX || ldc > INT_MAX) {
-        MATX_ERROR("%s: operation not supported", __func__);
-        return MATX_ERR_NOT_SUPPORTED;
-    }
+
 #if MATX_ENABLE_OPENBLAS
     const enum CBLAS_ORDER order = (layout == MATX_COL_MAJOR) ? CblasColMajor : CblasRowMajor;
     cblas_domatcopy(order, CblasTrans, rows, cols, 1.0, A, lda, out, ldc);
-#elif MATX_ENABLE_BLIS
+#elif MATX_ENABLE_BLIS || MATX_ENABLE_NETLIB
     if (layout == MATX_COL_MAJOR) {
         for (matx_int64_t i = 0; i < rows; ++i)
             for (matx_int64_t j = 0; j < cols; ++j)
@@ -1892,26 +1875,11 @@ static matx_status_t ref_transpose_z_i8(matx_layout_t layout,
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-    if (rows > INT_MAX || cols > INT_MAX || lda > INT_MAX || ldc > INT_MAX) {
-        MATX_ERROR("%s: operation not supported", __func__);
-        return MATX_ERR_NOT_SUPPORTED;
-    }
+
 #if MATX_ENABLE_OPENBLAS
     const enum CBLAS_ORDER order = (layout == MATX_COL_MAJOR) ? CblasColMajor : CblasRowMajor;
     const matx_double alpha[2] = {1.0, 0.0};
     cblas_zomatcopy(order, CblasTrans, rows, cols, alpha, A, lda, out, ldc);
-#elif MATX_ENABLE_BLIS
-    const matx_complex_d_t* a_data = (const matx_complex_d_t*) A;
-    matx_complex_d_t* o_data = (matx_complex_d_t*) out;
-    if (layout == MATX_COL_MAJOR) {
-        for (matx_int64_t i = 0; i < rows; ++i)
-            for (matx_int64_t j = 0; j < cols; ++j)
-                o_data[j + i * ldc] = a_data[i + j * lda];
-    } else {
-        for (matx_int64_t i = 0; i < rows; ++i)
-            for (matx_int64_t j = 0; j < cols; ++j)
-                o_data[j * ldc + i] = a_data[i * lda + j];
-    }
 #else
     const matx_complex_d_t* a_data = (const matx_complex_d_t*) A;
     matx_complex_d_t* o_data = (matx_complex_d_t*) out;
@@ -1940,34 +1908,11 @@ static matx_status_t ref_conj_transpose_z_i8(matx_layout_t layout,
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-    if (rows > INT_MAX || cols > INT_MAX || lda > INT_MAX || ldc > INT_MAX) {
-        MATX_ERROR("%s: operation not supported", __func__);
-        return MATX_ERR_NOT_SUPPORTED;
-    }
+
 #if MATX_ENABLE_OPENBLAS
     const enum CBLAS_ORDER order = (layout == MATX_COL_MAJOR) ? CblasColMajor : CblasRowMajor;
     const matx_double alpha[2] = {1.0, 0.0};
     cblas_zomatcopy(order, CblasConjTrans, rows, cols, alpha, A, lda, out, ldc);
-#elif MATX_ENABLE_BLIS
-    const matx_complex_d_t* a_data = (const matx_complex_d_t*) A;
-    matx_complex_d_t* o_data = (matx_complex_d_t*) out;
-    if (layout == MATX_COL_MAJOR) {
-        for (matx_int64_t i = 0; i < rows; ++i)
-            for (matx_int64_t j = 0; j < cols; ++j) {
-                const matx_int64_t src = i + j * lda;
-                const matx_int64_t dst = j + i * ldc;
-                o_data[dst].real = a_data[src].real;
-                o_data[dst].imag = -a_data[src].imag;
-            }
-    } else {
-        for (matx_int64_t i = 0; i < rows; ++i)
-            for (matx_int64_t j = 0; j < cols; ++j) {
-                const matx_int64_t src = i * lda + j;
-                const matx_int64_t dst = j * ldc + i;
-                o_data[dst].real = a_data[src].real;
-                o_data[dst].imag = -a_data[src].imag;
-            }
-    }
 #else
     const matx_complex_d_t* a_data = (const matx_complex_d_t*) A;
     matx_complex_d_t* o_data = (matx_complex_d_t*) out;
@@ -2015,10 +1960,7 @@ static matx_status_t ref_norm_abs_sum_d(matx_layout_t layout,
         MATX_ERROR("%s: invalid matrix dimensions or layout", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-    if (rows > INT_MAX || cols > INT_MAX || lda > INT_MAX) {
-        MATX_ERROR("%s: operation not supported", __func__);
-        return MATX_ERR_NOT_SUPPORTED;
-    }
+
     if (rows == 0 || cols == 0) {
         *out = 0.0;
         return MATX_OK;
@@ -2097,10 +2039,7 @@ static matx_status_t ref_norm_abs_sum_z(matx_layout_t layout,
         MATX_ERROR("%s: invalid matrix dimensions or layout", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-    if (rows > INT_MAX || cols > INT_MAX || lda > INT_MAX) {
-        MATX_ERROR("%s: operation not supported", __func__);
-        return MATX_ERR_NOT_SUPPORTED;
-    }
+
     if (rows == 0 || cols == 0) {
         *out = 0.0;
         return MATX_OK;
@@ -2190,10 +2129,7 @@ static matx_status_t ref_normfro_d_i8(matx_layout_t layout,
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-    if (rows > INT_MAX || cols > INT_MAX || lda > INT_MAX) {
-        MATX_ERROR("%s: operation not supported", __func__);
-        return MATX_ERR_NOT_SUPPORTED;
-    }
+
     *out = LAPACKE_dlange(layout == MATX_COL_MAJOR ? LAPACK_COL_MAJOR : LAPACK_ROW_MAJOR,
                           'F',
                           (lapack_int) rows,
@@ -2234,10 +2170,7 @@ static matx_status_t ref_normfro_z_i8(matx_layout_t layout,
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-    if (rows > INT_MAX || cols > INT_MAX || lda > INT_MAX) {
-        MATX_ERROR("%s: operation not supported", __func__);
-        return MATX_ERR_NOT_SUPPORTED;
-    }
+
     *out = LAPACKE_zlange(layout == MATX_COL_MAJOR ? LAPACK_COL_MAJOR : LAPACK_ROW_MAJOR,
                           'F',
                           (lapack_int) rows,
@@ -2347,10 +2280,7 @@ static matx_status_t ref_dgemmt(matx_layout_t layout, matx_uplo_t uplo,
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-    if (n > INT_MAX || k > INT_MAX || lda > INT_MAX || ldb > INT_MAX || ldc > INT_MAX) {
-        MATX_ERROR("%s: operation not supported", __func__);
-        return MATX_ERR_NOT_SUPPORTED;
-    }
+
 #if MATX_ENABLE_OPENBLAS || MATX_ENABLE_BLIS
     CBLAS_ORDER order = (layout == MATX_ROW_MAJOR) ? CblasRowMajor : CblasColMajor;
     CBLAS_UPLO uplo_cblas = (uplo == MATX_UPPER) ? CblasUpper : CblasLower;
@@ -2359,38 +2289,31 @@ static matx_status_t ref_dgemmt(matx_layout_t layout, matx_uplo_t uplo,
     CBLAS_TRANSPOSE tb = (transB == MATX_NO_TRANS) ? CblasNoTrans :
                          (transB == MATX_TRANS) ? CblasTrans : CblasConjTrans;
     cblas_dgemmt(order, uplo_cblas, ta, tb,
-                 (int)n, (int)k, alpha, A, (int)lda,
-                 B, (int)ldb, beta, C, (int)ldc);
+                 n, k, alpha, A, lda,
+                 B, ldb, beta, C, ldc);
 #else
-    // Compute only the specified triangle: C = alpha * op(A) * op(B) + beta * C
-    // This is a simplified version — full GEMM fallback for portability
-    int is_col = (layout == MATX_COL_MAJOR);
-    int is_upper = (uplo == MATX_UPPER);
-    (void)transA; (void)transB; // For now, only NO_TRANS path in fallback
-
-    if (is_col) {
+    if (n <= 0 || k <= 0 || ldc < n || (uint64_t)n > SIZE_MAX / sizeof(double) / (uint64_t)ldc)
+        return MATX_ERR_INVALID_ARG;
+    double *dst = C;
+    double *tmp = calloc((size_t)n * n, sizeof(*tmp));
+    if (!tmp) return MATX_ERR_OUT_OF_MEMORY;
+    const int prefix = (layout == MATX_COL_MAJOR) == (uplo == MATX_UPPER);
+    if (beta != 0) {
         for (matx_int64_t j = 0; j < n; ++j) {
-            matx_int64_t istart = is_upper ? 0 : j;
-            matx_int64_t iend   = is_upper ? j + 1 : n;
-            for (matx_int64_t i = istart; i < iend; ++i) {
-                double sum = 0.0;
-                for (matx_int64_t l = 0; l < k; ++l)
-                    sum += A[i + l * lda] * B[l + j * ldb];
-                C[i + j * ldc] = alpha * sum + beta * C[i + j * ldc];
-            }
-        }
-    } else {
-        for (matx_int64_t i = 0; i < n; ++i) {
-            matx_int64_t jstart = is_upper ? i : 0;
-            matx_int64_t jend   = is_upper ? n : i + 1;
-            for (matx_int64_t j = jstart; j < jend; ++j) {
-                double sum = 0.0;
-                for (matx_int64_t l = 0; l < k; ++l)
-                    sum += A[i * lda + l] * B[l * ldb + j];
-                C[i * ldc + j] = alpha * sum + beta * C[i * ldc + j];
-            }
+            matx_int64_t start = prefix ? 0 : j;
+            memcpy(tmp+j*n+start, dst+j*ldc+start, (prefix ? j+1 : n-j)*sizeof(*tmp));
         }
     }
+    matx_status_t status = ref_dgemm(layout, transA, transB, n, n, k, alpha,
+        A, lda, B, ldb, beta, tmp, n);
+    if (status == MATX_OK) {
+        for (matx_int64_t j = 0; j < n; ++j) {
+            matx_int64_t start = prefix ? 0 : j;
+            memcpy(dst+j*ldc+start, tmp+j*n+start, (prefix ? j+1 : n-j)*sizeof(*tmp));
+        }
+    }
+    free(tmp);
+    return status;
 #endif
     return MATX_OK;
 }
@@ -2410,10 +2333,7 @@ static matx_status_t ref_zgemmt(matx_layout_t layout, matx_uplo_t uplo,
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-    if (n > INT_MAX || k > INT_MAX || lda > INT_MAX || ldb > INT_MAX || ldc > INT_MAX) {
-        MATX_ERROR("%s: operation not supported", __func__);
-        return MATX_ERR_NOT_SUPPORTED;
-    }
+
 #if MATX_ENABLE_OPENBLAS || MATX_ENABLE_BLIS
     CBLAS_ORDER order = (layout == MATX_ROW_MAJOR) ? CblasRowMajor : CblasColMajor;
     CBLAS_UPLO uplo_cblas = (uplo == MATX_UPPER) ? CblasUpper : CblasLower;
@@ -2422,56 +2342,31 @@ static matx_status_t ref_zgemmt(matx_layout_t layout, matx_uplo_t uplo,
     CBLAS_TRANSPOSE tb = (transB == MATX_NO_TRANS) ? CblasNoTrans :
                          (transB == MATX_TRANS) ? CblasTrans : CblasConjTrans;
     cblas_zgemmt(order, uplo_cblas, ta, tb,
-                 (int)n, (int)k, alpha, A, (int)lda,
-                 B, (int)ldb, beta, C, (int)ldc);
+                 n, k, alpha, A, lda,
+                 B, ldb, beta, C, ldc);
 #else
-    const matx_complex_d_t* a_data = (const matx_complex_d_t*) A;
-    const matx_complex_d_t* b_data = (const matx_complex_d_t*) B;
-    matx_complex_d_t* c_data = (matx_complex_d_t*) C;
-    const matx_complex_d_t* al = (const matx_complex_d_t*) alpha;
-    const matx_complex_d_t* bt = (const matx_complex_d_t*) beta;
-    int is_col = (layout == MATX_COL_MAJOR);
-    int is_upper = (uplo == MATX_UPPER);
-
-    if (is_col) {
+    if (n <= 0 || k <= 0 || ldc < n || (uint64_t)n > SIZE_MAX / sizeof(matx_complex_d_t) / (uint64_t)ldc)
+        return MATX_ERR_INVALID_ARG;
+    matx_complex_d_t *dst = C;
+    matx_complex_d_t *tmp = calloc((size_t)n * n, sizeof(*tmp));
+    if (!tmp) return MATX_ERR_OUT_OF_MEMORY;
+    const int prefix = (layout == MATX_COL_MAJOR) == (uplo == MATX_UPPER);
+    if (((const matx_complex_d_t*)beta)->real != 0 || ((const matx_complex_d_t*)beta)->imag != 0) {
         for (matx_int64_t j = 0; j < n; ++j) {
-            matx_int64_t istart = is_upper ? 0 : j;
-            matx_int64_t iend   = is_upper ? j + 1 : n;
-            for (matx_int64_t i = istart; i < iend; ++i) {
-                double sum_re = 0.0, sum_im = 0.0;
-                for (matx_int64_t l = 0; l < k; ++l) {
-                    const matx_complex_d_t aik = a_data[i + l * lda];
-                    const matx_complex_d_t blj = b_data[l + j * ldb];
-                    sum_re += aik.real * blj.real - aik.imag * blj.imag;
-                    sum_im += aik.real * blj.imag + aik.imag * blj.real;
-                }
-                matx_int64_t idx = i + j * ldc;
-                c_data[idx].real = al->real * sum_re - al->imag * sum_im
-                                 + bt->real * c_data[idx].real - bt->imag * c_data[idx].imag;
-                c_data[idx].imag = al->real * sum_im + al->imag * sum_re
-                                 + bt->real * c_data[idx].imag + bt->imag * c_data[idx].real;
-            }
-        }
-    } else {
-        for (matx_int64_t i = 0; i < n; ++i) {
-            matx_int64_t jstart = is_upper ? i : 0;
-            matx_int64_t jend   = is_upper ? n : i + 1;
-            for (matx_int64_t j = jstart; j < jend; ++j) {
-                double sum_re = 0.0, sum_im = 0.0;
-                for (matx_int64_t l = 0; l < k; ++l) {
-                    const matx_complex_d_t aik = a_data[i * lda + l];
-                    const matx_complex_d_t blj = b_data[l * ldb + j];
-                    sum_re += aik.real * blj.real - aik.imag * blj.imag;
-                    sum_im += aik.real * blj.imag + aik.imag * blj.real;
-                }
-                matx_int64_t idx = i * ldc + j;
-                c_data[idx].real = al->real * sum_re - al->imag * sum_im
-                                 + bt->real * c_data[idx].real - bt->imag * c_data[idx].imag;
-                c_data[idx].imag = al->real * sum_im + al->imag * sum_re
-                                 + bt->real * c_data[idx].imag + bt->imag * c_data[idx].real;
-            }
+            matx_int64_t start = prefix ? 0 : j;
+            memcpy(tmp+j*n+start, dst+j*ldc+start, (prefix ? j+1 : n-j)*sizeof(*tmp));
         }
     }
+    matx_status_t status = ref_zgemm(layout, transA, transB, n, n, k, alpha,
+        A, lda, B, ldb, beta, tmp, n);
+    if (status == MATX_OK) {
+        for (matx_int64_t j = 0; j < n; ++j) {
+            matx_int64_t start = prefix ? 0 : j;
+            memcpy(dst+j*ldc+start, tmp+j*n+start, (prefix ? j+1 : n-j)*sizeof(*tmp));
+        }
+    }
+    free(tmp);
+    return status;
 #endif
     return MATX_OK;
 }
@@ -2483,6 +2378,8 @@ matx_dense_backend_t matx_blas_make_reference(void)
         .kind = MATX_BLAS_BACKEND_BLIS,
 #elif MATX_ENABLE_OPENBLAS
         .kind = MATX_BLAS_BACKEND_OPENBLAS,
+#elif MATX_ENABLE_NETLIB
+        .kind = MATX_BLAS_BACKEND_NETLIB,
 #else
         .kind = MATX_BLAS_BACKEND_REFERENCE,
 #endif

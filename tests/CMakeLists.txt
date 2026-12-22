@@ -13,6 +13,7 @@ add_executable(${PROJECT_NAME}
   test_compute_dense.cpp
   test_compute_sparse.cpp
   test_solve.cpp
+  test_provider.cpp
   test_sparse_iterative.cpp
   test_sparse_conversion.cpp
   test_extended_numeric.cpp
@@ -92,3 +93,5 @@ endif()
 
 include(CTest)
 add_test(NAME matx_tests COMMAND matx_tests)
+
+add_test(NAME matx_provider_config COMMAND "${CMAKE_COMMAND}" -P "${CMAKE_CURRENT_SOURCE_DIR}/provider_config.cmake")

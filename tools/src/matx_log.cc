@@ -55,7 +55,8 @@ void matx_log_init(const char* log_dir)
 
     g_logger->set_level(spdlog::level::trace);
     g_logger->flush_on(spdlog::level::err);
-    spdlog::flush_every(std::chrono::milliseconds(100));
+    // Avoid joining a background flush worker under the Windows DLL loader lock.
+    if (sinks.size() > 1) g_logger->flush_on(spdlog::level::trace);
     spdlog::set_default_logger(g_logger);
 }
 

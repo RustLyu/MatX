@@ -1,4 +1,5 @@
 ﻿#include "matx/matx_func.h"
+#include "matx/matx_sparse_solve.h"
 #include "matx/matx_log.h"
 #include "matx/matx_types.h"
 #include "matx/matx_types_internal.h"

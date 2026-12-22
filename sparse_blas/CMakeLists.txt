@@ -1,6 +1,7 @@
 ﻿project (matx_sparse_blas C)
 
 add_library(${PROJECT_NAME}
+  src/matx_compressed.cpp
   src/matx_sparse_blas_backend.c
   src/matx_aocl_sparse_ref.c
   src/tools.c
@@ -33,10 +34,6 @@ target_compile_definitions(${PROJECT_NAME}
     MATX_ENABLE_GRAPHBLAS=$<BOOL:${MATX_ENABLE_GRAPHBLAS}>
 )
 
-if(MATX_SPARSE_BLAS_BACKEND STREQUAL "REFERENCE")
-  target_compile_definitions(${PROJECT_NAME} PRIVATE MATX_SPARSE_BLAS_BACKEND_REFERENCE_ONLY=1)
-endif()
-
 if(MATX_ENABLE_GRAPHBLAS)
     target_compile_definitions(${PROJECT_NAME} PRIVATE MATX_HAVE_GRAPHBLAS=1)
     target_link_libraries(${PROJECT_NAME} PRIVATE SuiteSparse::GraphBLAS)
@@ -44,7 +41,7 @@ endif()
 
 if(MATX_ENABLE_AOCL_SPARSE)
     target_compile_definitions(${PROJECT_NAME} PRIVATE MATX_HAVE_AOCL_SPARSE=1)
-    target_link_libraries(${PROJECT_NAME} PRIVATE AOCLSPARSE::AOCLSPARSE)
+    target_link_libraries(${PROJECT_NAME} PRIVATE aoclsparse::aoclsparse)
 endif()
 
 target_sources(${PROJECT_NAME}

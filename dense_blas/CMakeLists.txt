@@ -1,6 +1,7 @@
 ﻿project (matx_dense_blas C)
 
 add_library(${PROJECT_NAME}
+  src/matx_batch.c
   src/matx_blas_backend.c
   src/matx_blas_ref.c
 )
@@ -28,27 +29,8 @@ target_compile_definitions(${PROJECT_NAME}
     MATX_ENABLE_LIBFLAME=$<BOOL:${MATX_ENABLE_LIBFLAME}>
 )
 
-if(MATX_DENSE_BLAS_BACKEND STREQUAL "REFERENCE")
-  target_compile_definitions(${PROJECT_NAME} PRIVATE MATX_DENSE_BLAS_BACKEND_REFERENCE_ONLY=1)
-endif()
-
-if(MATX_ENABLE_BLIS)
-  target_compile_definitions(${PROJECT_NAME} PRIVATE MATX_HAVE_BLIS=1)
-  target_link_libraries(${PROJECT_NAME} PRIVATE amdblis::amdblis)
-  if(LINUX)
-    target_link_libraries(${PROJECT_NAME} PRIVATE aoclutils::aoclutils)
-  endif()
-endif()
-
-if(MATX_ENABLE_OPENBLAS)
-  target_compile_definitions(${PROJECT_NAME} PRIVATE MATX_HAVE_OPENBLAS=1)
-  target_link_libraries(${PROJECT_NAME} PRIVATE OpenBLAS64::OpenBLAS)
-endif()
-
-if(MATX_ENABLE_LIBFLAME)
-  target_compile_definitions(${PROJECT_NAME} PRIVATE MATX_HAVE_LIBFLAME=1)
-  target_link_libraries(${PROJECT_NAME} PRIVATE libflame::libflame)
-endif()
+target_compile_definitions(${PROJECT_NAME} PRIVATE MATX_ENABLE_NETLIB=$<BOOL:${MATX_ENABLE_NETLIB}>)
+target_link_libraries(${PROJECT_NAME} PRIVATE MatX::LAPACK)
 
 target_sources(${PROJECT_NAME}
   PUBLIC
@@ -62,3 +44,9 @@ install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/include/
 install(TARGETS ${PROJECT_NAME}
   EXPORT MatXConfig
 )
+
+if(MATX_BATCH_OPENMP)
+  find_package(OpenMP REQUIRED COMPONENTS C)
+  target_link_libraries(matx_dense_blas PRIVATE OpenMP::OpenMP_C)
+  target_compile_definitions(matx_dense_blas PRIVATE MATX_BATCH_OPENMP=1)
+endif()

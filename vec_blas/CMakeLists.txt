@@ -1,6 +1,7 @@
 project (matx_vec_blas C)
 
 add_library(${PROJECT_NAME}
+  src/matx_vec_math.cpp
   src/matx_vec_blas_backend.c
   src/matx_vec_blas_ref.c
 )
@@ -27,22 +28,8 @@ target_compile_definitions(${PROJECT_NAME}
     MATX_ENABLE_BLIS=$<BOOL:${MATX_ENABLE_BLIS}>
 )
 
-if(MATX_DENSE_BLAS_BACKEND STREQUAL "REFERENCE")
-  target_compile_definitions(${PROJECT_NAME} PRIVATE MATX_VEC_BLAS_BACKEND_REFERENCE_ONLY=1)
-endif()
-
-if(MATX_ENABLE_BLIS)
-  target_compile_definitions(${PROJECT_NAME} PRIVATE MATX_HAVE_BLIS=1)
-  target_link_libraries(${PROJECT_NAME} PRIVATE amdblis::amdblis)
-  if(LINUX)
-    target_link_libraries(${PROJECT_NAME} PRIVATE aoclutils::aoclutils)
-  endif()
-endif()
-
-if(MATX_ENABLE_OPENBLAS)
-  target_compile_definitions(${PROJECT_NAME} PRIVATE MATX_HAVE_OPENBLAS=1)
-  target_link_libraries(${PROJECT_NAME} PRIVATE OpenBLAS64::OpenBLAS)
-endif()
+target_compile_definitions(${PROJECT_NAME} PRIVATE MATX_ENABLE_NETLIB=$<BOOL:${MATX_ENABLE_NETLIB}>)
+target_link_libraries(${PROJECT_NAME} PRIVATE MatX::BLAS)
 
 target_sources(${PROJECT_NAME}
   PUBLIC

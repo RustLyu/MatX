@@ -1,0 +1,94 @@
+{
+  "version": 2,
+  "configurePresets": [
+    {
+      "name": "openblas",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/openblas",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "MATX_BACKEND": "OPENBLAS",
+        "MATX_BUILD_TESTS": "ON"
+      }
+    },
+    {
+      "name": "amd_aocl",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/amd_aocl",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "MATX_BACKEND": "AMD_AOCL",
+        "MATX_BUILD_TESTS": "ON"
+      }
+    },
+    {
+      "name": "netlib",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/netlib",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "MATX_BACKEND": "NETLIB",
+        "MATX_BUILD_TESTS": "ON",
+        "MATX_NETLIB_ROOT": "$env{MATX_NETLIB_ROOT}"
+      }
+    },
+    {
+      "name": "auto",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/auto",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "MATX_BACKEND": "AUTO",
+        "MATX_BUILD_TESTS": "ON"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "openblas",
+      "configurePreset": "openblas"
+    },
+    {
+      "name": "amd_aocl",
+      "configurePreset": "amd_aocl"
+    },
+    {
+      "name": "netlib",
+      "configurePreset": "netlib"
+    },
+    {
+      "name": "auto",
+      "configurePreset": "auto"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "openblas",
+      "configurePreset": "openblas",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "amd_aocl",
+      "configurePreset": "amd_aocl",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "netlib",
+      "configurePreset": "netlib",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "auto",
+      "configurePreset": "auto",
+      "output": {
+        "outputOnFailure": true
+      }
+    }
+  ]
+}

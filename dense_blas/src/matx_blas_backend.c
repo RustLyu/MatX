@@ -12,6 +12,7 @@ const char* matx_blas_backend_name(matx_dense_backend_kind_t k)
         return "REFERENCE";
     case MATX_BLAS_BACKEND_OPENBLAS:
         return "OPENBLAS";
+    case MATX_BLAS_BACKEND_NETLIB: return "NETLIB";
     case MATX_BLAS_BACKEND_BLIS:
         return "BLIS";
     default:

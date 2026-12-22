@@ -13,6 +13,8 @@ const char* matx_sparse_backend_name(matx_sparse_backend_kind_t k)
     switch (k) {
     case MATX_SPARSE_BACKEND_REFERENCE:
         return "REFERENCE";
+    case MATX_SPARSE_BACKEND_AOCL_CPARSE:
+        return "AOCL_SPARSE";
     case MATX_SPARSE_BACKEND_GRAPHBLAS:
         return "GRAPHBLAS";
     default:
@@ -39,7 +41,7 @@ MATX_SPARSE_BLAS_API matx_sparse_backend_t matx_sparse_by_type(matx_sparse_backe
     switch (k) {
     case MATX_SPARSE_BACKEND_AOCL_CPARSE:
         return matx_sparse_make_reference_aocl();
-    default:
+    case MATX_SPARSE_BACKEND_GRAPHBLAS:
 #if MATX_HAVE_GRAPHBLAS
         return matx_sparse_make_reference_grb();
 #else
@@ -48,6 +50,10 @@ MATX_SPARSE_BLAS_API matx_sparse_backend_t matx_sparse_by_type(matx_sparse_backe
             return be;
         }
 #endif
+    case MATX_SPARSE_BACKEND_REFERENCE:
+        return choose_default_backend();
+    default:
+        return (matx_sparse_backend_t){.kind = k};
     }
 }
 

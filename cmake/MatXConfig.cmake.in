@@ -1,15 +1,31 @@
 @PACKAGE_INIT@
+set(_matx_prefix "${PACKAGE_PREFIX_DIR}")
 
 include(CMakeFindDependencyMacro)
 
 set(_matx_cmake_dir "${CMAKE_CURRENT_LIST_DIR}")
-set(_matx_lib_dir "${PACKAGE_PREFIX_DIR}/@CMAKE_INSTALL_LIBDIR@")
+set(_matx_lib_dir "${_matx_prefix}/@CMAKE_INSTALL_LIBDIR@")
 
 # These dependencies are private for MatX's implementation, but static MatX
 # archives still need them when a downstream executable is linked.
 set(spdlog_DIR "${_matx_cmake_dir}/../spdlog")
 find_dependency(spdlog CONFIG)
+if(@MATX_BATCH_OPENMP@ AND NOT "@BUILD_SHARED_LIBS@")
+  find_dependency(OpenMP COMPONENTS C)
+endif()
 
+set(MatX_BACKEND "@MATX_BACKEND@")
+set(MatX_BLAS_INTEGER_SIZE 64)
+if(@MATX_ENABLE_NETLIB@)
+  include("${CMAKE_CURRENT_LIST_DIR}/MatXNetlib.cmake")
+elseif(@MATX_ENABLE_BLIS@)
+  set(AOCL_ROOT "${_matx_prefix}")
+  foreach(vendor IN ITEMS aoclutils amdblis libflame aoclsparse)
+    if(NOT TARGET ${vendor}::${vendor} AND (NOT vendor STREQUAL "aoclsparse" OR @MATX_ENABLE_AOCL_SPARSE@))
+      include("${_matx_cmake_dir}/aocl/${vendor}-config.cmake")
+    endif()
+  endforeach()
+endif()
 if(@MATX_ENABLE_OPENBLAS@)
   set(OpenBLAS64_DIR "${_matx_cmake_dir}/../OpenBLAS64")
   find_dependency(OpenBLAS64 CONFIG)
@@ -55,14 +71,14 @@ if(@MATX_ENABLE_SUPERLU@)
     add_library(superlu UNKNOWN IMPORTED)
     set_target_properties(superlu PROPERTIES
       IMPORTED_LOCATION "${_matx_superlu_library}"
-      INTERFACE_INCLUDE_DIRECTORIES "${PACKAGE_PREFIX_DIR}/@CMAKE_INSTALL_INCLUDEDIR@"
+      INTERFACE_INCLUDE_DIRECTORIES "${_matx_prefix}/@CMAKE_INSTALL_INCLUDEDIR@"
     )
   endif()
 endif()
 
 if(@MATX_ENABLE_MUMPS@)
   if(NOT TARGET MUMPS::MUMPS)
-    foreach(_matx_mumps_library IN ITEMS dmumps mumps_common mpiseq_fortran
+    foreach(_matx_mumps_library IN ITEMS dmumps zmumps mumps_common mpiseq_fortran
                                          mpiseq_c pord)
       find_library(_matx_${_matx_mumps_library}_library
         NAMES ${_matx_mumps_library}
@@ -73,7 +89,7 @@ if(@MATX_ENABLE_MUMPS@)
     add_library(MUMPS::MUMPS UNKNOWN IMPORTED)
     set_target_properties(MUMPS::MUMPS PROPERTIES
       IMPORTED_LOCATION "${_matx_mumps_dmumps_library}"
-      INTERFACE_INCLUDE_DIRECTORIES "${PACKAGE_PREFIX_DIR}/@CMAKE_INSTALL_INCLUDEDIR@"
+      INTERFACE_INCLUDE_DIRECTORIES "${_matx_prefix}/@CMAKE_INSTALL_INCLUDEDIR@"
       INTERFACE_LINK_LIBRARIES "${_matx_mumps_libraries}"
     )
     unset(_matx_mumps_libraries)
@@ -96,7 +112,7 @@ if(@MATX_ENABLE_PETSC@ AND @MATX_BUILD_PETSC_FROM_SOURCE@)
     add_library(matx_petsc SHARED IMPORTED)
     set_target_properties(matx_petsc PROPERTIES
       IMPORTED_LOCATION "${_matx_lib_dir}/libpetsc@CMAKE_SHARED_LIBRARY_SUFFIX@"
-      INTERFACE_INCLUDE_DIRECTORIES "${PACKAGE_PREFIX_DIR}/@CMAKE_INSTALL_INCLUDEDIR@/petsc"
+      INTERFACE_INCLUDE_DIRECTORIES "${_matx_prefix}/@CMAKE_INSTALL_INCLUDEDIR@/petsc"
     )
   endif()
 elseif(@MATX_ENABLE_PETSC@)
@@ -108,3 +124,5 @@ check_required_components(MatX)
 
 unset(_matx_cmake_dir)
 unset(_matx_lib_dir)
+
+unset(_matx_prefix)

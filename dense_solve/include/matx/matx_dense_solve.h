@@ -580,6 +580,52 @@ MATX_DENSE_SOLVE_API matx_status_t matx_lq_z_i8(const matx_dense_linsolve_t* ls,
                                    matx_dense_z_i8_t* L,
                                    matx_dense_z_i8_t* Q);
 
+/* factor_ex accepts one or many columns and preserves B. Equilibrate returns
+ * scaling vectors without modifying A. The LAPACK-style tridiagonal and banded
+ * routines overwrite their arrays (column-major RHS; AB[kl+ku+i-j+j*ldab]).
+ * SVD overwrites A and B, with B sized max(m,n) by nrhs. Schur replaces A
+ * with T and writes Q. GGEV overwrites both inputs and returns alpha/beta. */
+MATX_DENSE_SOLVE_API matx_status_t matx_solve_dense_d_i8_factor_ex(const matx_dense_linsolve_t* ls,
+    const matx_factor_dense_d_i8_t* F, matx_trans_t trans, matx_dense_d_i8_t B, matx_dense_d_i8_t* X);
+MATX_DENSE_SOLVE_API matx_status_t matx_solve_ldl_d_i8_factor_mrhs(const matx_dense_linsolve_t* ls,
+    const matx_factor_dense_d_i8_t* F, matx_dense_d_i8_t B, matx_dense_d_i8_t* X);
+MATX_DENSE_SOLVE_API matx_status_t matx_rcond_dense_d_i8(const matx_dense_linsolve_t* ls, matx_dense_d_i8_t A, double* result);
+MATX_DENSE_SOLVE_API matx_status_t matx_equilibrate_d_i8(matx_dense_d_i8_t A, double* row_scale, double* col_scale);
+MATX_DENSE_SOLVE_API matx_status_t matx_solve_tridiagonal_d_i8(matx_int64_t n, matx_int64_t nrhs,
+    double* lower, double* diag, double* upper, double* rhs);
+MATX_DENSE_SOLVE_API matx_status_t matx_solve_banded_d_i8(matx_int64_t n, matx_int64_t kl, matx_int64_t ku,
+    matx_int64_t nrhs, double* ab, matx_int64_t ldab, matx_int64_t* piv, double* rhs);
+MATX_DENSE_SOLVE_API matx_status_t matx_solve_svd_d_i8(matx_dense_d_i8_t A, matx_dense_d_i8_t B, double* singular,
+    double cutoff, matx_int64_t* rank);
+MATX_DENSE_SOLVE_API matx_status_t matx_schur_d_i8(matx_dense_d_i8_t A, matx_dense_d_i8_t Q,
+    double* eigenvalues, double* imag);
+MATX_DENSE_SOLVE_API matx_status_t matx_ggev_d_i8(matx_dense_d_i8_t A, matx_dense_d_i8_t B,
+    double* alpha, double* alpha_imag, double* beta);
+MATX_DENSE_SOLVE_API matx_status_t matx_solve_dense_z_i8_factor_ex(const matx_dense_linsolve_t* ls,
+    const matx_factor_dense_z_i8_t* F, matx_trans_t trans, matx_dense_z_i8_t B, matx_dense_z_i8_t* X);
+MATX_DENSE_SOLVE_API matx_status_t matx_solve_ldl_z_i8_factor_mrhs(const matx_dense_linsolve_t* ls,
+    const matx_factor_dense_z_i8_t* F, matx_dense_z_i8_t B, matx_dense_z_i8_t* X);
+MATX_DENSE_SOLVE_API matx_status_t matx_rcond_dense_z_i8(const matx_dense_linsolve_t* ls, matx_dense_z_i8_t A, double* result);
+MATX_DENSE_SOLVE_API matx_status_t matx_equilibrate_z_i8(matx_dense_z_i8_t A, double* row_scale, double* col_scale);
+MATX_DENSE_SOLVE_API matx_status_t matx_solve_tridiagonal_z_i8(matx_int64_t n, matx_int64_t nrhs,
+    matx_complex_d_t* lower, matx_complex_d_t* diag, matx_complex_d_t* upper, matx_complex_d_t* rhs);
+MATX_DENSE_SOLVE_API matx_status_t matx_solve_banded_z_i8(matx_int64_t n, matx_int64_t kl, matx_int64_t ku,
+    matx_int64_t nrhs, matx_complex_d_t* ab, matx_int64_t ldab, matx_int64_t* piv, matx_complex_d_t* rhs);
+MATX_DENSE_SOLVE_API matx_status_t matx_solve_svd_z_i8(matx_dense_z_i8_t A, matx_dense_z_i8_t B, double* singular,
+    double cutoff, matx_int64_t* rank);
+MATX_DENSE_SOLVE_API matx_status_t matx_schur_z_i8(matx_dense_z_i8_t A, matx_dense_z_i8_t Q,
+    matx_complex_d_t* eigenvalues);
+MATX_DENSE_SOLVE_API matx_status_t matx_ggev_z_i8(matx_dense_z_i8_t A, matx_dense_z_i8_t B,
+    matx_complex_d_t* alpha, matx_complex_d_t* beta);
+MATX_DENSE_SOLVE_API matx_status_t matx_solve_chol_z_i8_oneshot(const matx_dense_linsolve_t* ls,
+    matx_dense_z_i8_t A, matx_uplo_t uplo, matx_vec_z_i8_t b, matx_vec_z_i8_t x);
+MATX_DENSE_SOLVE_API matx_status_t matx_solve_dense_z_i8_refined(const matx_dense_linsolve_t* ls,
+    matx_dense_z_i8_t A, matx_vec_z_i8_t b, matx_vec_z_i8_t x, double* backward_error);
+
+/* Mixed-precision LU with refinement. A may be overwritten. Negative iterations indicate a full-precision fallback. */
+MATX_DENSE_SOLVE_API matx_status_t matx_solve_mixed_d_i8(matx_dense_d_i8_t A, matx_dense_d_i8_t B, matx_dense_d_i8_t X, matx_int64_t* iterations);
+MATX_DENSE_SOLVE_API matx_status_t matx_solve_mixed_z_i8(matx_dense_z_i8_t A, matx_dense_z_i8_t B, matx_dense_z_i8_t X, matx_int64_t* iterations);
+
 #ifdef __cplusplus
 }
 #endif

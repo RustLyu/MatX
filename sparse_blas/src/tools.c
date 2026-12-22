@@ -126,7 +126,7 @@ static inline void swap_int(matx_int64_t* a, matx_int64_t* b)
 static inline void swap_val(unsigned char* val, matx_int64_t i,
                             matx_int64_t j, size_t elem_size)
 {
-    unsigned char tmp[32]; /* large enough for matx_complex_double */
+    unsigned char tmp[32]; /* large enough for matx_complex_d_t */
     memcpy(tmp, val + (size_t)i * elem_size, elem_size);
     memcpy(val + (size_t)i * elem_size, val + (size_t)j * elem_size, elem_size);
     memcpy(val + (size_t)j * elem_size, tmp, elem_size);
@@ -265,7 +265,7 @@ static void free_csr_matrix(const matx_alloc_t* alloc, csr_matrix* csr)
     memset(csr, 0, sizeof(*csr));
 }
 
-int coo_to_csr_optimized(const matx_alloc_t* alloc,
+MATX_SPARSE_BLAS_API int coo_to_csr_optimized(const matx_alloc_t* alloc,
                          matx_int64_t nrows,
                          matx_int64_t ncols,
                          matx_int64_t nnz,
@@ -516,7 +516,7 @@ size_t coo_2_aocl_z_i8(matx_coo_z_i8_t A)
 
     matx_int64_t ret = coo_to_csr_optimized(&A->alloc, A->nrows, A->ncols,
                                             A->nnz, A->rows, A->columns,
-                                            A->values, sizeof(matx_complex_double),
+                                            A->values, sizeof(matx_complex_d_t),
                                             &csr_m);
     if (ret != 0) {
         MATX_ERROR("coo 2 csr op. error");

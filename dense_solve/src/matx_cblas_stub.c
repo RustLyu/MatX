@@ -9,7 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#if MATX_ENABLE_OPENBLAS
+#if MATX_ENABLE_OPENBLAS || MATX_ENABLE_NETLIB
 #include "cblas.h"
 #include "lapacke.h"
 #elif MATX_ENABLE_LIBFLAME
@@ -24,6 +24,7 @@ struct matx_factor_dense_d_i8_t
     matx_int64_t lda;
     matx_double* lu;
     matx_int64_t* piv;
+    int is_ldl;
     matx_layout_t layout;
     matx_uplo_t uplo;
     matx_alloc_t alloc;
@@ -35,6 +36,7 @@ struct matx_factor_dense_z_i8_t
     matx_int64_t lda;
     matx_double* lu;
     matx_int64_t* piv;
+    int is_ldl;
     matx_layout_t layout;
     matx_uplo_t uplo;
     matx_alloc_t alloc;
@@ -550,7 +552,7 @@ static matx_status_t ss_factor_dense_z_i8(const matx_alloc_t* alloc,
                                           const matx_dense_z_i8_t A,
                                           matx_factor_dense_z_i8_t** out_F)
 {
-#if !(defined(MATX_HAVE_OPENBLAS) || defined(MATX_HAVE_LIBFLAME))
+#if !(MATX_ENABLE_OPENBLAS || MATX_ENABLE_LIBFLAME || MATX_ENABLE_NETLIB)
     MATX_ERROR("%s: operation not supported", __func__);
     return MATX_ERR_NOT_SUPPORTED;
 #else
@@ -2146,10 +2148,10 @@ static matx_status_t ss_cond_dense_z_i8(const matx_alloc_t* alloc, const matx_de
 static matx_status_t ss_mrhs_d(const matx_alloc_t* alloc,
                                const matx_factor_dense_d_i8_t* F,
                                const matx_dense_d_i8_t B,
-                               matx_dense_d_i8_t* X, int chol)
+                               matx_dense_d_i8_t* X, int chol, char trans)
 {
     if (!F || !B || !X || !B->data || B->nrows != F->n || !F->lu
-        || (chol ? F->piv != NULL : F->piv == NULL))
+        || (chol == 1 ? F->piv != NULL : F->piv == NULL) || (chol == 2) != !!F->is_ldl)
         return MATX_ERR_INVALID_ARG;
 
     const matx_int64_t n = F->n, nrhs = B->ncols;
@@ -2175,10 +2177,13 @@ static matx_status_t ss_mrhs_d(const matx_alloc_t* alloc,
     }
 
     const int layout = ss_layout_to_lapack(F->layout);
-    matx_int64_t info = chol
+    matx_int64_t info = chol == 2
+        ? LAPACKE_dsytrs(layout, matx_uplo_to_lapack(F->uplo), n, nrhs,
+                         F->lu, F->lda, F->piv, rhs, ldb)
+        : chol == 1
         ? LAPACKE_dpotrs(layout, matx_uplo_to_lapack(F->uplo), n, nrhs,
                          F->lu, F->lda, rhs, ldb)
-        : LAPACKE_dgetrs(layout, 'N', n, nrhs, F->lu,
+        : LAPACKE_dgetrs(layout, trans, n, nrhs, F->lu,
                          F->lda, F->piv, rhs, ldb);
     if (rhs != result->data) {
         if (!info) {
@@ -2204,7 +2209,7 @@ static matx_status_t ss_solve_dense_mrhs_d_i8(const matx_alloc_t* alloc,
                                              const matx_dense_d_i8_t B,
                                              matx_dense_d_i8_t* X)
 {
-    return ss_mrhs_d(alloc, F, B, X, 0);
+    return ss_mrhs_d(alloc, F, B, X, 0, 'N');
 }
 
 static matx_status_t ss_potrs_mrhs_d_i8(const matx_alloc_t* alloc,
@@ -2212,16 +2217,16 @@ static matx_status_t ss_potrs_mrhs_d_i8(const matx_alloc_t* alloc,
                                              const matx_dense_d_i8_t B,
                                              matx_dense_d_i8_t* X)
 {
-    return ss_mrhs_d(alloc, F, B, X, 1);
+    return ss_mrhs_d(alloc, F, B, X, 1, 'N');
 }
 
 static matx_status_t ss_mrhs_z(const matx_alloc_t* alloc,
                                const matx_factor_dense_z_i8_t* F,
                                const matx_dense_z_i8_t B,
-                               matx_dense_z_i8_t* X, int chol)
+                               matx_dense_z_i8_t* X, int chol, char trans)
 {
     if (!F || !B || !X || !B->data || B->nrows != F->n || !F->lu
-        || (chol ? F->piv != NULL : F->piv == NULL))
+        || (chol == 1 ? F->piv != NULL : F->piv == NULL) || (chol == 2) != !!F->is_ldl)
         return MATX_ERR_INVALID_ARG;
 
     const matx_int64_t n = F->n, nrhs = B->ncols;
@@ -2247,10 +2252,13 @@ static matx_status_t ss_mrhs_z(const matx_alloc_t* alloc,
     }
 
     const int layout = ss_layout_to_lapack(F->layout);
-    matx_int64_t info = chol
+    matx_int64_t info = chol == 2
+        ? LAPACKE_zhetrs(layout, matx_uplo_to_lapack(F->uplo), n, nrhs,
+                         (lapack_complex_double*)F->lu, F->lda, F->piv, (lapack_complex_double*)rhs, ldb)
+        : chol == 1
         ? LAPACKE_zpotrs(layout, matx_uplo_to_lapack(F->uplo), n, nrhs,
                          (lapack_complex_double*) F->lu, F->lda, (lapack_complex_double*) rhs, ldb)
-        : LAPACKE_zgetrs(layout, 'N', n, nrhs, (lapack_complex_double*) F->lu,
+        : LAPACKE_zgetrs(layout, trans, n, nrhs, (lapack_complex_double*) F->lu,
                          F->lda, F->piv, (lapack_complex_double*) rhs, ldb);
     if (rhs != result->data) {
         if (!info) {
@@ -2276,7 +2284,7 @@ static matx_status_t ss_solve_dense_mrhs_z_i8(const matx_alloc_t* alloc,
                                              const matx_dense_z_i8_t B,
                                              matx_dense_z_i8_t* X)
 {
-    return ss_mrhs_z(alloc, F, B, X, 0);
+    return ss_mrhs_z(alloc, F, B, X, 0, 'N');
 }
 
 static matx_status_t ss_potrs_mrhs_z_i8(const matx_alloc_t* alloc,
@@ -2284,7 +2292,7 @@ static matx_status_t ss_potrs_mrhs_z_i8(const matx_alloc_t* alloc,
                                              const matx_dense_z_i8_t B,
                                              matx_dense_z_i8_t* X)
 {
-    return ss_mrhs_z(alloc, F, B, X, 1);
+    return ss_mrhs_z(alloc, F, B, X, 1, 'N');
 }
 
 // ---- LDL^T factorization (symmetric indefinite) ----
@@ -2315,6 +2323,7 @@ static matx_status_t ss_sytrf_d_i8(const matx_alloc_t* alloc,
         return MATX_ERR_OUT_OF_MEMORY;
     }
     memset(F, 0, sizeof(*F));
+    F->is_ldl = 1;
     F->n = n;
     F->lda = lda;
     F->layout = A->layout;
@@ -2410,6 +2419,7 @@ static matx_status_t ss_sytrf_z_i8(const matx_alloc_t* alloc,
         return MATX_ERR_OUT_OF_MEMORY;
     }
     memset(F, 0, sizeof(*F));
+    F->is_ldl = 1;
     F->n = n;
     F->lda = lda;
     F->layout = A->layout;
@@ -3583,4 +3593,272 @@ matx_dense_linsolve_t matx_dense_linsolve_make_cblas(matx_alloc_t alloc)
                                 }};
 
     return ls;
+}
+
+matx_status_t matx_solve_dense_d_i8_factor_ex(const matx_dense_linsolve_t* ls,
+    const matx_factor_dense_d_i8_t* F, matx_trans_t trans, matx_dense_d_i8_t B, matx_dense_d_i8_t* X)
+{
+    if (!ls || (trans != MATX_NO_TRANS && trans != MATX_TRANS && trans != MATX_CONJ_TRANS))
+        return MATX_ERR_INVALID_ARG;
+    char op = trans == MATX_NO_TRANS ? 'N' : trans == MATX_TRANS ? 'T' : 'T';
+    return ss_mrhs_d(&ls->alloc, F, B, X, 0, op);
+}
+
+matx_status_t matx_solve_ldl_d_i8_factor_mrhs(const matx_dense_linsolve_t* ls,
+    const matx_factor_dense_d_i8_t* F, matx_dense_d_i8_t B, matx_dense_d_i8_t* X)
+{
+    if (!ls) return MATX_ERR_INVALID_ARG;
+    return ss_mrhs_d(&ls->alloc, F, B, X, 2, 'N');
+}
+
+matx_status_t matx_rcond_dense_d_i8(const matx_dense_linsolve_t* ls, matx_dense_d_i8_t A, double* result)
+{
+    if (!result) return MATX_ERR_INVALID_ARG;
+    double cond;
+    matx_status_t st = matx_cond_dense_d_i8(ls, A, &cond);
+    if (st == MATX_OK) *result = 1.0 / cond;
+    return st;
+}
+
+matx_status_t matx_equilibrate_d_i8(matx_dense_d_i8_t A, double* row_scale, double* col_scale)
+{
+    if (!A || !A->data || !row_scale || !col_scale) return MATX_ERR_INVALID_ARG;
+    double rowcnd, colcnd, amax;
+    return LAPACKE_dgeequ(ss_layout_to_lapack(A->layout), A->nrows, A->ncols,
+        A->data, A->stride, row_scale, col_scale, &rowcnd, &colcnd, &amax)
+        ? MATX_ERR_INTERNAL : MATX_OK;
+}
+
+matx_status_t matx_solve_tridiagonal_d_i8(matx_int64_t n, matx_int64_t nrhs,
+    double* lower, double* diag, double* upper, double* rhs)
+{
+    if (!diag || !rhs || n <= 0 || nrhs <= 0 || (n > 1 && (!lower || !upper)))
+        return MATX_ERR_INVALID_ARG;
+    if (n == 1) lower = upper = diag;
+    return LAPACKE_dgtsv(LAPACK_COL_MAJOR, n, nrhs, lower, diag,
+        upper, rhs, n) ? MATX_ERR_INTERNAL : MATX_OK;
+}
+
+matx_status_t matx_solve_banded_d_i8(matx_int64_t n, matx_int64_t kl, matx_int64_t ku,
+    matx_int64_t nrhs, double* ab, matx_int64_t ldab, matx_int64_t* piv, double* rhs)
+{
+    if (!ab || !piv || !rhs || n <= 0 || nrhs <= 0 || kl < 0 || ku < 0 ||
+        kl >= n || ku >= n || ldab <= ku || kl > (ldab - ku - 1) / 2)
+        return MATX_ERR_INVALID_ARG;
+    return LAPACKE_dgbsv(LAPACK_COL_MAJOR, n, kl, ku, nrhs, ab, ldab,
+        piv, rhs, n) ? MATX_ERR_INTERNAL : MATX_OK;
+}
+
+matx_status_t matx_solve_svd_d_i8(matx_dense_d_i8_t A, matx_dense_d_i8_t B, double* singular,
+    double cutoff, matx_int64_t* rank)
+{
+    if (!A || !B || !A->data || !B->data || !rank || !singular ||
+        A->layout != B->layout || B->nrows < A->nrows || B->nrows < A->ncols)
+        return MATX_ERR_INVALID_ARG;
+    return LAPACKE_dgelsd(ss_layout_to_lapack(A->layout), A->nrows, A->ncols, B->ncols,
+        A->data, A->stride, B->data, B->stride,
+        singular, cutoff, rank) ? MATX_ERR_INTERNAL : MATX_OK;
+}
+
+matx_status_t matx_schur_d_i8(matx_dense_d_i8_t A, matx_dense_d_i8_t Q,
+    double* eigenvalues, double* imag)
+{
+    if (!A || !Q || A == Q || !A->data || !Q->data || !eigenvalues || !imag ||
+        A->nrows != A->ncols || A->layout != Q->layout ||
+        Q->nrows != A->nrows || Q->ncols != A->ncols) return MATX_ERR_INVALID_ARG;
+    lapack_int selected;
+    return LAPACKE_dgees(ss_layout_to_lapack(A->layout), 'V', 'N', NULL, A->nrows,
+        A->data, A->stride, &selected, eigenvalues, imag,
+        Q->data, Q->stride) ? MATX_ERR_INTERNAL : MATX_OK;
+}
+
+matx_status_t matx_ggev_d_i8(matx_dense_d_i8_t A, matx_dense_d_i8_t B,
+    double* alpha, double* alpha_imag, double* beta)
+{
+    if (!A || !B || A == B || !A->data || !B->data || !alpha || !beta || !alpha_imag ||
+        A->nrows != A->ncols || A->layout != B->layout ||
+        B->nrows != A->nrows || B->ncols != A->ncols) return MATX_ERR_INVALID_ARG;
+    double unused = {0};
+    return LAPACKE_dggev(ss_layout_to_lapack(A->layout), 'N', 'N', A->nrows,
+        A->data, A->stride, B->data, B->stride,
+        alpha, alpha_imag, beta,
+        &unused, 1, &unused, 1) ? MATX_ERR_INTERNAL : MATX_OK;
+}
+
+matx_status_t matx_solve_dense_z_i8_factor_ex(const matx_dense_linsolve_t* ls,
+    const matx_factor_dense_z_i8_t* F, matx_trans_t trans, matx_dense_z_i8_t B, matx_dense_z_i8_t* X)
+{
+    if (!ls || (trans != MATX_NO_TRANS && trans != MATX_TRANS && trans != MATX_CONJ_TRANS))
+        return MATX_ERR_INVALID_ARG;
+    char op = trans == MATX_NO_TRANS ? 'N' : trans == MATX_TRANS ? 'T' : 'C';
+    return ss_mrhs_z(&ls->alloc, F, B, X, 0, op);
+}
+
+matx_status_t matx_solve_ldl_z_i8_factor_mrhs(const matx_dense_linsolve_t* ls,
+    const matx_factor_dense_z_i8_t* F, matx_dense_z_i8_t B, matx_dense_z_i8_t* X)
+{
+    if (!ls) return MATX_ERR_INVALID_ARG;
+    return ss_mrhs_z(&ls->alloc, F, B, X, 2, 'N');
+}
+
+matx_status_t matx_rcond_dense_z_i8(const matx_dense_linsolve_t* ls, matx_dense_z_i8_t A, double* result)
+{
+    if (!result) return MATX_ERR_INVALID_ARG;
+    double cond;
+    matx_status_t st = matx_cond_dense_z_i8(ls, A, &cond);
+    if (st == MATX_OK) *result = 1.0 / cond;
+    return st;
+}
+
+matx_status_t matx_equilibrate_z_i8(matx_dense_z_i8_t A, double* row_scale, double* col_scale)
+{
+    if (!A || !A->data || !row_scale || !col_scale) return MATX_ERR_INVALID_ARG;
+    double rowcnd, colcnd, amax;
+    return LAPACKE_zgeequ(ss_layout_to_lapack(A->layout), A->nrows, A->ncols,
+        (lapack_complex_double*)A->data, A->stride, row_scale, col_scale, &rowcnd, &colcnd, &amax)
+        ? MATX_ERR_INTERNAL : MATX_OK;
+}
+
+matx_status_t matx_solve_tridiagonal_z_i8(matx_int64_t n, matx_int64_t nrhs,
+    matx_complex_d_t* lower, matx_complex_d_t* diag, matx_complex_d_t* upper, matx_complex_d_t* rhs)
+{
+    if (!diag || !rhs || n <= 0 || nrhs <= 0 || (n > 1 && (!lower || !upper)))
+        return MATX_ERR_INVALID_ARG;
+    if (n == 1) lower = upper = diag;
+    return LAPACKE_zgtsv(LAPACK_COL_MAJOR, n, nrhs, (lapack_complex_double*)lower, (lapack_complex_double*)diag,
+        (lapack_complex_double*)upper, (lapack_complex_double*)rhs, n) ? MATX_ERR_INTERNAL : MATX_OK;
+}
+
+matx_status_t matx_solve_banded_z_i8(matx_int64_t n, matx_int64_t kl, matx_int64_t ku,
+    matx_int64_t nrhs, matx_complex_d_t* ab, matx_int64_t ldab, matx_int64_t* piv, matx_complex_d_t* rhs)
+{
+    if (!ab || !piv || !rhs || n <= 0 || nrhs <= 0 || kl < 0 || ku < 0 ||
+        kl >= n || ku >= n || ldab <= ku || kl > (ldab - ku - 1) / 2)
+        return MATX_ERR_INVALID_ARG;
+    return LAPACKE_zgbsv(LAPACK_COL_MAJOR, n, kl, ku, nrhs, (lapack_complex_double*)ab, ldab,
+        piv, (lapack_complex_double*)rhs, n) ? MATX_ERR_INTERNAL : MATX_OK;
+}
+
+matx_status_t matx_solve_svd_z_i8(matx_dense_z_i8_t A, matx_dense_z_i8_t B, double* singular,
+    double cutoff, matx_int64_t* rank)
+{
+    if (!A || !B || !A->data || !B->data || !rank || !singular ||
+        A->layout != B->layout || B->nrows < A->nrows || B->nrows < A->ncols)
+        return MATX_ERR_INVALID_ARG;
+    return LAPACKE_zgelsd(ss_layout_to_lapack(A->layout), A->nrows, A->ncols, B->ncols,
+        (lapack_complex_double*)A->data, A->stride, (lapack_complex_double*)B->data, B->stride,
+        singular, cutoff, rank) ? MATX_ERR_INTERNAL : MATX_OK;
+}
+
+matx_status_t matx_schur_z_i8(matx_dense_z_i8_t A, matx_dense_z_i8_t Q,
+    matx_complex_d_t* eigenvalues)
+{
+    if (!A || !Q || A == Q || !A->data || !Q->data || !eigenvalues ||
+        A->nrows != A->ncols || A->layout != Q->layout ||
+        Q->nrows != A->nrows || Q->ncols != A->ncols) return MATX_ERR_INVALID_ARG;
+    lapack_int selected;
+    return LAPACKE_zgees(ss_layout_to_lapack(A->layout), 'V', 'N', NULL, A->nrows,
+        (lapack_complex_double*)A->data, A->stride, &selected, (lapack_complex_double*)eigenvalues,
+        (lapack_complex_double*)Q->data, Q->stride) ? MATX_ERR_INTERNAL : MATX_OK;
+}
+
+matx_status_t matx_ggev_z_i8(matx_dense_z_i8_t A, matx_dense_z_i8_t B,
+    matx_complex_d_t* alpha, matx_complex_d_t* beta)
+{
+    if (!A || !B || A == B || !A->data || !B->data || !alpha || !beta ||
+        A->nrows != A->ncols || A->layout != B->layout ||
+        B->nrows != A->nrows || B->ncols != A->ncols) return MATX_ERR_INVALID_ARG;
+    matx_complex_d_t unused = {0};
+    return LAPACKE_zggev(ss_layout_to_lapack(A->layout), 'N', 'N', A->nrows,
+        (lapack_complex_double*)A->data, A->stride, (lapack_complex_double*)B->data, B->stride,
+        (lapack_complex_double*)alpha, (lapack_complex_double*)beta,
+        (lapack_complex_double*)&unused, 1, (lapack_complex_double*)&unused, 1) ? MATX_ERR_INTERNAL : MATX_OK;
+}
+
+matx_status_t matx_solve_chol_z_i8_oneshot(const matx_dense_linsolve_t* ls,
+    matx_dense_z_i8_t A, matx_uplo_t uplo, matx_vec_z_i8_t b, matx_vec_z_i8_t x)
+{
+    matx_factor_dense_z_i8_t* F = NULL;
+    matx_status_t st = matx_factor_chol_z_i8(ls, A, uplo, &F);
+    if (st != MATX_OK) return st;
+    st = matx_solve_chol_z_i8(ls, F, b, x);
+    matx_factor_dense_z_i8_destroy(ls, F);
+    return st;
+}
+
+matx_status_t matx_solve_dense_z_i8_refined(const matx_dense_linsolve_t* ls,
+    matx_dense_z_i8_t A, matx_vec_z_i8_t b, matx_vec_z_i8_t x, double* backward_error)
+{
+    if (!ls || !A || !b || !x || !b->data || !x->data || A->nrows != A->ncols ||
+        b->n != A->nrows || x->n != b->n || b->stride <= 0 || x->stride <= 0 ||
+        (uint64_t)b->n > SIZE_MAX / (2 * sizeof(matx_complex_d_t)))
+        return MATX_ERR_INVALID_ARG;
+    matx_factor_dense_z_i8_t* F = NULL;
+    matx_status_t st = matx_factor_dense_z_i8(ls, A, &F);
+    if (st != MATX_OK) return st;
+    const matx_int64_t n = F->n, ld = F->layout == MATX_COL_MAJOR ? n : 1;
+    lapack_complex_double* rhs = matx_malloc(&ls->alloc, 2 * (size_t)n * sizeof(*rhs));
+    if (!rhs) {
+        matx_factor_dense_z_i8_destroy(ls, F);
+        return MATX_ERR_OUT_OF_MEMORY;
+    }
+    for (matx_int64_t i = 0; i < n; ++i)
+        memcpy(rhs+i, &b->data[i*b->stride], sizeof(*rhs));
+    memcpy(rhs+n, rhs, n*sizeof(*rhs));
+    const int layout = ss_layout_to_lapack(F->layout);
+    double ferr, berr;
+    if (LAPACKE_zgetrs(layout, 'N', n, 1, (lapack_complex_double*)F->lu, F->lda,
+                       F->piv, rhs+n, ld) ||
+        LAPACKE_zgerfs(layout, 'N', n, 1, (lapack_complex_double*)A->data, A->stride,
+                       (lapack_complex_double*)F->lu, F->lda, F->piv,
+                       rhs, ld, rhs+n, ld, &ferr, &berr) || !isfinite(berr)) {
+        st = MATX_ERR_INTERNAL;
+    } else {
+        for (matx_int64_t i = 0; i < n; ++i)
+            memcpy(&x->data[i*x->stride], rhs+n+i, sizeof(*rhs));
+        if (backward_error) *backward_error = berr;
+    }
+    matx_free(&ls->alloc, rhs);
+    matx_factor_dense_z_i8_destroy(ls, F);
+    return st;
+}
+
+matx_status_t matx_solve_mixed_d_i8(matx_dense_d_i8_t A, matx_dense_d_i8_t B, matx_dense_d_i8_t X, matx_int64_t* iterations)
+{
+    if (!A || !B || !X || !iterations || !A->data || !B->data || !X->data ||
+        A->data == B->data || A->data == X->data || B->data == X->data ||
+        A->nrows != A->ncols || B->nrows != A->nrows || X->nrows != A->nrows ||
+        X->ncols != B->ncols || A->layout != B->layout || A->layout != X->layout)
+        return MATX_ERR_INVALID_ARG;
+#if MATX_HAVE_MIXED_LAPACK
+    lapack_int* piv = matx_malloc(&A->alloc, (size_t)A->nrows*sizeof(*piv));
+    if (!piv) return MATX_ERR_OUT_OF_MEMORY;
+    lapack_int info = LAPACKE_dsgesv(ss_layout_to_lapack(A->layout), A->nrows,
+        B->ncols, A->data, A->stride, piv, B->data, B->stride,
+        X->data, X->stride, iterations);
+    matx_free(&A->alloc, piv);
+    return info ? MATX_ERR_INTERNAL : MATX_OK;
+#else
+    return MATX_ERR_NOT_SUPPORTED;
+#endif
+}
+
+matx_status_t matx_solve_mixed_z_i8(matx_dense_z_i8_t A, matx_dense_z_i8_t B, matx_dense_z_i8_t X, matx_int64_t* iterations)
+{
+    if (!A || !B || !X || !iterations || !A->data || !B->data || !X->data ||
+        A->data == B->data || A->data == X->data || B->data == X->data ||
+        A->nrows != A->ncols || B->nrows != A->nrows || X->nrows != A->nrows ||
+        X->ncols != B->ncols || A->layout != B->layout || A->layout != X->layout)
+        return MATX_ERR_INVALID_ARG;
+#if MATX_HAVE_MIXED_LAPACK
+    lapack_int* piv = matx_malloc(&A->alloc, (size_t)A->nrows*sizeof(*piv));
+    if (!piv) return MATX_ERR_OUT_OF_MEMORY;
+    lapack_int info = LAPACKE_zcgesv(ss_layout_to_lapack(A->layout), A->nrows,
+        B->ncols, (lapack_complex_double*)A->data, A->stride, piv, (lapack_complex_double*)B->data, B->stride,
+        (lapack_complex_double*)X->data, X->stride, iterations);
+    matx_free(&A->alloc, piv);
+    return info ? MATX_ERR_INTERNAL : MATX_OK;
+#else
+    return MATX_ERR_NOT_SUPPORTED;
+#endif
 }

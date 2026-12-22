@@ -31,7 +31,8 @@ typedef enum matx_sparse_iterative_preconditioner_t {
 typedef enum matx_sparse_iterative_executor_t {
     MATX_ITERATIVE_EXECUTOR_AUTO = 0,
     MATX_ITERATIVE_EXECUTOR_REFERENCE = 1,
-    MATX_ITERATIVE_EXECUTOR_OMP = 2
+    MATX_ITERATIVE_EXECUTOR_OMP = 2,
+    MATX_ITERATIVE_EXECUTOR_HIP = 3
 } matx_sparse_iterative_executor_t;
 
 typedef enum matx_sparse_iterative_reason_t {

@@ -5,7 +5,9 @@
 
 set(MATX_CPU_PLATFORM "" CACHE STRING "Override CPU platform: AMD | INTEL | OTHER (leave empty for auto-detect)")
 
-if (MATX_CPU_PLATFORM STREQUAL "")
+if(CMAKE_CROSSCOMPILING AND MATX_CPU_PLATFORM STREQUAL "")
+    set(CPU_PLATFORM "OTHER")
+elseif (MATX_CPU_PLATFORM STREQUAL "")
 
     set(CPU_DETECT_SOURCE ${CMAKE_BINARY_DIR}/detect_cpu.cpp)
 

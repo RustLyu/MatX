@@ -23,6 +23,10 @@ public:
         auto reference = gko::ReferenceExecutor::create();
         if (options.executor == MATX_ITERATIVE_EXECUTOR_REFERENCE) {
             executor_ = reference;
+#if MATX_HAVE_GINKGO_HIP
+        } else if (options.executor == MATX_ITERATIVE_EXECUTOR_HIP) {
+            executor_ = gko::HipExecutor::create(0, reference);
+#endif
         } else {
             try {
                 executor_ = gko::OmpExecutor::create();
@@ -199,14 +203,14 @@ private:
                                      gko::dim<2>{static_cast<gko::size_type>(rows_), 1});
             auto solution = Dense::create(executor_,
                                           gko::dim<2>{static_cast<gko::size_type>(rows_), 1});
-            for (std::size_t i = 0; i < b.size(); ++i) {
-                rhs->get_values()[i] = b[i];
-                solution->get_values()[i] = use_initial_guess ? x[i] : Value{};
-            }
+            auto host = executor_->get_master();
+            executor_->copy_from(host.get(), b.size(), b.data(), rhs->get_values());
+            if (use_initial_guess)
+                executor_->copy_from(host.get(), x.size(), x.data(), solution->get_values());
+            else
+                solution->fill(Value{});
             solver_->apply(rhs.get(), solution.get());
-            for (std::size_t i = 0; i < x.size(); ++i) {
-                x[i] = solution->get_values()[i];
-            }
+            host->copy_from(executor_.get(), x.size(), solution->get_const_values(), x.data());
             if constexpr (std::is_same_v<Value, double>) {
                 result.iterations = real_logger_ ? real_logger_->get_num_iterations() : 0;
             } else {

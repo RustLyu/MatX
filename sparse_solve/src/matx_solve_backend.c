@@ -110,10 +110,8 @@ const char* matx_sparse_linsolve_backend_name(matx_sparse_linsolve_backend_kind_
         return "SUPERLU";
     case MATX_LINSOLVE_BACKEND_MUMPS:
         return "MUMPS";
-#if MATX_HAVE_AGMG
     case MATX_LINSOLVE_BACKEND_AGMG:
         return "AGMG";
-#endif
     default:
         return "UNKNOWN";
     }
@@ -148,13 +146,12 @@ matx_sparse_linsolve_t matx_sparse_linsolve_by_type(matx_sparse_linsolve_backend
         return matx_linsolve_make_superlu(alloc);
     case MATX_LINSOLVE_BACKEND_MUMPS:
         return matx_linsolve_make_mumps(alloc);
-#if MATX_HAVE_AGMG
     case MATX_LINSOLVE_BACKEND_AGMG:
         return matx_linsolve_make_agmg(alloc);
-#endif
     case MATX_LINSOLVE_BACKEND_SUITESPARSE_KLU:
-    default:
         return matx_linsolve_make_suitesparse_klu(alloc);
+    default:
+        return (matx_sparse_linsolve_t){.kind = k, .alloc = alloc};
     }
 }
 
@@ -418,4 +415,135 @@ matx_status_t matx_refactor_csc_d_i8(const matx_sparse_linsolve_t* ls,
         return MATX_ERR_NOT_SUPPORTED;
     }
     return ls->vt.refactor_csc_d_i8(&ls->alloc, A, F);
+}
+
+bool matx_sparse_solver_available(matx_sparse_linsolve_backend_kind_t kind)
+{
+    switch (kind) {
+#if MATX_HAVE_SUITESPARSE
+    case MATX_LINSOLVE_BACKEND_SUITESPARSE_KLU: return true;
+#endif
+#if MATX_HAVE_UMFPACK
+    case MATX_LINSOLVE_BACKEND_UMFPACK: return true;
+#endif
+#if MATX_HAVE_CXSPARSE
+    case MATX_LINSOLVE_BACKEND_CXSPARSE: return true;
+#endif
+#if MATX_HAVE_SUPERLU
+    case MATX_LINSOLVE_BACKEND_SUPERLU: return true;
+#endif
+#if MATX_HAVE_MUMPS
+    case MATX_LINSOLVE_BACKEND_MUMPS: return true;
+#endif
+    default: return false;
+    }
+}
+
+size_t matx_sparse_solver_list(matx_sparse_linsolve_backend_kind_t* out, size_t capacity)
+{
+    size_t count = 0;
+    for (int i = 0; i <= MATX_LINSOLVE_BACKEND_MUMPS; ++i) {
+        matx_sparse_linsolve_backend_kind_t kind = (matx_sparse_linsolve_backend_kind_t)i;
+        if (matx_sparse_solver_available(kind)) {
+            if (out && count < capacity) out[count] = kind;
+            ++count;
+        }
+    }
+    return count;
+}
+
+matx_status_t matx_analyze_csc_d_i8(const matx_sparse_linsolve_t* ls, matx_coo_d_i8_t A,
+    matx_ordering_t ordering, matx_factor_sparse_d_i8_t* F)
+{
+    if (!ls || !A || !F || F->reserved || A->nrows != A->ncols ||
+        (ordering != MATX_ORDER_AMD && ordering != MATX_ORDER_COLAMD))
+        return MATX_ERR_INVALID_ARG;
+    if (!ls->vt.analyze_d) return MATX_ERR_NOT_SUPPORTED;
+    F->alloc = ls->alloc;
+    return ls->vt.analyze_d(&ls->alloc, A, ordering, F);
+}
+
+matx_status_t matx_sparse_factor_stats_d_i8(const matx_sparse_linsolve_t* ls,
+    matx_factor_sparse_d_i8_t* F, matx_sparse_factor_stats_t* stats)
+{
+    if (!ls || !F || !F->reserved || !stats) return MATX_ERR_INVALID_ARG;
+    return ls->vt.stats_d ? ls->vt.stats_d(F, stats) : MATX_ERR_NOT_SUPPORTED;
+}
+
+matx_status_t matx_solve_csc_d_i8_factor_mrhs(const matx_sparse_linsolve_t* ls,
+    matx_factor_sparse_d_i8_t* F, matx_trans_t trans, matx_int64_t n, matx_int64_t nrhs,
+    const double* B, double* X)
+{
+    if (!ls || !F || !F->reserved || !B || !X || n <= 0 || nrhs <= 0 ||
+        (uint64_t)nrhs > SIZE_MAX / sizeof(*B) / (uint64_t)n ||
+        (trans != MATX_NO_TRANS && trans != MATX_TRANS && trans != MATX_CONJ_TRANS))
+        return MATX_ERR_INVALID_ARG;
+    return ls->vt.solve_ex_d ? ls->vt.solve_ex_d(F, trans, n, nrhs, B, X) : MATX_ERR_NOT_SUPPORTED;
+}
+
+matx_status_t matx_solve_chol_coo_d_i8_factor_mrhs(const matx_sparse_linsolve_t* ls,
+    matx_factor_sparse_d_i8_t* F, matx_int64_t n, matx_int64_t nrhs, const double* B, double* X)
+{
+    if (!ls || !F || !F->reserved || !B || !X || n <= 0 || nrhs <= 0 ||
+        (uint64_t)nrhs > SIZE_MAX / sizeof(*B) / (uint64_t)n)
+        return MATX_ERR_INVALID_ARG;
+    return ls->vt.chol_batch_d ? ls->vt.chol_batch_d(F, n, nrhs, B, X) : MATX_ERR_NOT_SUPPORTED;
+}
+
+matx_status_t matx_analyze_csc_z_i8(const matx_sparse_linsolve_t* ls, matx_coo_z_i8_t A,
+    matx_ordering_t ordering, matx_factor_sparse_z_i8_t* F)
+{
+    if (!ls || !A || !F || F->reserved || A->nrows != A->ncols ||
+        (ordering != MATX_ORDER_AMD && ordering != MATX_ORDER_COLAMD))
+        return MATX_ERR_INVALID_ARG;
+    if (!ls->vt.analyze_z) return MATX_ERR_NOT_SUPPORTED;
+    F->alloc = ls->alloc;
+    return ls->vt.analyze_z(&ls->alloc, A, ordering, F);
+}
+
+matx_status_t matx_sparse_factor_stats_z_i8(const matx_sparse_linsolve_t* ls,
+    matx_factor_sparse_z_i8_t* F, matx_sparse_factor_stats_t* stats)
+{
+    if (!ls || !F || !F->reserved || !stats) return MATX_ERR_INVALID_ARG;
+    return ls->vt.stats_z ? ls->vt.stats_z(F, stats) : MATX_ERR_NOT_SUPPORTED;
+}
+
+matx_status_t matx_solve_csc_z_i8_factor_mrhs(const matx_sparse_linsolve_t* ls,
+    matx_factor_sparse_z_i8_t* F, matx_trans_t trans, matx_int64_t n, matx_int64_t nrhs,
+    const matx_complex_d_t* B, matx_complex_d_t* X)
+{
+    if (!ls || !F || !F->reserved || !B || !X || n <= 0 || nrhs <= 0 ||
+        (uint64_t)nrhs > SIZE_MAX / sizeof(*B) / (uint64_t)n ||
+        (trans != MATX_NO_TRANS && trans != MATX_TRANS && trans != MATX_CONJ_TRANS))
+        return MATX_ERR_INVALID_ARG;
+    return ls->vt.solve_ex_z ? ls->vt.solve_ex_z(F, trans, n, nrhs, B, X) : MATX_ERR_NOT_SUPPORTED;
+}
+
+matx_status_t matx_solve_chol_coo_z_i8_factor_mrhs(const matx_sparse_linsolve_t* ls,
+    matx_factor_sparse_z_i8_t* F, matx_int64_t n, matx_int64_t nrhs, const matx_complex_d_t* B, matx_complex_d_t* X)
+{
+    if (!ls || !F || !F->reserved || !B || !X || n <= 0 || nrhs <= 0 ||
+        (uint64_t)nrhs > SIZE_MAX / sizeof(*B) / (uint64_t)n)
+        return MATX_ERR_INVALID_ARG;
+    return ls->vt.chol_batch_z ? ls->vt.chol_batch_z(F, n, nrhs, B, X) : MATX_ERR_NOT_SUPPORTED;
+}
+
+matx_status_t matx_refactor_csc_z_i8(const matx_sparse_linsolve_t* ls,
+    matx_coo_z_i8_t A, matx_factor_sparse_z_i8_t* F)
+{
+    if (!ls || !A || !F || !F->reserved) return MATX_ERR_INVALID_ARG;
+    if (!ls->vt.refactor_csc_z_i8) return MATX_ERR_NOT_SUPPORTED;
+    return ls->vt.refactor_csc_z_i8(&ls->alloc, A, F);
+}
+
+matx_status_t matx_solve_chol_coo_z_i8(const matx_sparse_linsolve_t* ls,
+    matx_coo_z_i8_t A, matx_vec_z_i8_t b, matx_vec_z_i8_t x)
+{
+    if (!ls || !A || !b || !x) return MATX_ERR_INVALID_ARG;
+    matx_factor_sparse_z_i8_t F = {0};
+    matx_status_t st = matx_factor_chol_coo_z_i8(ls, A, &F);
+    if (st != MATX_OK) return st;
+    st = matx_solve_chol_coo_z_i8_factor(ls, &F, b, x);
+    matx_factor_chol_coo_z_i8_destroy(ls, &F);
+    return st;
 }

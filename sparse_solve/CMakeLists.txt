@@ -4,6 +4,8 @@ enable_language(CXX)
 
 add_library(${PROJECT_NAME}
   src/matx_solve_backend.c
+  src/matx_sparse_accuracy.cpp
+  src/matx_agmg_stub.c
   src/matx_suitesparse_stub.c
   src/matx_umfpack_stub.c
   src/matx_cxsparse_stub.c
@@ -31,9 +33,7 @@ target_link_libraries(${PROJECT_NAME}
 # SuiteSparse and MUMPS use the selected BLAS ABI. Put it before PETSc in the
 # final link order so their BLAS symbols cannot bind to PETSc's bundled LP64
 # f2cblaslapack when MatX uses an ILP64 OpenBLAS.
-if(MATX_ENABLE_OPENBLAS)
-  target_link_libraries(${PROJECT_NAME} PRIVATE OpenBLAS64::OpenBLAS)
-endif()
+target_link_libraries(${PROJECT_NAME} PRIVATE MatX::LAPACK)
 
 target_include_directories(${PROJECT_NAME}
   PUBLIC
@@ -49,6 +49,7 @@ target_compile_definitions(${PROJECT_NAME}
     MATX_ENABLE_CXSPARSE=$<BOOL:${MATX_ENABLE_CXSPARSE}>
     MATX_ENABLE_SUPERLU=$<BOOL:${MATX_ENABLE_SUPERLU}>
     MATX_ENABLE_MUMPS=$<BOOL:${MATX_ENABLE_MUMPS}>
+    MATX_HAVE_GINKGO_HIP=$<BOOL:${MATX_ENABLE_GINKGO_HIP}>
     MATX_HAVE_GINKGO=$<BOOL:${MATX_ENABLE_GINKGO}>
     MATX_HAVE_PETSC=$<BOOL:${MATX_ENABLE_PETSC}>
     MATX_HAVE_HYPRE=$<BOOL:${MATX_ENABLE_HYPRE}>
@@ -101,20 +102,10 @@ endif()
 
 if(MATX_ENABLE_SUPERLU)
   if(TARGET superlu)
-    if(MATX_ENABLE_BLIS)
-      target_link_libraries(${PROJECT_NAME} PRIVATE amdblis::amdblis)
-    elseif(MATX_ENABLE_OPENBLAS)
-      target_link_libraries(${PROJECT_NAME} PRIVATE OpenBLAS64::OpenBLAS)
-    endif()
     target_sources(${PROJECT_NAME} PRIVATE src/matx_superlu_stub.c)
     target_compile_definitions(${PROJECT_NAME} PRIVATE MATX_HAVE_SUPERLU=1)
     target_link_libraries(${PROJECT_NAME} PRIVATE superlu)
   elseif(TARGET superlu::superlu)
-    if(MATX_ENABLE_BLIS)
-      target_link_libraries(${PROJECT_NAME} PRIVATE amdblis::amdblis)
-    elseif(MATX_ENABLE_OPENBLAS)
-      target_link_libraries(${PROJECT_NAME} PRIVATE OpenBLAS64::OpenBLAS)
-    endif()
     target_sources(${PROJECT_NAME} PRIVATE src/matx_superlu_stub.c)
     target_compile_definitions(${PROJECT_NAME} PRIVATE MATX_HAVE_SUPERLU=1)
     target_link_libraries(${PROJECT_NAME} PRIVATE superlu::superlu)
@@ -125,19 +116,9 @@ endif()
 
 if(MATX_ENABLE_MUMPS)
   if(TARGET MUMPS::MUMPS)
-    if(MATX_ENABLE_BLIS)
-      target_link_libraries(${PROJECT_NAME} PRIVATE amdblis::amdblis)
-    elseif(MATX_ENABLE_OPENBLAS)
-      target_link_libraries(${PROJECT_NAME} PRIVATE OpenBLAS64::OpenBLAS)
-    endif()
     target_compile_definitions(${PROJECT_NAME} PRIVATE MATX_HAVE_MUMPS=1)
     target_link_libraries(${PROJECT_NAME} PRIVATE MUMPS::MUMPS)
   elseif(TARGET dmumps)
-    if(MATX_ENABLE_BLIS)
-      target_link_libraries(${PROJECT_NAME} PRIVATE amdblis::amdblis)
-    elseif(MATX_ENABLE_OPENBLAS)
-      target_link_libraries(${PROJECT_NAME} PRIVATE OpenBLAS::OpenBLAS)
-    endif()
     target_compile_definitions(${PROJECT_NAME} PRIVATE MATX_HAVE_MUMPS=1)
     target_link_libraries(${PROJECT_NAME} PRIVATE dmumps)
     if(TARGET mumps_common)
@@ -145,16 +126,6 @@ if(MATX_ENABLE_MUMPS)
     endif()
   else()
     message(WARNING "MATX_ENABLE_MUMPS=ON but MUMPS target is unavailable; sparse_solve will build without MUMPS backend.")
-  endif()
-endif()
-
-if(MATX_ENABLE_AGMG)
-  if(TARGET AGMG::AGMG)
-    target_sources(${PROJECT_NAME} PRIVATE src/matx_agmg_stub.c)
-    target_compile_definitions(${PROJECT_NAME} PRIVATE MATX_HAVE_AGMG=1)
-    target_link_libraries(${PROJECT_NAME} PRIVATE AGMG::AGMG)
-  else()
-    message(WARNING "MATX_ENABLE_AGMG=ON but AGMG target is unavailable; sparse_solve will build without AGMG backend.")
   endif()
 endif()
 

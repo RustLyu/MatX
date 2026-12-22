@@ -11,6 +11,7 @@ extern "C" {
 		MATX_BLAS_BACKEND_REFERENCE = 0,
 		MATX_BLAS_BACKEND_OPENBLAS = 1,
 		MATX_BLAS_BACKEND_BLIS = 2,
+    MATX_BLAS_BACKEND_NETLIB = 3,
 	} matx_dense_backend_kind_t;
 
 	typedef struct matx_blas_vtable_t {
@@ -655,6 +656,76 @@ extern "C" {
 	 */
 	MATX_DENSE_BLAS_API matx_status_t matx_expm_dense_z_i8(const matx_dense_backend_t* blas,
 		const matx_dense_z_i8_t A, matx_dense_z_i8_t out);
+
+/* Batch strides count elements. Input stride zero broadcasts a matrix.
+ * Packed and banded arrays use column-major BLAS storage. In-place rectangular
+ * transpose requires compact storage. Batch outputs must be disjoint. */
+MATX_DENSE_BLAS_API matx_status_t matx_gemm_s_i8(matx_layout_t layout, matx_trans_t ta, matx_trans_t tb,
+    matx_int64_t m, matx_int64_t n, matx_int64_t k, float alpha,
+    const float* A, matx_int64_t lda, const float* B, matx_int64_t ldb,
+    float beta, float* C, matx_int64_t ldc);
+MATX_DENSE_BLAS_API matx_status_t matx_gemm_c_i8(matx_layout_t layout, matx_trans_t ta, matx_trans_t tb,
+    matx_int64_t m, matx_int64_t n, matx_int64_t k, matx_complex_s_t alpha,
+    const matx_complex_s_t* A, matx_int64_t lda, const matx_complex_s_t* B, matx_int64_t ldb,
+    matx_complex_s_t beta, matx_complex_s_t* C, matx_int64_t ldc);
+MATX_DENSE_BLAS_API matx_status_t matx_gemm_batch_d_i8(const matx_dense_backend_t* blas, matx_int64_t count,
+    matx_trans_t ta, matx_trans_t tb, double alpha, const matx_dense_d_i8_t* A,
+    const matx_dense_d_i8_t* B, double beta, const matx_dense_d_i8_t* C);
+MATX_DENSE_BLAS_API matx_status_t matx_gemv_batch_d_i8(const matx_dense_backend_t* blas, matx_int64_t count,
+    matx_trans_t op, double alpha, const matx_dense_d_i8_t* A, const matx_vec_d_i8_t* x,
+    double beta, const matx_vec_d_i8_t* y);
+MATX_DENSE_BLAS_API matx_status_t matx_gemm_strided_batch_d_i8(const matx_dense_backend_t* blas,
+    matx_int64_t count, matx_layout_t layout, matx_trans_t ta, matx_trans_t tb,
+    matx_int64_t m, matx_int64_t n, matx_int64_t k, double alpha,
+    const double* A, matx_int64_t lda, matx_int64_t sa,
+    const double* B, matx_int64_t ldb, matx_int64_t sb,
+    double beta, double* C, matx_int64_t ldc, matx_int64_t sc);
+MATX_DENSE_BLAS_API matx_status_t matx_omatcopy_d_i8(matx_trans_t op, double alpha, matx_dense_d_i8_t A, matx_dense_d_i8_t B);
+MATX_DENSE_BLAS_API matx_status_t matx_imatcopy_d_i8(matx_trans_t op, double alpha, matx_dense_d_i8_t A);
+MATX_DENSE_BLAS_API matx_status_t matx_gbmv_d_i8(matx_trans_t op, matx_int64_t m, matx_int64_t n,
+    matx_int64_t kl, matx_int64_t ku, double alpha, const double* ab, matx_int64_t ld,
+    matx_vec_d_i8_t x, double beta, matx_vec_d_i8_t y);
+MATX_DENSE_BLAS_API matx_status_t matx_tbmv_d_i8(matx_uplo_t uplo, matx_trans_t op, matx_diag_t diag,
+    const double* a, matx_int64_t k, matx_int64_t ld, matx_vec_d_i8_t x);
+MATX_DENSE_BLAS_API matx_status_t matx_tbsv_d_i8(matx_uplo_t uplo, matx_trans_t op, matx_diag_t diag,
+    const double* a, matx_int64_t k, matx_int64_t ld, matx_vec_d_i8_t x);
+MATX_DENSE_BLAS_API matx_status_t matx_tpmv_d_i8(matx_uplo_t uplo, matx_trans_t op, matx_diag_t diag,
+    const double* a, matx_vec_d_i8_t x);
+MATX_DENSE_BLAS_API matx_status_t matx_tpsv_d_i8(matx_uplo_t uplo, matx_trans_t op, matx_diag_t diag,
+    const double* a, matx_vec_d_i8_t x);
+MATX_DENSE_BLAS_API matx_status_t matx_spmv_packed_d_i8(matx_uplo_t uplo, double alpha,
+    const double* ap, matx_vec_d_i8_t x, double beta, matx_vec_d_i8_t y);
+MATX_DENSE_BLAS_API matx_status_t matx_gemm_batch_z_i8(const matx_dense_backend_t* blas, matx_int64_t count,
+    matx_trans_t ta, matx_trans_t tb, matx_complex_d_t alpha, const matx_dense_z_i8_t* A,
+    const matx_dense_z_i8_t* B, matx_complex_d_t beta, const matx_dense_z_i8_t* C);
+MATX_DENSE_BLAS_API matx_status_t matx_gemv_batch_z_i8(const matx_dense_backend_t* blas, matx_int64_t count,
+    matx_trans_t op, matx_complex_d_t alpha, const matx_dense_z_i8_t* A, const matx_vec_z_i8_t* x,
+    matx_complex_d_t beta, const matx_vec_z_i8_t* y);
+MATX_DENSE_BLAS_API matx_status_t matx_gemm_strided_batch_z_i8(const matx_dense_backend_t* blas,
+    matx_int64_t count, matx_layout_t layout, matx_trans_t ta, matx_trans_t tb,
+    matx_int64_t m, matx_int64_t n, matx_int64_t k, matx_complex_d_t alpha,
+    const matx_complex_d_t* A, matx_int64_t lda, matx_int64_t sa,
+    const matx_complex_d_t* B, matx_int64_t ldb, matx_int64_t sb,
+    matx_complex_d_t beta, matx_complex_d_t* C, matx_int64_t ldc, matx_int64_t sc);
+MATX_DENSE_BLAS_API matx_status_t matx_omatcopy_z_i8(matx_trans_t op, matx_complex_d_t alpha, matx_dense_z_i8_t A, matx_dense_z_i8_t B);
+MATX_DENSE_BLAS_API matx_status_t matx_imatcopy_z_i8(matx_trans_t op, matx_complex_d_t alpha, matx_dense_z_i8_t A);
+MATX_DENSE_BLAS_API matx_status_t matx_gbmv_z_i8(matx_trans_t op, matx_int64_t m, matx_int64_t n,
+    matx_int64_t kl, matx_int64_t ku, matx_complex_d_t alpha, const matx_complex_d_t* ab, matx_int64_t ld,
+    matx_vec_z_i8_t x, matx_complex_d_t beta, matx_vec_z_i8_t y);
+MATX_DENSE_BLAS_API matx_status_t matx_tbmv_z_i8(matx_uplo_t uplo, matx_trans_t op, matx_diag_t diag,
+    const matx_complex_d_t* a, matx_int64_t k, matx_int64_t ld, matx_vec_z_i8_t x);
+MATX_DENSE_BLAS_API matx_status_t matx_tbsv_z_i8(matx_uplo_t uplo, matx_trans_t op, matx_diag_t diag,
+    const matx_complex_d_t* a, matx_int64_t k, matx_int64_t ld, matx_vec_z_i8_t x);
+MATX_DENSE_BLAS_API matx_status_t matx_tpmv_z_i8(matx_uplo_t uplo, matx_trans_t op, matx_diag_t diag,
+    const matx_complex_d_t* a, matx_vec_z_i8_t x);
+MATX_DENSE_BLAS_API matx_status_t matx_tpsv_z_i8(matx_uplo_t uplo, matx_trans_t op, matx_diag_t diag,
+    const matx_complex_d_t* a, matx_vec_z_i8_t x);
+MATX_DENSE_BLAS_API matx_status_t matx_hpmv_packed_z_i8(matx_uplo_t uplo, matx_complex_d_t alpha,
+    const matx_complex_d_t* ap, matx_vec_z_i8_t x, matx_complex_d_t beta, matx_vec_z_i8_t y);
+MATX_DENSE_BLAS_API matx_status_t matx_syrk_z_i8(matx_uplo_t uplo, matx_trans_t op, matx_complex_d_t alpha,
+    matx_dense_z_i8_t A, matx_complex_d_t beta, matx_dense_z_i8_t C);
+MATX_DENSE_BLAS_API matx_status_t matx_symm_z_i8(matx_side_t side, matx_uplo_t uplo, matx_complex_d_t alpha,
+    matx_dense_z_i8_t A, matx_dense_z_i8_t B, matx_complex_d_t beta, matx_dense_z_i8_t C);
 
 #ifdef __cplusplus
 }

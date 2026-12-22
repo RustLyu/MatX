@@ -3,6 +3,7 @@
 #include "matx/matx_types_internal.h"
 
 #include <stdlib.h>
+#include <math.h>
 #include <complex.h>
 #include <stdatomic.h>
 #include <stdint.h>
@@ -328,4 +329,58 @@ matx_sparse_linsolve_t matx_linsolve_make_cxsparse(matx_alloc_t alloc)
                                         .solve_csc_z_i8 = &cxs_solve_csc_z_i8,
                                         .factor_csc_z_i8_destroy = &cxs_factor_csc_z_i8_destroy}};
     return ls;
+}
+
+matx_status_t matx_solve_qr_coo_d_i8(matx_coo_d_i8_t A, const double* b, double* x)
+{
+    if (!A || !b || !x || A->nrows <= 0 || A->ncols <= 0) return MATX_ERR_INVALID_ARG;
+#if MATX_HAVE_CXSPARSE
+    matx_status_t st = coo_to_csc_d_i8(A);
+    if (st == MATX_OK) st = coo_to_csc_d_i8_value_remap(A);
+    if (st != MATX_OK) return st;
+    matx_csc_d_i8_t c = A->handle_csc;
+    cs_dl m = {.m = A->nrows, .n = A->ncols, .nz = -1, .nzmax = c->nnz,
+        .p = c->col_ptr, .i = c->row_ind, .x = c->values};
+    matx_int64_t len = A->nrows > A->ncols ? A->nrows : A->ncols;
+    if ((uint64_t)len > SIZE_MAX/sizeof(*b)) return MATX_ERR_INVALID_ARG;
+    double* work = matx_malloc(&A->alloc, (size_t)len*sizeof(*b));
+    if (!work) return MATX_ERR_OUT_OF_MEMORY;
+    memset(work, 0, (size_t)len*sizeof(*b));
+    memcpy(work, b, (size_t)A->nrows*sizeof(*b));
+    if (!cs_dl_qrsol(3, &m, work)) st = MATX_ERR_INTERNAL;
+    for (matx_int64_t i = 0; i < A->ncols; ++i)
+        if (!isfinite(work[i])) st = MATX_ERR_INTERNAL;
+    if (st == MATX_OK) memcpy(x, work, (size_t)A->ncols*sizeof(*x));
+    matx_free(&A->alloc, work);
+    return st;
+#else
+    return MATX_ERR_NOT_SUPPORTED;
+#endif
+}
+
+matx_status_t matx_solve_qr_coo_z_i8(matx_coo_z_i8_t A, const matx_complex_d_t* b, matx_complex_d_t* x)
+{
+    if (!A || !b || !x || A->nrows <= 0 || A->ncols <= 0) return MATX_ERR_INVALID_ARG;
+#if MATX_HAVE_CXSPARSE
+    matx_status_t st = coo_to_csc_z_i8(A);
+    if (st == MATX_OK) st = coo_to_csc_z_i8_value_remap(A);
+    if (st != MATX_OK) return st;
+    matx_csc_z_i8_t c = A->handle_csc;
+    cs_cl m = {.m = A->nrows, .n = A->ncols, .nz = -1, .nzmax = c->nnz,
+        .p = c->col_ptr, .i = c->row_ind, .x = (cs_complex_t*)c->values};
+    matx_int64_t len = A->nrows > A->ncols ? A->nrows : A->ncols;
+    if ((uint64_t)len > SIZE_MAX/sizeof(*b)) return MATX_ERR_INVALID_ARG;
+    matx_complex_d_t* work = matx_malloc(&A->alloc, (size_t)len*sizeof(*b));
+    if (!work) return MATX_ERR_OUT_OF_MEMORY;
+    memset(work, 0, (size_t)len*sizeof(*b));
+    memcpy(work, b, (size_t)A->nrows*sizeof(*b));
+    if (!cs_cl_qrsol(3, &m, (cs_complex_t*)work)) st = MATX_ERR_INTERNAL;
+    for (matx_int64_t i = 0; i < A->ncols; ++i)
+        if (!isfinite(work[i].real) || !isfinite(work[i].imag)) st = MATX_ERR_INTERNAL;
+    if (st == MATX_OK) memcpy(x, work, (size_t)A->ncols*sizeof(*x));
+    matx_free(&A->alloc, work);
+    return st;
+#else
+    return MATX_ERR_NOT_SUPPORTED;
+#endif
 }

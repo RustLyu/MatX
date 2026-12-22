@@ -3,12 +3,9 @@
 # Fetch + build SuperLU (when MATX_ENABLE_SUPERLU=ON)
 # =========================================================
 
-# SuperLU 7.0.1 declares its BLAS integer arguments as 32-bit `int`, while
-# MatX's OPENBLAS backend is built with INTERFACE64=1. Linking these interfaces
-# makes SuperLU pass invalid dimensions to OpenBLAS64 (for example DTRSV's LDA).
-if(MATX_ENABLE_SUPERLU AND MATX_BACKEND STREQUAL "OPENBLAS")
-    message(WARNING
-        "Disabling SuperLU: SuperLU 7.0.1 uses LP64 BLAS arguments, but the MatX OPENBLAS backend uses ILP64.")
+# The bundled SuperLU version passes 32-bit BLAS dimensions.
+if(MATX_ENABLE_SUPERLU AND MATX_BLAS_INTEGER_SIZE STREQUAL "64")
+    message(WARNING "Disabling SuperLU 7.0.1 because its LP64 BLAS calls are incompatible with ILP64")
     set(MATX_ENABLE_SUPERLU OFF)
 endif()
 

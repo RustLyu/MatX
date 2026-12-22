@@ -1407,7 +1407,12 @@ static matx_status_t ref_sptrsv_z_i8_aocl(matx_uplo_t uplo,
 
 matx_sparse_backend_t matx_sparse_make_reference_aocl(void)
 {
-    matx_sparse_backend_t b = {.kind = MATX_SPARSE_BACKEND_AOCL_CPARSE,
+    matx_sparse_backend_t b = {
+#if MATX_HAVE_AOCL_SPARSE
+        .kind = MATX_SPARSE_BACKEND_AOCL_CPARSE,
+#else
+        .kind = MATX_SPARSE_BACKEND_REFERENCE,
+#endif
                                .vt = {
                                .spmm_z_i8 = ref_spmm_z_i8_aocl,
                                .spmv_z_i8 = ref_spmv_z_i8_aocl,

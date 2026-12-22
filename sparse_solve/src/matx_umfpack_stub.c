@@ -17,6 +17,7 @@
 typedef struct matx_factor_sparse_d_i8_umfpack
 {
     matx_refactor_pattern pattern;
+    matx_sparse_factor_stats_t stats;
     void* symbolic;
     void* numeric;
     matx_int64_t n;
@@ -35,6 +36,9 @@ typedef struct matx_factor_sparse_d_i8_umfpack
 typedef struct matx_factor_sparse_z_i8_umfpack
 {
 #if MATX_HAVE_UMFPACK
+    matx_refactor_pattern pattern;
+    double *next_x, *next_z;
+    matx_sparse_factor_stats_t stats;
     void* symbolic;
     void* numeric;
     matx_int64_t n;
@@ -80,84 +84,36 @@ static void umf_factor_csc_d_i8_destroy(const matx_alloc_t* alloc, matx_factor_s
  * @param out_F Output factorization handle
  * @return matx_status_t
  */
-static matx_status_t umf_factor_csc_d_i8(const matx_alloc_t* alloc, matx_coo_d_i8_t A, matx_factor_sparse_d_i8_t* out_F)
+#if MATX_HAVE_UMFPACK
+static matx_status_t umf_analyze_d(const matx_alloc_t* alloc, matx_coo_d_i8_t A,
+    matx_ordering_t ordering, matx_factor_sparse_d_i8_t* out_F)
 {
-    if (!A || !out_F) {
-        MATX_ERROR("%s: invalid argument", __func__);
-        return MATX_ERR_INVALID_ARG;
-    }
-#if !MATX_HAVE_UMFPACK
-    (void) alloc;
-    (void) A;
-    (void) out_F;
-    MATX_ERROR("%s: operation not supported", __func__);
-    return MATX_ERR_NOT_SUPPORTED;
-#else
-    if (out_F->reserved)
-        umf_factor_csc_d_i8_destroy(alloc, out_F);
-    if (A->nrows != A->ncols || A->nrows <= 0) {
-        MATX_ERROR("%s: invalid argument", __func__);
-        return MATX_ERR_INVALID_ARG;
-    }
-
     matx_status_t st = coo_to_csc_d_i8(A);
-    if (st != MATX_OK)
-        return st;
-    st = coo_to_csc_d_i8_value_remap(A);
-    if (st != MATX_OK)
-        return st;
-
-    matx_factor_sparse_d_i8_umfpack_t* F = (matx_factor_sparse_d_i8_umfpack_t*) matx_malloc(alloc,
-                                                                                         sizeof(*F));
-    if (!F) {
-        MATX_ERROR("%s: out of memory", __func__);
-        return MATX_ERR_OUT_OF_MEMORY;
-    }
+    if (st != MATX_OK) return st;
+    matx_factor_sparse_d_i8_umfpack_t* F = matx_malloc(alloc, sizeof(*F));
+    if (!F) return MATX_ERR_OUT_OF_MEMORY;
     memset(F, 0, sizeof(*F));
     atomic_init(&F->solve_busy, 0);
-
     out_F->reserved = F;
     F->n = A->nrows;
     F->nnz = A->handle_csc->nnz;
-
     st = matx_pattern_init(alloc, &F->pattern, A);
+    if (st != MATX_OK) {
+        umf_factor_csc_d_i8_destroy(alloc, out_F);
+        return st;
+    }
     F->Ap = F->pattern.columns;
     F->Ai = F->pattern.rows;
-    F->Ax = matx_malloc(alloc, (size_t)F->nnz * sizeof(*F->Ax));
-    if (st != MATX_OK || !F->Ax) {
-        umf_factor_csc_d_i8_destroy(alloc, out_F);
-        return MATX_ERR_OUT_OF_MEMORY;
-    }
-    memcpy(F->Ax, A->handle_csc->values, (size_t)F->nnz * sizeof(*F->Ax));
-
-    int status = umfpack_dl_symbolic((int64_t) F->n,
-                                     (int64_t) F->n,
-                                     (const int64_t*) F->Ap,
-                                     (const int64_t*) F->Ai,
-                                     (const double*) F->Ax,
-                                     &F->symbolic,
-                                     NULL,
-                                     NULL);
-    if (status != UMFPACK_OK) {
-        MATX_ERROR("umfpack_dl_symbolic failed status=%d", status);
+    double control[UMFPACK_CONTROL];
+    umfpack_dl_defaults(control);
+    control[UMFPACK_ORDERING] = UMFPACK_ORDERING_AMD;
+    if (ordering == MATX_ORDER_COLAMD)
+        control[UMFPACK_STRATEGY] = UMFPACK_STRATEGY_UNSYMMETRIC;
+    if (umfpack_dl_symbolic(F->n, F->n, F->Ap, F->Ai, NULL, &F->symbolic,
+                            control, NULL) != UMFPACK_OK) {
         umf_factor_csc_d_i8_destroy(alloc, out_F);
         return MATX_ERR_INTERNAL;
     }
-
-    status = umfpack_dl_numeric((const int64_t*) F->Ap,
-                                (const int64_t*) F->Ai,
-                                (const double*) F->Ax,
-                                F->symbolic,
-                                &F->numeric,
-                                NULL,
-                                NULL);
-    if (status != UMFPACK_OK) {
-        MATX_ERROR("umfpack_dl_numeric failed status=%d", status);
-        umf_factor_csc_d_i8_destroy(alloc, out_F);
-        return MATX_ERR_INTERNAL;
-    }
-
-    /* Retain UMFPACK's documented wsolve workspace across repeated solves. */
     if ((uint64_t) F->n <= SIZE_MAX / (5 * sizeof(matx_double))
         && (uint64_t) F->n <= SIZE_MAX / sizeof(matx_int64_t)) {
         F->solve_iwork = (matx_int64_t*) matx_malloc(
@@ -172,7 +128,61 @@ static matx_status_t umf_factor_csc_d_i8(const matx_alloc_t* alloc, matx_coo_d_i
         }
     }
 
+
     return MATX_OK;
+}
+
+static matx_status_t umf_refactor_csc_d_i8(const matx_alloc_t* alloc, matx_coo_d_i8_t A, matx_factor_sparse_d_i8_t* F)
+{
+    (void)alloc;
+    matx_factor_sparse_d_i8_umfpack_t* p = F->reserved;
+    matx_status_t st = matx_pattern_values(&F->alloc, &p->pattern, A);
+    if (st != MATX_OK) return st;
+
+    double info[UMFPACK_INFO];
+    void* next = NULL;
+    int status = umfpack_dl_numeric(p->Ap, p->Ai, p->pattern.work,
+                                    p->symbolic, &next, NULL, info);
+    if (status != UMFPACK_OK) {
+        if (next) umfpack_dl_free_numeric(&next);
+        return MATX_ERR_INTERNAL;
+    }
+    if (p->numeric) umfpack_dl_free_numeric(&p->numeric);
+    p->numeric = next;
+    double* old = p->Ax;
+    p->Ax = p->pattern.work;
+    p->pattern.work = old;
+    p->stats = (matx_sparse_factor_stats_t){p->n, (matx_int64_t)info[UMFPACK_LNZ],
+        (matx_int64_t)info[UMFPACK_UNZ], info[UMFPACK_RCOND],
+        (size_t)(info[UMFPACK_NUMERIC_SIZE] * info[UMFPACK_SIZE_OF_UNIT])};
+    return MATX_OK;
+}
+
+static matx_status_t umf_stats_d(matx_factor_sparse_d_i8_t* F, matx_sparse_factor_stats_t* stats)
+{
+    matx_factor_sparse_d_i8_umfpack_t* p = F->reserved;
+    if (!p->numeric) return MATX_ERR_INVALID_ARG;
+    *stats = p->stats;
+    return MATX_OK;
+}
+#endif
+
+static matx_status_t umf_factor_csc_d_i8(const matx_alloc_t* alloc, matx_coo_d_i8_t A, matx_factor_sparse_d_i8_t* F)
+{
+#if MATX_HAVE_UMFPACK
+    if (!A || !F || A->nrows != A->ncols) return MATX_ERR_INVALID_ARG;
+    matx_factor_sparse_d_i8_t next = {.alloc = *alloc};
+    matx_status_t st = umf_analyze_d(alloc, A, MATX_ORDER_AMD, &next);
+    if (st == MATX_OK) st = umf_refactor_csc_d_i8(alloc, A, &next);
+    if (st != MATX_OK) {
+        umf_factor_csc_d_i8_destroy(alloc, &next);
+        return st;
+    }
+    umf_factor_csc_d_i8_destroy(alloc, F);
+    *F = next;
+    return MATX_OK;
+#else
+    return MATX_ERR_NOT_SUPPORTED;
 #endif
 }
 
@@ -183,7 +193,7 @@ static matx_status_t umf_factor_csc_d_i8(const matx_alloc_t* alloc, matx_coo_d_i
  * @param x Solution vector
  * @return matx_status_t
  */
-static matx_status_t umf_solve_csc_d_i8(const matx_alloc_t* alloc,
+static matx_status_t umf_system_d(int system, const matx_alloc_t* alloc,
                                         matx_factor_sparse_d_i8_t* F,
                                         const matx_double* b,
                                         matx_double* x)
@@ -201,10 +211,11 @@ static matx_status_t umf_solve_csc_d_i8(const matx_alloc_t* alloc,
     return MATX_ERR_NOT_SUPPORTED;
 #else
     matx_factor_sparse_d_i8_umfpack_t* ptr = (matx_factor_sparse_d_i8_umfpack_t*) F->reserved;
+    if (!ptr->numeric) return MATX_ERR_INVALID_ARG;
     int status;
     if (ptr->solve_iwork && ptr->solve_work && x != b
         && !atomic_exchange_explicit(&ptr->solve_busy, 1, memory_order_acquire)) {
-        status = umfpack_dl_wsolve(UMFPACK_A,
+        status = umfpack_dl_wsolve(system,
                                    (const int64_t*) ptr->Ap,
                                    (const int64_t*) ptr->Ai,
                                    (const double*) ptr->Ax,
@@ -217,7 +228,7 @@ static matx_status_t umf_solve_csc_d_i8(const matx_alloc_t* alloc,
                                    (double*) ptr->solve_work);
         atomic_store_explicit(&ptr->solve_busy, 0, memory_order_release);
     } else {
-        status = umfpack_dl_solve(UMFPACK_A,
+        status = umfpack_dl_solve(system,
                                   (const int64_t*) ptr->Ap,
                                   (const int64_t*) ptr->Ai,
                                   (const double*) ptr->Ax,
@@ -234,6 +245,30 @@ static matx_status_t umf_solve_csc_d_i8(const matx_alloc_t* alloc,
     return MATX_OK;
 #endif
 }
+
+static matx_status_t umf_solve_csc_d_i8(const matx_alloc_t* alloc,
+                                        matx_factor_sparse_d_i8_t* F,
+                                        const matx_double* b,
+                                        matx_double* x)
+{
+    return umf_system_d(0, alloc, F, b, x);
+}
+
+#if MATX_HAVE_UMFPACK
+static matx_status_t umf_solve_ex_d(matx_factor_sparse_d_i8_t* F, matx_trans_t trans, matx_int64_t n,
+    matx_int64_t nrhs, const double* B, double* X)
+{
+    matx_factor_sparse_d_i8_umfpack_t* p = F->reserved;
+    if (!p->numeric || n != p->n) return MATX_ERR_INVALID_ARG;
+    const int system = trans == MATX_NO_TRANS ? UMFPACK_A
+                      : trans == MATX_TRANS ? UMFPACK_Aat : UMFPACK_At;
+    for (matx_int64_t j = 0; j < nrhs; ++j) {
+        matx_status_t st = umf_system_d(system, &F->alloc, F, B + n*j, X + n*j);
+        if (st != MATX_OK) return st;
+    }
+    return MATX_OK;
+}
+#endif
 
 // ==================== Complex c64 Implementation ====================
 
@@ -254,8 +289,9 @@ static void umf_factor_csc_z_i8_destroy(const matx_alloc_t* alloc, matx_factor_s
         umfpack_zl_free_symbolic(&ptr->symbolic);
 #endif
     #if MATX_HAVE_UMFPACK
-    matx_free(alloc, ptr->Ap);
-    matx_free(alloc, ptr->Ai);
+    matx_pattern_free(alloc, &ptr->pattern);
+    matx_free(alloc, ptr->next_x);
+    matx_free(alloc, ptr->next_z);
     matx_free(alloc, ptr->Ax);
     matx_free(alloc, ptr->Az);
     matx_free(alloc, ptr->solve_iwork);
@@ -271,103 +307,36 @@ static void umf_factor_csc_z_i8_destroy(const matx_alloc_t* alloc, matx_factor_s
  * @param out_F Output complex factorization handle
  * @return matx_status_t
  */
-static matx_status_t umf_factor_csc_z_i8(const matx_alloc_t* alloc, matx_coo_z_i8_t A, matx_factor_sparse_z_i8_t* out_F)
+#if MATX_HAVE_UMFPACK
+static matx_status_t umf_analyze_z(const matx_alloc_t* alloc, matx_coo_z_i8_t A,
+    matx_ordering_t ordering, matx_factor_sparse_z_i8_t* out_F)
 {
-    if (!A || !out_F) {
-        MATX_ERROR("%s: invalid argument", __func__);
-        return MATX_ERR_INVALID_ARG;
-    }
-#if !MATX_HAVE_UMFPACK
-    (void) alloc;
-    (void) A;
-    (void) out_F;
-    MATX_ERROR("%s: operation not supported", __func__);
-    return MATX_ERR_NOT_SUPPORTED;
-#else
-    if (out_F)
-        umf_factor_csc_z_i8_destroy(alloc, out_F);
-    if (A->nrows != A->ncols || A->nrows <= 0) {
-        MATX_ERROR("%s: invalid argument", __func__);
-        return MATX_ERR_INVALID_ARG;
-    }
-
-    // Convert complex COO to CSC format
     matx_status_t st = coo_to_csc_z_i8(A);
-    if (st != MATX_OK)
-        return st;
-    st = coo_to_csc_z_i8_value_remap(A);
-    if (st != MATX_OK)
-        return st;
-
-    // Allocate factorization handle
-    matx_factor_sparse_z_i8_umfpack_t* F = (matx_factor_sparse_z_i8_umfpack_t*) matx_malloc(alloc,
-                                                                                         sizeof(*F));
-    if (!F) {
-        MATX_ERROR("%s: out of memory", __func__);
-        return MATX_ERR_OUT_OF_MEMORY;
-    }
+    if (st != MATX_OK) return st;
+    matx_factor_sparse_z_i8_umfpack_t* F = matx_malloc(alloc, sizeof(*F));
+    if (!F) return MATX_ERR_OUT_OF_MEMORY;
     memset(F, 0, sizeof(*F));
     atomic_init(&F->solve_busy, 0);
     out_F->reserved = F;
     F->n = A->nrows;
     F->nnz = A->handle_csc->nnz;
-    const size_t cb = ((size_t)F->n + 1) * sizeof(*F->Ap);
-    const size_t rb = (size_t)F->nnz * sizeof(*F->Ai);
-    F->Ap = matx_malloc(alloc, cb);
-    F->Ai = matx_malloc(alloc, rb);
-    if (!F->Ap || !F->Ai) {
+    st = matx_pattern_init_z(alloc, &F->pattern, A);
+    if (st != MATX_OK) {
         umf_factor_csc_z_i8_destroy(alloc, out_F);
-        return MATX_ERR_OUT_OF_MEMORY;
+        return st;
     }
-    memcpy(F->Ap, A->handle_csc->col_ptr, cb);
-    memcpy(F->Ai, A->handle_csc->row_ind, rb);
-
-    // Allocate and interleave complex values for UMFPACK (split real/imag)
-    F->Ax = (matx_double*) matx_malloc(alloc, sizeof(matx_double) * (size_t) F->nnz);
-    F->Az = (matx_double*) matx_malloc(alloc, sizeof(matx_double) * (size_t) F->nnz);
-    if (!F->Az || !F->Ax) {
-        umf_factor_csc_z_i8_destroy(alloc, out_F);
-        MATX_ERROR("%s: out of memory", __func__);
-        return MATX_ERR_OUT_OF_MEMORY;
-    }
-
-    for (matx_int64_t i = 0; i < F->nnz; i++) {
-        F->Ax[i] = A->handle_csc->values[i].real;
-        F->Az[i] = A->handle_csc->values[i].imag;
-    }
-
-    // Complex symbolic analysis
-    int status = umfpack_zl_symbolic((int64_t) F->n,
-                                     (int64_t) F->n,
-                                     (const int64_t*) F->Ap,
-                                     (const int64_t*) F->Ai,
-                                     (const double*) F->Ax,
-                                     (const double*) F->Az,
-                                     &F->symbolic,
-                                     NULL,
-                                     NULL);
-    if (status != UMFPACK_OK) {
-        MATX_ERROR("umfpack_zl_symbolic failed status=%d", status);
+    F->Ap = F->pattern.columns;
+    F->Ai = F->pattern.rows;
+    double control[UMFPACK_CONTROL];
+    umfpack_zl_defaults(control);
+    control[UMFPACK_ORDERING] = UMFPACK_ORDERING_AMD;
+    if (ordering == MATX_ORDER_COLAMD)
+        control[UMFPACK_STRATEGY] = UMFPACK_STRATEGY_UNSYMMETRIC;
+    if (umfpack_zl_symbolic(F->n, F->n, F->Ap, F->Ai, NULL, NULL, &F->symbolic,
+                            control, NULL) != UMFPACK_OK) {
         umf_factor_csc_z_i8_destroy(alloc, out_F);
         return MATX_ERR_INTERNAL;
     }
-
-    // Complex numeric factorization
-    status = umfpack_zl_numeric((const int64_t*) F->Ap,
-                                (const int64_t*) F->Ai,
-                                (const double*) F->Ax,
-                                (const double*) F->Az,
-                                F->symbolic,
-                                &F->numeric,
-                                NULL,
-                                NULL);
-    if (status != UMFPACK_OK) {
-        MATX_ERROR("umfpack_zl_numeric failed status=%d", status);
-        umf_factor_csc_z_i8_destroy(alloc, out_F);
-        return MATX_ERR_INTERNAL;
-    }
-
-    /* Four split-complex vectors plus UMFPACK's reusable worst-case workspace. */
     if ((uint64_t) F->n <= SIZE_MAX / (10 * sizeof(matx_double))
         && (uint64_t) F->n <= SIZE_MAX / (4 * sizeof(matx_int64_t))) {
         F->solve_iwork = (matx_int64_t*) matx_malloc(
@@ -386,7 +355,72 @@ static matx_status_t umf_factor_csc_z_i8(const matx_alloc_t* alloc, matx_coo_z_i
         }
     }
 
+
     return MATX_OK;
+}
+
+static matx_status_t umf_refactor_csc_z_i8(const matx_alloc_t* alloc, matx_coo_z_i8_t A, matx_factor_sparse_z_i8_t* F)
+{
+    (void)alloc;
+    matx_factor_sparse_z_i8_umfpack_t* p = F->reserved;
+    matx_status_t st = matx_pattern_values_z(&F->alloc, &p->pattern, A);
+    if (st != MATX_OK) return st;
+
+    if (!p->next_x) p->next_x = matx_malloc(&F->alloc, p->nnz * sizeof(double));
+    if (!p->next_z) p->next_z = matx_malloc(&F->alloc, p->nnz * sizeof(double));
+    if (!p->next_x || !p->next_z) return MATX_ERR_OUT_OF_MEMORY;
+    for (matx_int64_t k = 0; k < p->nnz; ++k) {
+        p->next_x[k] = p->pattern.zwork[k].real;
+        p->next_z[k] = p->pattern.zwork[k].imag;
+    }
+
+    double info[UMFPACK_INFO];
+    void* next = NULL;
+    int status = umfpack_zl_numeric(p->Ap, p->Ai, p->next_x, p->next_z,
+                                    p->symbolic, &next, NULL, info);
+    if (status != UMFPACK_OK) {
+        if (next) umfpack_zl_free_numeric(&next);
+        return MATX_ERR_INTERNAL;
+    }
+    if (p->numeric) umfpack_zl_free_numeric(&p->numeric);
+    p->numeric = next;
+    double* old = p->Ax;
+    p->Ax = p->next_x;
+    p->next_x = old;
+    old = p->Az;
+    p->Az = p->next_z;
+    p->next_z = old;
+    p->stats = (matx_sparse_factor_stats_t){p->n, (matx_int64_t)info[UMFPACK_LNZ],
+        (matx_int64_t)info[UMFPACK_UNZ], info[UMFPACK_RCOND],
+        (size_t)(info[UMFPACK_NUMERIC_SIZE] * info[UMFPACK_SIZE_OF_UNIT])};
+    return MATX_OK;
+}
+
+static matx_status_t umf_stats_z(matx_factor_sparse_z_i8_t* F, matx_sparse_factor_stats_t* stats)
+{
+    matx_factor_sparse_z_i8_umfpack_t* p = F->reserved;
+    if (!p->numeric) return MATX_ERR_INVALID_ARG;
+    *stats = p->stats;
+    return MATX_OK;
+}
+#endif
+
+static matx_status_t umf_factor_csc_z_i8(const matx_alloc_t* alloc, matx_coo_z_i8_t A, matx_factor_sparse_z_i8_t* F)
+{
+#if MATX_HAVE_UMFPACK
+    if (!A || !F || A->nrows != A->ncols) return MATX_ERR_INVALID_ARG;
+    matx_factor_sparse_z_i8_t next = {.alloc = *alloc};
+    matx_status_t st = umf_analyze_z(alloc, A, MATX_ORDER_AMD, &next);
+    if (st == MATX_OK) st = umf_refactor_csc_z_i8(alloc, A, &next);
+    if (st != MATX_OK) {
+        umf_factor_csc_z_i8_destroy(alloc, &next);
+        return st;
+    }
+    umf_factor_csc_z_i8_destroy(alloc, F);
+    *F = next;
+    return MATX_OK;
+#else
+    return MATX_ERR_NOT_SUPPORTED;
 #endif
 }
 
@@ -397,7 +431,7 @@ static matx_status_t umf_factor_csc_z_i8(const matx_alloc_t* alloc, matx_coo_z_i
  * @param x Complex solution vector
  * @return matx_status_t
  */
-static matx_status_t umf_solve_csc_z_i8(const matx_alloc_t* alloc,
+static matx_status_t umf_system_z(int system, const matx_alloc_t* alloc,
                                         matx_factor_sparse_z_i8_t* F,
                                         const matx_vec_z_i8_t b,
                                         matx_vec_z_i8_t x)
@@ -416,6 +450,7 @@ static matx_status_t umf_solve_csc_z_i8(const matx_alloc_t* alloc,
     return MATX_ERR_NOT_SUPPORTED;
 #else
     matx_factor_sparse_z_i8_umfpack_t* ptr = (matx_factor_sparse_z_i8_umfpack_t*) F->reserved;
+    if (!ptr->numeric) return MATX_ERR_INVALID_ARG;
     if (b->n < ptr->n || x->n < ptr->n
         || (uint64_t) ptr->n > SIZE_MAX / (4 * sizeof(matx_double))) {
         MATX_ERROR("%s: vector length mismatch", __func__);
@@ -445,7 +480,7 @@ static matx_status_t umf_solve_csc_z_i8(const matx_alloc_t* alloc,
 
     int status;
     if (use_workspace) {
-        status = umfpack_zl_wsolve(UMFPACK_A,
+        status = umfpack_zl_wsolve(system,
                                    (const int64_t*) ptr->Ap,
                                    (const int64_t*) ptr->Ai,
                                    (const double*) ptr->Ax,
@@ -460,7 +495,7 @@ static matx_status_t umf_solve_csc_z_i8(const matx_alloc_t* alloc,
                                    (int64_t*) ptr->solve_iwork,
                                    (double*) ptr->solve_work);
     } else {
-        status = umfpack_zl_solve(UMFPACK_A,
+        status = umfpack_zl_solve(system,
                                   (const int64_t*) ptr->Ap,
                                   (const int64_t*) ptr->Ai,
                                   (const double*) ptr->Ax,
@@ -493,53 +528,31 @@ static matx_status_t umf_solve_csc_z_i8(const matx_alloc_t* alloc,
 #endif
 }
 
-// ---- UMFPACK numeric-only refactorization ----
-
-static matx_status_t umf_refactor_csc_d_i8(const matx_alloc_t* alloc,
-                                            matx_coo_d_i8_t A,
-                                            matx_factor_sparse_d_i8_t* F)
+static matx_status_t umf_solve_csc_z_i8(const matx_alloc_t* alloc,
+                                        matx_factor_sparse_z_i8_t* F,
+                                        const matx_vec_z_i8_t b,
+                                        matx_vec_z_i8_t x)
 {
-    if (!A || !F || !F->reserved) {
-        MATX_ERROR("%s: invalid argument", __func__);
-        return MATX_ERR_INVALID_ARG;
-    }
-#if !MATX_HAVE_UMFPACK
-    (void) alloc;
-    MATX_ERROR("%s: operation not supported", __func__);
-    return MATX_ERR_NOT_SUPPORTED;
-#else
-    if (A->nrows != A->ncols || A->nrows <= 0) {
-        MATX_ERROR("%s: invalid argument", __func__);
-        return MATX_ERR_INVALID_ARG;
-    }
-
-    matx_factor_sparse_d_i8_umfpack_t* ptr = (matx_factor_sparse_d_i8_umfpack_t*) F->reserved;
-    if (!ptr->symbolic) {
-        MATX_ERROR("%s: no symbolic factorization available", __func__);
-        return MATX_ERR_INVALID_ARG;
-    }
-
-    matx_status_t st = matx_pattern_values(&F->alloc, &ptr->pattern, A);
-    if (st != MATX_OK)
-        return st;
-    void* next = NULL;
-    int status = umfpack_dl_numeric(ptr->Ap, ptr->Ai, ptr->pattern.work,
-                                    ptr->symbolic, &next, NULL, NULL);
-    if (status != UMFPACK_OK) {
-        if (next)
-            umfpack_dl_free_numeric(&next);
-        MATX_ERROR("umfpack_dl_numeric (refactor) failed status=%d", status);
-        return MATX_ERR_INTERNAL;
-    }
-    /* wsolve needs the values corresponding to the active numeric factor. */
-    umfpack_dl_free_numeric(&ptr->numeric);
-    ptr->numeric = next;
-    double* previous = ptr->Ax;
-    ptr->Ax = ptr->pattern.work;
-    ptr->pattern.work = previous;
-    return MATX_OK;
-#endif
+    return umf_system_z(0, alloc, F, b, x);
 }
+
+#if MATX_HAVE_UMFPACK
+static matx_status_t umf_solve_ex_z(matx_factor_sparse_z_i8_t* F, matx_trans_t trans, matx_int64_t n,
+    matx_int64_t nrhs, const matx_complex_d_t* B, matx_complex_d_t* X)
+{
+    matx_factor_sparse_z_i8_umfpack_t* p = F->reserved;
+    if (!p->numeric || n != p->n) return MATX_ERR_INVALID_ARG;
+    const int system = trans == MATX_NO_TRANS ? UMFPACK_A
+                      : trans == MATX_TRANS ? UMFPACK_Aat : UMFPACK_At;
+    for (matx_int64_t j = 0; j < nrhs; ++j) {
+        matx_vec_z_i8_opaque_t b = {.n = n, .stride = 1, .data = (matx_complex_d_t*)(B + n*j)};
+        matx_vec_z_i8_opaque_t x = {.n = n, .stride = 1, .data = X + n*j};
+        matx_status_t st = umf_system_z(system, &F->alloc, F, &b, &x);
+        if (st != MATX_OK) return st;
+    }
+    return MATX_OK;
+}
+#endif
 
 /**
  * @brief Create UMFPACK linear solver backend (real + complex)
@@ -555,6 +568,12 @@ matx_sparse_linsolve_t matx_linsolve_make_umfpack(matx_alloc_t alloc)
                                         .factor_csc_z_i8 = &umf_factor_csc_z_i8,
                                         .solve_csc_z_i8 = &umf_solve_csc_z_i8,
                                         .factor_csc_z_i8_destroy = &umf_factor_csc_z_i8_destroy,
-                                        .refactor_csc_d_i8 = &umf_refactor_csc_d_i8}};
+#if MATX_HAVE_UMFPACK
+        .analyze_d = umf_analyze_d, .stats_d = umf_stats_d,
+        .solve_ex_d = umf_solve_ex_d, .refactor_csc_d_i8 = umf_refactor_csc_d_i8,
+        .analyze_z = umf_analyze_z, .stats_z = umf_stats_z,
+        .solve_ex_z = umf_solve_ex_z, .refactor_csc_z_i8 = umf_refactor_csc_z_i8,
+#endif
+    }};
     return ls;
 }

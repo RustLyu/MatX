@@ -9,7 +9,8 @@ const char* matx_vec_backend_name(matx_vec_backend_kind_t k) {
 	switch (k) {
 	case MATX_VEC_BACKEND_REFERENCE: return "REFERENCE";
 	case MATX_VEC_BACKEND_OPENBLAS: return "OPENBLAS";
-	case MATX_VEC_BACKEND_BLIS: return "BLIS";
+	case MATX_VEC_BACKEND_NETLIB: return "NETLIB";
+    case MATX_VEC_BACKEND_BLIS: return "BLIS";
 	default: return "UNKNOWN";
 	}
 }

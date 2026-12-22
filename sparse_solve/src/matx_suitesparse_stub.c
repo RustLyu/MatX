@@ -24,6 +24,7 @@ typedef struct matx_factor_sparse_d_i8_klu
 
 typedef struct matx_factor_sparse_z_i8_klu
 {
+    matx_refactor_pattern pattern;
     klu_l_symbolic* S;
     klu_l_numeric* N;
     klu_l_common common;
@@ -47,6 +48,7 @@ static void ss_factor_csc_z_i8_destroy(const matx_alloc_t* alloc, matx_factor_sp
     if (!F || !F->reserved)
         return;
     matx_factor_sparse_z_i8_klu_t* ptr = (matx_factor_sparse_z_i8_klu_t*) F->reserved;
+    matx_pattern_free(alloc, &ptr->pattern);
     klu_zl_free_numeric(&ptr->N, &ptr->common);
     klu_l_free_symbolic(&ptr->S, &ptr->common);
     F->reserved = NULL;
@@ -54,86 +56,6 @@ static void ss_factor_csc_z_i8_destroy(const matx_alloc_t* alloc, matx_factor_sp
 }
 
 // Sparse real: KLU-based ---------------------------------------------------
-static matx_status_t ss_factor_csc_d_i8(const matx_alloc_t* alloc, matx_coo_d_i8_t A, matx_factor_sparse_d_i8_t* out_F)
-{
-    if (!A || !out_F) {
-        MATX_ERROR("input pointer is null error");
-        return MATX_ERR_INVALID_ARG;
-    }
-    if (out_F != NULL) {
-        ss_factor_csc_d_i8_destroy(alloc, out_F);
-    }
-
-    matx_status_t st = coo_to_csc_d_i8(A);
-    if (st != MATX_OK) {
-        MATX_ERROR("coo_to_csc_d_i8 error:%d", st);
-        return st;
-    }
-    if (!A->handle_csc->col_ptr || !A->handle_csc->row_ind || !A->handle_csc->values) {
-        MATX_ERROR("csc pointer is null error");
-        return MATX_ERR_INVALID_ARG;
-    }
-    if (A->nrows != A->ncols) {
-        MATX_ERROR("%s: invalid argument", __func__);
-        return MATX_ERR_INVALID_ARG;
-    }
-
-    const matx_int64_t n = A->nrows;
-    if (n == 0) {
-        MATX_ERROR("%s: invalid argument", __func__);
-        return MATX_ERR_INVALID_ARG;
-    }
-    if (n > (matx_int64_t) INT_MAX) {
-        MATX_ERROR("n > INT_MAX");
-        return MATX_ERR_NOT_SUPPORTED;
-    }
-
-    matx_factor_sparse_d_i8_klu_t* F = (matx_factor_sparse_d_i8_klu_t*) matx_malloc(alloc, sizeof(*F));
-    if (!F) {
-        MATX_ERROR("malloc Factor handle error");
-        return MATX_ERR_OUT_OF_MEMORY;
-    }
-
-    memset(F, 0, sizeof(*F));
-    F->n = (matx_int64_t) n;
-    klu_l_defaults(&F->common);
-
-    F->S = klu_l_analyze(F->n, A->handle_csc->col_ptr, A->handle_csc->row_ind, &F->common);
-    if (!F->S) {
-        MATX_ERROR("call klu_l_analyze error:%d", F->common.status);
-        matx_free(alloc, F);
-        return MATX_ERR_INTERNAL;
-    }
-
-    st = coo_to_csc_d_i8_value_remap(A);
-
-    if (st != MATX_OK) {
-        MATX_ERROR("call coo_to_csc_d_i8_value_remap error:%d", F->common.status);
-        klu_l_free_symbolic(&F->S, &F->common);
-        matx_free(alloc, F);
-        return st;
-    }
-
-    F->N = klu_l_factor(A->handle_csc->col_ptr,
-                        A->handle_csc->row_ind,
-                        A->handle_csc->values,
-                        F->S,
-                        &F->common);
-
-    if (!F->N) {
-        MATX_ERROR("call klu_l_factor error:%d", F->common.status);
-        klu_l_free_symbolic(&F->S, &F->common);
-        matx_free(alloc, F);
-        return MATX_ERR_INTERNAL;
-    }
-
-    out_F->reserved = F;
-    st = matx_pattern_init(alloc, &F->pattern, A);
-    if (st != MATX_OK)
-        ss_factor_csc_d_i8_destroy(alloc, out_F);
-    return st;
-}
-
 static matx_status_t ss_solve_csc_d_i8(const matx_alloc_t* alloc,
                                        matx_factor_sparse_d_i8_t* F,
                                        const matx_double* b,
@@ -144,6 +66,7 @@ static matx_status_t ss_solve_csc_d_i8(const matx_alloc_t* alloc,
         return MATX_ERR_INVALID_ARG;
     }
     matx_factor_sparse_d_i8_klu_t* ptr = (matx_factor_sparse_d_i8_klu_t*) F->reserved;
+    if (!ptr->N) return MATX_ERR_INVALID_ARG;
     const matx_int64_t n = ptr->n;
     if (x != b)
         memmove(x, b, (size_t) n * sizeof(matx_double));
@@ -156,83 +79,6 @@ static matx_status_t ss_solve_csc_d_i8(const matx_alloc_t* alloc,
     return MATX_OK;
 }
 
-static matx_status_t ss_factor_csc_z_i8(const matx_alloc_t* alloc, matx_coo_z_i8_t A, matx_factor_sparse_z_i8_t* out_F)
-{
-    if (!A || !out_F) {
-        MATX_ERROR("input pointer is null");
-        return MATX_ERR_INVALID_ARG;
-    }
-
-    if (out_F != NULL) {
-        ss_factor_csc_z_i8_destroy(alloc, out_F);
-    }
-
-    matx_status_t st = coo_to_csc_z_i8(A);
-    if (st != MATX_OK) {
-        MATX_ERROR("coo_to_csc_z_i8 error");
-        return st;
-    }
-
-    if (!A->handle_csc->col_ptr || !A->handle_csc->row_ind || !A->handle_csc->values) {
-        MATX_ERROR("csc pointer error");
-        return MATX_ERR_INVALID_ARG;
-    }
-    if (A->nrows != A->ncols) {
-        MATX_ERROR("%s: invalid argument", __func__);
-        return MATX_ERR_INVALID_ARG;
-    }
-
-    const matx_int64_t n = A->nrows;
-    if (n > INT_MAX) {
-        MATX_ERROR("n > INT_MAX");
-        return MATX_ERR_NOT_SUPPORTED;
-    }
-
-    matx_factor_sparse_z_i8_klu_t* F = (matx_factor_sparse_z_i8_klu_t*) matx_malloc(alloc, sizeof(*F));
-    if (!F) {
-        MATX_ERROR("malloc F failed");
-        return MATX_ERR_OUT_OF_MEMORY;
-    }
-
-    memset(F, 0, sizeof(*F));
-    F->n = (matx_int64_t) n;
-
-    klu_l_defaults(&F->common);
-
-    F->S = klu_l_analyze(F->n, A->handle_csc->col_ptr, A->handle_csc->row_ind, &F->common);
-
-    if (!F->S) {
-        MATX_ERROR("klu_l_analyze failed error:%d", F->common.status);
-        goto fail;
-    }
-
-    st = coo_to_csc_z_i8_value_remap(A);
-    if (st != MATX_OK) {
-        MATX_ERROR("coo_to_csc_z_i8_value_remap failed");
-        goto fail;
-    }
-
-    F->N = klu_zl_factor(A->handle_csc->col_ptr,
-                         A->handle_csc->row_ind,
-                         (double*) A->handle_csc->values,
-                         F->S,
-                         &F->common);
-
-    if (!F->N) {
-        MATX_ERROR("klu_zl_factor failed error:%d", F->common.status);
-        goto fail;
-    }
-
-    out_F->reserved = F;
-    return MATX_OK;
-
-fail:
-    klu_l_free_symbolic(&F->S, &F->common);
-    matx_free(alloc, F);
-    MATX_ERROR("%s: internal error", __func__);
-    return MATX_ERR_INTERNAL;
-}
-
 static matx_status_t ss_solve_csc_z_i8(const matx_alloc_t* alloc,
                                        matx_factor_sparse_z_i8_t* F,
                                        const matx_vec_z_i8_t b,
@@ -243,6 +89,7 @@ static matx_status_t ss_solve_csc_z_i8(const matx_alloc_t* alloc,
         return MATX_ERR_INVALID_ARG;
     }
     matx_factor_sparse_z_i8_klu_t* ptr = (matx_factor_sparse_z_i8_klu_t*) F->reserved;
+    if (!ptr->N) return MATX_ERR_INVALID_ARG;
     const matx_int64_t n = ptr->n;
     if (!b->data || !x->data || b->n < n || x->n < n || b->stride <= 0 || x->stride <= 0)
         return MATX_ERR_INVALID_ARG;
@@ -308,7 +155,7 @@ static void ss_factor_chol_csc_d_i8_destroy(const matx_alloc_t* alloc, matx_fact
     matx_free(alloc, ptr);
 }
 
-static matx_status_t ss_factor_chol_csc_d_i8(const matx_alloc_t* alloc, matx_coo_d_i8_t A, matx_factor_sparse_d_i8_t* out_F)
+static matx_status_t ss_factor_symmetric_d(int ldl, const matx_alloc_t* alloc, matx_coo_d_i8_t A, matx_factor_sparse_d_i8_t* out_F)
 {
     if (!A || !out_F) {
         MATX_ERROR("%s: invalid argument", __func__);
@@ -343,7 +190,8 @@ static matx_status_t ss_factor_chol_csc_d_i8(const matx_alloc_t* alloc, matx_coo
 
     cholmod_l_start(&F->common);
     F->common.final_asis = 0;
-    F->common.final_ll = 1; /* Reject non-positive pivots even in simplicial mode. */
+    F->common.final_ll = !ldl;
+    if (ldl) F->common.supernodal = CHOLMOD_SIMPLICIAL;
 
     cholmod_sparse A_chol_struct;
     memset(&A_chol_struct, 0, sizeof(A_chol_struct));
@@ -378,6 +226,11 @@ static matx_status_t ss_factor_chol_csc_d_i8(const matx_alloc_t* alloc, matx_coo
 
     out_F->reserved = F;
     return MATX_OK;
+}
+
+static matx_status_t ss_factor_chol_csc_d_i8(const matx_alloc_t* alloc, matx_coo_d_i8_t A, matx_factor_sparse_d_i8_t* out_F)
+{
+    return ss_factor_symmetric_d(0, alloc, A, out_F);
 }
 
 static matx_status_t ss_solve_chol_csc_d_i8(const matx_alloc_t* alloc,
@@ -451,7 +304,7 @@ static void ss_factor_chol_csc_z_i8_destroy(const matx_alloc_t* alloc, matx_fact
     matx_free(alloc, ptr);
 }
 
-static matx_status_t ss_factor_chol_csc_z_i8(const matx_alloc_t* alloc, matx_coo_z_i8_t A,
+static matx_status_t ss_factor_symmetric_z(int ldl, const matx_alloc_t* alloc, matx_coo_z_i8_t A,
                                               matx_factor_sparse_z_i8_t* out_F)
 {
     if (!A || !out_F) {
@@ -487,7 +340,8 @@ static matx_status_t ss_factor_chol_csc_z_i8(const matx_alloc_t* alloc, matx_coo
 
     cholmod_l_start(&F->common);
     F->common.final_asis = 0;
-    F->common.final_ll = 1; /* Reject non-positive pivots even in simplicial mode. */
+    F->common.final_ll = !ldl;
+    if (ldl) F->common.supernodal = CHOLMOD_SIMPLICIAL;
 
     cholmod_sparse A_chol_struct;
     memset(&A_chol_struct, 0, sizeof(A_chol_struct));
@@ -522,6 +376,12 @@ static matx_status_t ss_factor_chol_csc_z_i8(const matx_alloc_t* alloc, matx_coo
 
     out_F->reserved = F;
     return MATX_OK;
+}
+
+static matx_status_t ss_factor_chol_csc_z_i8(const matx_alloc_t* alloc, matx_coo_z_i8_t A,
+                                              matx_factor_sparse_z_i8_t* out_F)
+{
+    return ss_factor_symmetric_z(0, alloc, A, out_F);
 }
 
 static matx_status_t ss_solve_chol_csc_z_i8(const matx_alloc_t* alloc,
@@ -606,6 +466,203 @@ static matx_status_t ss_refactor_csc_d_i8(const matx_alloc_t* alloc,
     return MATX_OK;
 }
 
+static matx_status_t ss_refactor_csc_z_i8(const matx_alloc_t* alloc,
+                                           matx_coo_z_i8_t A,
+                                           matx_factor_sparse_z_i8_t* F)
+{
+    if (!A || !F || !F->reserved) {
+        MATX_ERROR("%s: invalid argument", __func__);
+        return MATX_ERR_INVALID_ARG;
+    }
+    if (A->nrows != A->ncols) {
+        MATX_ERROR("%s: matrix must be square", __func__);
+        return MATX_ERR_INVALID_ARG;
+    }
+
+    matx_factor_sparse_z_i8_klu_t* ptr = (matx_factor_sparse_z_i8_klu_t*) F->reserved;
+    if (!ptr->S)
+        return MATX_ERR_INVALID_ARG;
+    matx_status_t st = matx_pattern_values_z(&F->alloc, &ptr->pattern, A);
+    if (st != MATX_OK)
+        return st;
+    klu_l_numeric* next = klu_zl_factor(ptr->pattern.columns, ptr->pattern.rows,
+                                       (double*)ptr->pattern.zwork, ptr->S, &ptr->common);
+    if (!next) {
+        MATX_ERROR("klu_zl_factor (refactor) error:%d", ptr->common.status);
+        return MATX_ERR_INTERNAL;
+    }
+    klu_zl_free_numeric(&ptr->N, &ptr->common);
+    ptr->N = next;
+    return MATX_OK;
+}
+
+
+static matx_status_t ss_analyze_d(const matx_alloc_t* alloc, matx_coo_d_i8_t A,
+    matx_ordering_t ordering, matx_factor_sparse_d_i8_t* F)
+{
+    matx_status_t st = coo_to_csc_d_i8(A);
+    if (st != MATX_OK) return st;
+    matx_factor_sparse_d_i8_klu_t* p = matx_malloc(alloc, sizeof(*p));
+    if (!p) return MATX_ERR_OUT_OF_MEMORY;
+    memset(p, 0, sizeof(*p));
+    p->n = A->nrows;
+    klu_l_defaults(&p->common);
+    p->common.ordering = ordering;
+    st = matx_pattern_init(alloc, &p->pattern, A);
+    if (st == MATX_OK) {
+        p->S = klu_l_analyze(p->n, p->pattern.columns, p->pattern.rows, &p->common);
+        if (!p->S) st = MATX_ERR_INTERNAL;
+    }
+    if (st != MATX_OK) {
+        matx_pattern_free(alloc, &p->pattern);
+        matx_free(alloc, p);
+        return st;
+    }
+    F->reserved = p;
+    return MATX_OK;
+}
+
+static matx_status_t ss_solve_ex_d(matx_factor_sparse_d_i8_t* F, matx_trans_t trans, matx_int64_t n,
+    matx_int64_t nrhs, const double* B, double* X)
+{
+    matx_factor_sparse_d_i8_klu_t* p = F->reserved;
+    if (!p->N || n != p->n) return MATX_ERR_INVALID_ARG;
+    memmove(X, B, (size_t)n * nrhs * sizeof(*X));
+    int ok = trans == MATX_NO_TRANS
+        ? klu_l_solve(p->S, p->N, n, nrhs, (double*)X, &p->common)
+        : klu_l_tsolve(p->S, p->N, n, nrhs, (double*)X, &p->common);
+    return ok ? MATX_OK : MATX_ERR_INTERNAL;
+}
+
+static matx_status_t ss_stats_d(matx_factor_sparse_d_i8_t* F, matx_sparse_factor_stats_t* stats)
+{
+    matx_factor_sparse_d_i8_klu_t* p = F->reserved;
+    if (!p->N) return MATX_ERR_INVALID_ARG;
+    if (!klu_l_rcond(p->S, p->N, &p->common)) return MATX_ERR_INTERNAL;
+    *stats = (matx_sparse_factor_stats_t){p->n, p->N->lnz, p->N->unz,
+        p->common.rcond, p->common.memusage};
+    return MATX_OK;
+}
+
+static matx_status_t ss_chol_batch_d(matx_factor_sparse_d_i8_t* F, matx_int64_t n, matx_int64_t nrhs,
+    const double* B, double* X)
+{
+    matx_factor_sparse_d_i8_cholmod_t* p = F->reserved;
+    if (p->n != n) return MATX_ERR_INVALID_ARG;
+    cholmod_dense rhs = {0};
+    rhs.nrow = rhs.d = n;
+    rhs.ncol = nrhs;
+    rhs.nzmax = (size_t)n * nrhs;
+    rhs.xtype = CHOLMOD_REAL;
+    rhs.dtype = CHOLMOD_DOUBLE;
+    rhs.x = (void*)B;
+    if (!cholmod_l_solve2(CHOLMOD_A, p->L, &rhs, NULL, &p->solution_work, NULL,
+                          &p->y_work, &p->e_work, &p->common) || !p->solution_work)
+        return MATX_ERR_INTERNAL;
+    for (matx_int64_t j = 0; j < nrhs; ++j)
+        memcpy(X + n*j, (const double*)p->solution_work->x + j*p->solution_work->d, n*sizeof(*X));
+    return MATX_OK;
+}
+
+static matx_status_t ss_analyze_z(const matx_alloc_t* alloc, matx_coo_z_i8_t A,
+    matx_ordering_t ordering, matx_factor_sparse_z_i8_t* F)
+{
+    matx_status_t st = coo_to_csc_z_i8(A);
+    if (st != MATX_OK) return st;
+    matx_factor_sparse_z_i8_klu_t* p = matx_malloc(alloc, sizeof(*p));
+    if (!p) return MATX_ERR_OUT_OF_MEMORY;
+    memset(p, 0, sizeof(*p));
+    p->n = A->nrows;
+    klu_l_defaults(&p->common);
+    p->common.ordering = ordering;
+    st = matx_pattern_init_z(alloc, &p->pattern, A);
+    if (st == MATX_OK) {
+        p->S = klu_l_analyze(p->n, p->pattern.columns, p->pattern.rows, &p->common);
+        if (!p->S) st = MATX_ERR_INTERNAL;
+    }
+    if (st != MATX_OK) {
+        matx_pattern_free(alloc, &p->pattern);
+        matx_free(alloc, p);
+        return st;
+    }
+    F->reserved = p;
+    return MATX_OK;
+}
+
+static matx_status_t ss_solve_ex_z(matx_factor_sparse_z_i8_t* F, matx_trans_t trans, matx_int64_t n,
+    matx_int64_t nrhs, const matx_complex_d_t* B, matx_complex_d_t* X)
+{
+    matx_factor_sparse_z_i8_klu_t* p = F->reserved;
+    if (!p->N || n != p->n) return MATX_ERR_INVALID_ARG;
+    memmove(X, B, (size_t)n * nrhs * sizeof(*X));
+    int ok = trans == MATX_NO_TRANS
+        ? klu_zl_solve(p->S, p->N, n, nrhs, (double*)X, &p->common)
+        : klu_zl_tsolve(p->S, p->N, n, nrhs, (double*)X, trans == MATX_CONJ_TRANS, &p->common);
+    return ok ? MATX_OK : MATX_ERR_INTERNAL;
+}
+
+static matx_status_t ss_stats_z(matx_factor_sparse_z_i8_t* F, matx_sparse_factor_stats_t* stats)
+{
+    matx_factor_sparse_z_i8_klu_t* p = F->reserved;
+    if (!p->N) return MATX_ERR_INVALID_ARG;
+    if (!klu_zl_rcond(p->S, p->N, &p->common)) return MATX_ERR_INTERNAL;
+    *stats = (matx_sparse_factor_stats_t){p->n, p->N->lnz, p->N->unz,
+        p->common.rcond, p->common.memusage};
+    return MATX_OK;
+}
+
+static matx_status_t ss_chol_batch_z(matx_factor_sparse_z_i8_t* F, matx_int64_t n, matx_int64_t nrhs,
+    const matx_complex_d_t* B, matx_complex_d_t* X)
+{
+    matx_factor_sparse_z_i8_cholmod_t* p = F->reserved;
+    if (p->n != n) return MATX_ERR_INVALID_ARG;
+    cholmod_dense rhs = {0};
+    rhs.nrow = rhs.d = n;
+    rhs.ncol = nrhs;
+    rhs.nzmax = (size_t)n * nrhs;
+    rhs.xtype = CHOLMOD_COMPLEX;
+    rhs.dtype = CHOLMOD_DOUBLE;
+    rhs.x = (void*)B;
+    if (!cholmod_l_solve2(CHOLMOD_A, p->L, &rhs, NULL, &p->solution_work, NULL,
+                          &p->y_work, &p->e_work, &p->common) || !p->solution_work)
+        return MATX_ERR_INTERNAL;
+    for (matx_int64_t j = 0; j < nrhs; ++j)
+        memcpy(X + n*j, (const matx_complex_d_t*)p->solution_work->x + j*p->solution_work->d, n*sizeof(*X));
+    return MATX_OK;
+}
+
+static matx_status_t ss_factor_csc_d_i8(const matx_alloc_t* alloc,
+    matx_coo_d_i8_t A, matx_factor_sparse_d_i8_t* F)
+{
+    if (!A || !F || A->nrows != A->ncols) return MATX_ERR_INVALID_ARG;
+    matx_factor_sparse_d_i8_t next = {.alloc = *alloc};
+    matx_status_t st = ss_analyze_d(alloc, A, MATX_ORDER_AMD, &next);
+    if (st == MATX_OK) st = ss_refactor_csc_d_i8(alloc, A, &next);
+    if (st != MATX_OK) {
+        ss_factor_csc_d_i8_destroy(alloc, &next);
+        return st;
+    }
+    ss_factor_csc_d_i8_destroy(alloc, F);
+    *F = next;
+    return MATX_OK;
+}
+
+static matx_status_t ss_factor_csc_z_i8(const matx_alloc_t* alloc,
+    matx_coo_z_i8_t A, matx_factor_sparse_z_i8_t* F)
+{
+    if (!A || !F || A->nrows != A->ncols) return MATX_ERR_INVALID_ARG;
+    matx_factor_sparse_z_i8_t next = {.alloc = *alloc};
+    matx_status_t st = ss_analyze_z(alloc, A, MATX_ORDER_AMD, &next);
+    if (st == MATX_OK) st = ss_refactor_csc_z_i8(alloc, A, &next);
+    if (st != MATX_OK) {
+        ss_factor_csc_z_i8_destroy(alloc, &next);
+        return st;
+    }
+    ss_factor_csc_z_i8_destroy(alloc, F);
+    *F = next;
+    return MATX_OK;
+}
+
 matx_sparse_linsolve_t matx_linsolve_make_suitesparse_klu(matx_alloc_t alloc)
 {
     matx_sparse_linsolve_t ls
@@ -623,6 +680,11 @@ matx_sparse_linsolve_t matx_linsolve_make_suitesparse_klu(matx_alloc_t alloc)
                   .factor_chol_csc_z_i8 = &ss_factor_chol_csc_z_i8,
                   .solve_chol_csc_z_i8 = &ss_solve_chol_csc_z_i8,
                   .factor_chol_csc_z_i8_destroy = &ss_factor_chol_csc_z_i8_destroy,
+                  .analyze_d = ss_analyze_d, .solve_ex_d = ss_solve_ex_d, .stats_d = ss_stats_d,
+                  .chol_batch_d = ss_chol_batch_d,
+                  .analyze_z = ss_analyze_z, .solve_ex_z = ss_solve_ex_z, .stats_z = ss_stats_z,
+                  .chol_batch_z = ss_chol_batch_z,
+                  .refactor_csc_z_i8 = ss_refactor_csc_z_i8,
                   .refactor_csc_d_i8 = &ss_refactor_csc_d_i8}};
     return ls;
 }
@@ -636,3 +698,32 @@ matx_sparse_linsolve_t matx_linsolve_make_suitesparse_klu(matx_alloc_t alloc)
 }
 
 #endif /* MATX_HAVE_SUITESPARSE */
+
+matx_status_t matx_solve_ldl_coo_d_i8(matx_coo_d_i8_t A, const double* b, double* x)
+{
+    if (!A || !b || !x || A->nrows != A->ncols) return MATX_ERR_INVALID_ARG;
+#if MATX_HAVE_SUITESPARSE
+    matx_factor_sparse_d_i8_t F = {.alloc = A->alloc};
+    matx_status_t st = ss_factor_symmetric_d(1, &A->alloc, A, &F);
+    if (st != MATX_OK) return st;
+    st = ss_chol_batch_d(&F, A->nrows, 1, b, x);
+    ss_factor_chol_csc_d_i8_destroy(&A->alloc, &F);
+    return st;
+#else
+    return MATX_ERR_NOT_SUPPORTED;
+#endif
+}
+matx_status_t matx_solve_ldl_coo_z_i8(matx_coo_z_i8_t A, const matx_complex_d_t* b, matx_complex_d_t* x)
+{
+    if (!A || !b || !x || A->nrows != A->ncols) return MATX_ERR_INVALID_ARG;
+#if MATX_HAVE_SUITESPARSE
+    matx_factor_sparse_z_i8_t F = {.alloc = A->alloc};
+    matx_status_t st = ss_factor_symmetric_z(1, &A->alloc, A, &F);
+    if (st != MATX_OK) return st;
+    st = ss_chol_batch_z(&F, A->nrows, 1, b, x);
+    ss_factor_chol_csc_z_i8_destroy(&A->alloc, &F);
+    return st;
+#else
+    return MATX_ERR_NOT_SUPPORTED;
+#endif
+}

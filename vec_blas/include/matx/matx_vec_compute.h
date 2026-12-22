@@ -11,6 +11,7 @@ typedef enum matx_vec_backend_kind_t {
     MATX_VEC_BACKEND_REFERENCE = 0,
     MATX_VEC_BACKEND_OPENBLAS = 1,
     MATX_VEC_BACKEND_BLIS = 2,
+    MATX_VEC_BACKEND_NETLIB = 3,
 } matx_vec_backend_kind_t;
 
 typedef struct matx_vec_vtable_t
@@ -385,6 +386,30 @@ MATX_VEC_BLAS_API matx_status_t matx_vec_axpby_d_i8(const matx_vec_backend_t* bl
 MATX_VEC_BLAS_API matx_status_t matx_vec_axpby_z_i8(const matx_vec_backend_t* blas,
                                             matx_complex_d_t alpha, const matx_vec_z_i8_t x,
                                             matx_complex_d_t beta, matx_vec_z_i8_t y);
+
+/* Strided elementwise operations accept exact in-place output.
+ * mul_add accumulates out += x*y. Complex iamin uses |Re|+|Im|.
+ * ROTM and ROTMG require five parameter slots. */
+MATX_VEC_BLAS_API matx_status_t matx_vec_mul_d_i8(matx_vec_d_i8_t x, matx_vec_d_i8_t y, matx_vec_d_i8_t out);
+MATX_VEC_BLAS_API matx_status_t matx_vec_div_d_i8(matx_vec_d_i8_t x, matx_vec_d_i8_t y, matx_vec_d_i8_t out);
+MATX_VEC_BLAS_API matx_status_t matx_vec_exp_d_i8(matx_vec_d_i8_t x, matx_vec_d_i8_t out);
+MATX_VEC_BLAS_API matx_status_t matx_vec_log_d_i8(matx_vec_d_i8_t x, matx_vec_d_i8_t out);
+MATX_VEC_BLAS_API matx_status_t matx_vec_sqrt_d_i8(matx_vec_d_i8_t x, matx_vec_d_i8_t out);
+MATX_VEC_BLAS_API matx_status_t matx_vec_iamin_d_i8(matx_vec_d_i8_t x, matx_int64_t* index);
+MATX_VEC_BLAS_API matx_status_t matx_vec_sum_d_i8(matx_vec_d_i8_t x, double* sum);
+MATX_VEC_BLAS_API matx_status_t matx_vec_mul_add_d_i8(matx_vec_d_i8_t x, matx_vec_d_i8_t y, matx_vec_d_i8_t out);
+MATX_VEC_BLAS_API matx_status_t matx_vec_mul_z_i8(matx_vec_z_i8_t x, matx_vec_z_i8_t y, matx_vec_z_i8_t out);
+MATX_VEC_BLAS_API matx_status_t matx_vec_div_z_i8(matx_vec_z_i8_t x, matx_vec_z_i8_t y, matx_vec_z_i8_t out);
+MATX_VEC_BLAS_API matx_status_t matx_vec_exp_z_i8(matx_vec_z_i8_t x, matx_vec_z_i8_t out);
+MATX_VEC_BLAS_API matx_status_t matx_vec_log_z_i8(matx_vec_z_i8_t x, matx_vec_z_i8_t out);
+MATX_VEC_BLAS_API matx_status_t matx_vec_sqrt_z_i8(matx_vec_z_i8_t x, matx_vec_z_i8_t out);
+MATX_VEC_BLAS_API matx_status_t matx_vec_conj_z_i8(matx_vec_z_i8_t x, matx_vec_z_i8_t out);
+MATX_VEC_BLAS_API matx_status_t matx_vec_iamin_z_i8(matx_vec_z_i8_t x, matx_int64_t* index);
+MATX_VEC_BLAS_API matx_status_t matx_vec_sum_z_i8(matx_vec_z_i8_t x, matx_complex_d_t* sum);
+MATX_VEC_BLAS_API matx_status_t matx_vec_mul_add_z_i8(matx_vec_z_i8_t x, matx_vec_z_i8_t y, matx_vec_z_i8_t out);
+MATX_VEC_BLAS_API matx_status_t matx_vec_minmax_d_i8(matx_vec_d_i8_t x, double* minimum, double* maximum);
+MATX_VEC_BLAS_API matx_status_t matx_vec_rotm_d_i8(matx_vec_d_i8_t x, matx_vec_d_i8_t y, const double* params);
+MATX_VEC_BLAS_API matx_status_t matx_vec_rotmg_d_i8(double* d1, double* d2, double* x, double y, double* params);
 
 #ifdef __cplusplus
 }

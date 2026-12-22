@@ -1,5 +1,6 @@
 ﻿#include "matx/matx_dense_solve.h"
 #include "matx/matx_log.h"
+#include "matx/matx_backend.h"
 #include "matx/matx_types_internal.h"
 #include <float.h>
 #include <math.h>
@@ -12,7 +13,7 @@ const char* matx_dense_linsolve_backend_name(matx_dense_linsolve_backend_kind_t 
 {
     switch (k) {
     case MATX_LINSOLVE_BACKEND_CBLAS:
-        return "CBLAS||BLIS";
+        return matx_backend_get_lapack_name();
     default:
         return "UNKNOWN";
     }

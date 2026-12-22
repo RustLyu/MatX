@@ -28,15 +28,8 @@ target_compile_definitions(${PROJECT_NAME}
     MATX_ENABLE_LIBFLAME=$<BOOL:${MATX_ENABLE_LIBFLAME}>
 )
 
-if(MATX_ENABLE_OPENBLAS)
-  target_compile_definitions(${PROJECT_NAME} PRIVATE MATX_HAVE_OPENBLAS=1)
-  target_link_libraries(${PROJECT_NAME} PRIVATE OpenBLAS64::OpenBLAS)
-endif()
-
-if(MATX_ENABLE_LIBFLAME)
-  target_compile_definitions(${PROJECT_NAME} PRIVATE MATX_HAVE_LIBFLAME=1)
-  target_link_libraries(${PROJECT_NAME} PRIVATE libflame::libflame)
-endif()
+target_compile_definitions(${PROJECT_NAME} PRIVATE MATX_ENABLE_NETLIB=$<BOOL:${MATX_ENABLE_NETLIB}>)
+target_link_libraries(${PROJECT_NAME} PRIVATE MatX::LAPACK)
 
 target_sources(${PROJECT_NAME}
   PUBLIC
@@ -50,3 +43,7 @@ install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/include/
 install(TARGETS ${PROJECT_NAME}
   EXPORT MatXConfig
 )
+
+if(MATX_ENABLE_OPENBLAS)
+  target_compile_definitions(matx_dense_solve PRIVATE MATX_HAVE_MIXED_LAPACK=1)
+endif()
