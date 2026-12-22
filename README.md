@@ -48,7 +48,7 @@ flowchart TD
 
 ### Build compatibility
 
-Recompile consumers when upgrading. The sparse solver vtable has new fields.
+Recompile consumers when upgrading. Sparse factor handles now store their owner and factor family.
 Keep headers, archives and runtime dependencies from the same installation.
 
 ### Code Conventions
@@ -107,8 +107,10 @@ The default install destination is `build/<preset>/install`. Build other
 presets independently. The Netlib SDK requires the matching external
 `-DMATX_NETLIB_ROOT=...` when configuring a consumer. LP64 is incompatible. A native configure checks both CBLAS dimensions and
 LAPACK pivots. Cross builds need an emulator or an independently verified
-ILP64 installation with MATX_NETLIB_ASSUME_ILP64=ON. Bundled SuperLU 7.0.1
-is disabled because it passes 32-bit BLAS dimensions.
+ILP64 installation with MATX_NETLIB_ASSUME_ILP64=ON. The private SuperLU 7.0.1
+build redirects its 32-bit BLAS calls through an adapter to the selected ILP64
+CBLAS. SuperLU still has 32-bit matrix size limits. The adapter is built only
+for double real and double complex, and has its own library name.
 
 Include `matx/matx_backend.h` for `matx_backend_get_info()` and feature queries.
 Set the process-wide BLAS thread count before concurrent use. With
@@ -130,7 +132,12 @@ Check status values for unavailable features.
 | `-DMATX_BATCH_OPENMP` | `OFF` | Parallel strided GEMM |
 | `-DMATX_ENABLE_GINKGO_HIP` | `OFF` | Requires Ginkgo and AMD HIP. Select MATX_ITERATIVE_EXECUTOR_HIP for device 0 |
 | `-DMATX_BUILD_TESTS` | `ON` | Build the unit test executable |
-| `-DMATX_ENABLE_SUITESPARSE` | `ON` | SuiteSparse sparse solvers (KLU, UMFPACK) |
+| `-DMATX_ENABLE_SUITESPARSE` | `ON` | SuiteSparse including KLU and CHOLMOD |
+| `-DMATX_ENABLE_UMFPACK` | `ON` | UMFPACK, requires SuiteSparse |
+| `-DMATX_ENABLE_CXSPARSE` | `ON` | CXSparse, requires SuiteSparse |
+| `-DMATX_ENABLE_SUPERLU` | `ON` | Build the adapted SuperLU |
+| `-DMATX_ENABLE_MUMPS` | `ON` | Sequential MUMPS with 64-bit integers |
+| `-DMATX_MUMPS_ROOT` | empty | Optional dedicated sequential MUMPS prefix using the same ILP64 BLAS. Otherwise build from source with a Fortran compiler |
 | `-DMATX_ENABLE_GRAPHBLAS` | `ON` | GraphBLAS sparse operations |
 | `-DMATX_ENABLE_GINKGO` | `OFF` | Ginkgo iterative sparse solver backend |
 | `-DMATX_ENABLE_PETSC` | `OFF` | PETSc KSP iterative sparse solver backend |
@@ -228,12 +235,48 @@ Factor + solve and one-shot solve for d_i8 / z_i8. Eigenvalue solvers (`matx_sye
 
 ### Sparse solve
 
+The same library can keep KLU, UMFPACK, CXSparse, MUMPS, SuperLU and
+CHOLMOD factors alive together. CHOLMOD uses the SuiteSparse KLU factory
+with the Cholesky API. MUMPS and SuperLU can be enabled independently of SuiteSparse. Existing build trees retain cached OFF values.
+
+Use the optional selector when you know the input size and matrix properties.
+It returns a plan without changing the existing default solver. The example
+assumes a square real matrix and full COO storage.
+
+```c
+matx_status_t solve_auto(matx_coo_d_i8_t A, matx_int64_t n, matx_int64_t nnz,
+                         bool spd, const double *b, double *x)
+{
+    matx_sparse_solver_plan_t plan;
+    matx_status_t st = matx_sparse_solver_select(n, nnz, spd, false, &plan);
+    if (st != MATX_OK) return st;
+    matx_sparse_linsolve_t ls = matx_sparse_linsolve_by_type(plan.backend, matx_alloc_default());
+    if (plan.family == MATX_SPARSE_FACTOR_CHOLESKY)
+        return matx_solve_chol_coo_d_i8(&ls, A, b, x);
+    return matx_solve_csc_d_i8(&ls, A, b, x);
+}
+```
+
+The heuristic prefers CHOLMOD for caller-confirmed SPD/HPD inputs, KLU for
+fewer than ten entries per row on average, MUMPS for larger remaining
+systems (at least 100,000 rows), and UMFPACK otherwise. It falls back to
+available implementations. Requesting fixed-pattern numeric updates limits
+selection to KLU and UMFPACK. A plan is a recommendation, not a timing guarantee.
+
+Zero-initialize factor handles. Keep each handle with its creating backend,
+allocator and LU or Cholesky API. Mismatched solves return
+`MATX_ERR_INVALID_ARG` and mismatched destroy calls leave the factor intact.
+Use independent matrices and factor handles in concurrent tasks. The COO
+conversion cache and per-factor solve scratch space are mutable. Entry to
+sequential MUMPS is serialized across real and complex calls.
+
+
 Query `matx_sparse_solver_list` and `matx_sparse_solver_available` before use.
 KLU and UMFPACK support fixed-pattern numeric updates, transpose and
 adjoint solves and column-major multiple right-hand sides. Sparse QR
 assumes full rank. The CHOLMOD LDL path uses the lower triangle without pivoting.
 
-Factor + solve and one-shot solve for COO/CSC pathways (LU and Cholesky). Direct backends: **KLU**, **UMFPACK**, **SuperLU**, **MUMPS**. Optional iterative backends and setup guidance are documented in [ITERATIVE_SOLVERS.md](sparse_solve/ITERATIVE_SOLVERS.md).
+Factor + solve and one-shot solve for COO/CSC pathways (LU and Cholesky). Direct backends: **KLU**, **UMFPACK**, **CXSparse**, **CHOLMOD**, **SuperLU**, **MUMPS**. Optional iterative backends and setup guidance are documented in [ITERATIVE_SOLVERS.md](sparse_solve/ITERATIVE_SOLVERS.md).
 
 ### Random
 `matx_vec_rand_uniform_*`, `matx_vec_rand_normal_*`, `matx_dense_rand_uniform_*`

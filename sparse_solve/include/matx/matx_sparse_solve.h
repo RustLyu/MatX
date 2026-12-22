@@ -17,17 +17,39 @@ typedef enum matx_linsolve_backend_kind_t {
     MATX_LINSOLVE_BACKEND_AGMG = 5
 } matx_sparse_linsolve_backend_kind_t;
 
+// Zero-initialize before first use. Never copy a live factor. Use the
+// matching solver, allocator and factor family for every operation.
+typedef enum {
+    MATX_SPARSE_FACTOR_NONE = 0,
+    MATX_SPARSE_FACTOR_LU,
+    MATX_SPARSE_FACTOR_CHOLESKY
+} matx_sparse_factor_family_t;
+
+typedef struct {
+    matx_sparse_linsolve_backend_kind_t backend;
+    matx_sparse_factor_family_t family;
+} matx_sparse_solver_plan_t;
+
+/* Suggest a plan for a square matrix. Set positive_definite only for
+ * symmetric/Hermitian positive definite inputs. Reuse means changing
+ * values with a fixed pattern and requires numeric refactorization. */
+MATX_SPARSE_SOLVE_API matx_status_t matx_sparse_solver_select(
+    matx_int64_t n, matx_int64_t nnz, bool positive_definite,
+    bool reuse_pattern, matx_sparse_solver_plan_t* plan);
+
 // Opaque factorization handles
 typedef struct matx_factor_sparse_d_i8_t
 {
     void* reserved;
     matx_alloc_t alloc;
+    matx_sparse_solver_plan_t owner;
 } matx_factor_sparse_d_i8_t;
 
 typedef struct matx_factor_sparse_z_i8_t
 {
     void* reserved;
     matx_alloc_t alloc;
+    matx_sparse_solver_plan_t owner;
 } matx_factor_sparse_z_i8_t;
 
 typedef enum { MATX_ORDER_AMD = 0, MATX_ORDER_COLAMD = 1 } matx_ordering_t;

@@ -347,6 +347,7 @@ TEST(solve, sparse_complex_factor_solve_strided_vectors)
     const matx_sparse_linsolve_backend_kind_t backends[] = {
         MATX_LINSOLVE_BACKEND_UMFPACK,
         MATX_LINSOLVE_BACKEND_CXSPARSE,
+        MATX_LINSOLVE_BACKEND_SUPERLU,
         MATX_LINSOLVE_BACKEND_MUMPS,
         MATX_LINSOLVE_BACKEND_SUITESPARSE_KLU};
     int supported_backends = 0;

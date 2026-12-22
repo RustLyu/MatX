@@ -57,6 +57,10 @@ include(DepHYPRE)
 
 # ---- MatX library subdirectories ----
 include(MatXProvider)
+if(WIN32 AND BUILD_SHARED_LIBS AND NOT CMAKE_RUNTIME_OUTPUT_DIRECTORY)
+  # Keep the test executable and all MatX DLLs together for Windows loading.
+  set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
+endif()
 add_subdirectory(types)
 add_subdirectory(tools)
 add_subdirectory(core)
@@ -113,9 +117,9 @@ if(MATX_ENABLE_BLIS)
   install(DIRECTORY "${AOCL_ROOT}/" DESTINATION .)
   install(DIRECTORY aocl_cmake/ DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/MatX/aocl)
 endif()
-foreach(dep IN ITEMS openblas suitesparse mumps superlu_lib spdlog)
+foreach(dep IN ITEMS openblas suitesparse spdlog)
   string(TOUPPER "${dep}" flag)
-  if(MATX_ENABLE_${flag} OR dep STREQUAL "spdlog" OR (dep STREQUAL "superlu_lib" AND MATX_ENABLE_SUPERLU))
+  if(MATX_ENABLE_${flag} OR dep STREQUAL "spdlog")
     install(DIRECTORY "${DEPEND_LIB_OUTPUT}/${dep}/bin/" DESTINATION ${CMAKE_INSTALL_BINDIR} OPTIONAL FILES_MATCHING PATTERN "*.dll")
   endif()
 endforeach()
@@ -137,16 +141,17 @@ if(MATX_ENABLE_SUITESPARSE)
 endif()
 
 if(MATX_ENABLE_SUPERLU)
-  install(DIRECTORY "${DEPEND_LIB_OUTPUT}/superlu_lib/include/"
-    DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
-  install(DIRECTORY "${DEPEND_LIB_OUTPUT}/superlu_lib/lib/"
-    DESTINATION ${CMAKE_INSTALL_LIBDIR})
+  install(DIRECTORY "${MATX_SUPERLU_PREFIX}/bin/" DESTINATION ${CMAKE_INSTALL_BINDIR} OPTIONAL FILES_MATCHING PATTERN "*.dll")
+  # Only the private adapted library is a runtime/link dependency.
+  install(DIRECTORY "${MATX_SUPERLU_PREFIX}/lib/"
+    DESTINATION ${CMAKE_INSTALL_LIBDIR} FILES_MATCHING PATTERN "*matx_superlu_ilp64*")
 endif()
 
 if(MATX_ENABLE_MUMPS)
-  install(DIRECTORY "${DEPEND_LIB_OUTPUT}/mumps/include/"
+  install(DIRECTORY "${MUMPS_INSTALL_DIR}/bin/" DESTINATION ${CMAKE_INSTALL_BINDIR} OPTIONAL FILES_MATCHING PATTERN "*.dll")
+  install(DIRECTORY "${MUMPS_INSTALL_DIR}/include/"
     DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
-  install(DIRECTORY "${DEPEND_LIB_OUTPUT}/mumps/lib/"
+  install(DIRECTORY "${MUMPS_INSTALL_DIR}/lib/"
     DESTINATION ${CMAKE_INSTALL_LIBDIR})
 endif()
 

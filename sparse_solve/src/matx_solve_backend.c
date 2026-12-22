@@ -1,4 +1,5 @@
-﻿#include "matx/matx_log.h"
+﻿#include <limits.h>
+#include "matx/matx_log.h"
 #include "matx/matx_sparse_solve.h"
 #include "matx/matx_func.h"
 #include "matx/matx_types_internal.h"
@@ -120,7 +121,6 @@ const char* matx_sparse_linsolve_backend_name(matx_sparse_linsolve_backend_kind_
 matx_sparse_linsolve_t matx_sparse_linsolve_default(matx_alloc_t alloc)
 {
 #if MATX_HAVE_UMFPACK
-    //return matx_linsolve_make_mumps();
     return matx_linsolve_make_umfpack(alloc);
 #elif MATX_HAVE_CXSPARSE
     return matx_linsolve_make_cxsparse(alloc);
@@ -155,6 +155,14 @@ matx_sparse_linsolve_t matx_sparse_linsolve_by_type(matx_sparse_linsolve_backend
     }
 }
 
+static bool factor_matches(const matx_sparse_linsolve_t* ls, matx_sparse_solver_plan_t owner,
+                           const matx_alloc_t* alloc, matx_sparse_factor_family_t family)
+{
+    return owner.backend == ls->kind && owner.family == family &&
+           alloc->malloc_fn == ls->alloc.malloc_fn && alloc->free_fn == ls->alloc.free_fn &&
+           alloc->user == ls->alloc.user;
+}
+
 // High-level wrappers ------------------------------------------------------
 
 // Sparse real
@@ -170,8 +178,14 @@ matx_status_t matx_factor_csc_d_i8(const matx_sparse_linsolve_t* ls,
         MATX_ERROR("%s: operation not supported", __func__);
         return MATX_ERR_NOT_SUPPORTED;
     }
+    if (out_F->reserved && !factor_matches(ls, out_F->owner, &out_F->alloc, MATX_SPARSE_FACTOR_LU))
+        return MATX_ERR_INVALID_ARG;
     out_F->alloc = ls->alloc;
-    return ls->vt.factor_csc_d_i8(&ls->alloc, A, out_F);
+    matx_status_t status = ls->vt.factor_csc_d_i8(&ls->alloc, A, out_F);
+    if (out_F->reserved) {
+        out_F->owner = (matx_sparse_solver_plan_t){ls->kind, MATX_SPARSE_FACTOR_LU};
+    }
+    return status;
 }
 
 matx_status_t matx_solve_csc_d_i8_factor(const matx_sparse_linsolve_t* ls,
@@ -179,7 +193,8 @@ matx_status_t matx_solve_csc_d_i8_factor(const matx_sparse_linsolve_t* ls,
                                          const matx_double* b,
                                          matx_double* x)
 {
-    if (!ls || !F || !b || !x) {
+    if (!ls || !F || !F->reserved ||
+        !factor_matches(ls, F->owner, &F->alloc, MATX_SPARSE_FACTOR_LU) || !b || !x) {
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
@@ -192,10 +207,12 @@ matx_status_t matx_solve_csc_d_i8_factor(const matx_sparse_linsolve_t* ls,
 
 void matx_factor_csc_d_i8_destroy(const matx_sparse_linsolve_t* ls, matx_factor_sparse_d_i8_t* F)
 {
-    if (!ls || !F)
+    if (!ls || !F || !F->reserved ||
+        !factor_matches(ls, F->owner, &F->alloc, MATX_SPARSE_FACTOR_LU))
         return;
     if (ls->vt.factor_csc_d_i8_destroy) {
         ls->vt.factor_csc_d_i8_destroy(&ls->alloc, F);
+        if (!F->reserved) F->owner.family = MATX_SPARSE_FACTOR_NONE;
     }
 }
 
@@ -238,8 +255,14 @@ matx_status_t matx_factor_csc_z_i8(const matx_sparse_linsolve_t* ls,
         MATX_ERROR("%s: operation not supported", __func__);
         return MATX_ERR_NOT_SUPPORTED;
     }
+    if (out_F->reserved && !factor_matches(ls, out_F->owner, &out_F->alloc, MATX_SPARSE_FACTOR_LU))
+        return MATX_ERR_INVALID_ARG;
     out_F->alloc = ls->alloc;
-    return ls->vt.factor_csc_z_i8(&ls->alloc, A, out_F);
+    matx_status_t status = ls->vt.factor_csc_z_i8(&ls->alloc, A, out_F);
+    if (out_F->reserved) {
+        out_F->owner = (matx_sparse_solver_plan_t){ls->kind, MATX_SPARSE_FACTOR_LU};
+    }
+    return status;
 }
 
 matx_status_t matx_solve_csc_z_i8_factor(const matx_sparse_linsolve_t* ls,
@@ -247,7 +270,8 @@ matx_status_t matx_solve_csc_z_i8_factor(const matx_sparse_linsolve_t* ls,
                                          const matx_vec_z_i8_t b,
                                          matx_vec_z_i8_t x)
 {
-    if (!ls || !F || !b || !x) {
+    if (!ls || !F || !F->reserved ||
+        !factor_matches(ls, F->owner, &F->alloc, MATX_SPARSE_FACTOR_LU) || !b || !x) {
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
@@ -260,10 +284,12 @@ matx_status_t matx_solve_csc_z_i8_factor(const matx_sparse_linsolve_t* ls,
 
 void matx_factor_csc_z_i8_destroy(const matx_sparse_linsolve_t* ls, matx_factor_sparse_z_i8_t* F)
 {
-    if (!ls || !F)
+    if (!ls || !F || !F->reserved ||
+        !factor_matches(ls, F->owner, &F->alloc, MATX_SPARSE_FACTOR_LU))
         return;
     if (ls->vt.factor_csc_z_i8_destroy) {
         ls->vt.factor_csc_z_i8_destroy(&ls->alloc, F);
+        if (!F->reserved) F->owner.family = MATX_SPARSE_FACTOR_NONE;
     }
 }
 
@@ -308,8 +334,14 @@ matx_status_t matx_factor_chol_coo_d_i8(const matx_sparse_linsolve_t* ls,
         MATX_ERROR("%s: operation not supported", __func__);
         return MATX_ERR_NOT_SUPPORTED;
     }
+    if (out_F->reserved && !factor_matches(ls, out_F->owner, &out_F->alloc, MATX_SPARSE_FACTOR_CHOLESKY))
+        return MATX_ERR_INVALID_ARG;
     out_F->alloc = ls->alloc;
-    return ls->vt.factor_chol_csc_d_i8(&ls->alloc, A, out_F);
+    matx_status_t status = ls->vt.factor_chol_csc_d_i8(&ls->alloc, A, out_F);
+    if (out_F->reserved) {
+        out_F->owner = (matx_sparse_solver_plan_t){ls->kind, MATX_SPARSE_FACTOR_CHOLESKY};
+    }
+    return status;
 }
 
 matx_status_t matx_solve_chol_coo_d_i8_factor(const matx_sparse_linsolve_t* ls,
@@ -317,7 +349,8 @@ matx_status_t matx_solve_chol_coo_d_i8_factor(const matx_sparse_linsolve_t* ls,
                                               const matx_double* b,
                                               matx_double* x)
 {
-    if (!ls || !F || !b || !x) {
+    if (!ls || !F || !F->reserved ||
+        !factor_matches(ls, F->owner, &F->alloc, MATX_SPARSE_FACTOR_CHOLESKY) || !b || !x) {
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
@@ -331,10 +364,12 @@ matx_status_t matx_solve_chol_coo_d_i8_factor(const matx_sparse_linsolve_t* ls,
 void matx_factor_chol_coo_d_i8_destroy(const matx_sparse_linsolve_t* ls,
                                        matx_factor_sparse_d_i8_t* F)
 {
-    if (!ls || !F)
+    if (!ls || !F || !F->reserved ||
+        !factor_matches(ls, F->owner, &F->alloc, MATX_SPARSE_FACTOR_CHOLESKY))
         return;
     if (ls->vt.factor_chol_csc_d_i8_destroy) {
         ls->vt.factor_chol_csc_d_i8_destroy(&ls->alloc, F);
+        if (!F->reserved) F->owner.family = MATX_SPARSE_FACTOR_NONE;
     }
 }
 
@@ -372,7 +407,14 @@ matx_status_t matx_factor_chol_coo_z_i8(const matx_sparse_linsolve_t* ls,
         MATX_ERROR("%s: operation not supported", __func__);
         return MATX_ERR_NOT_SUPPORTED;
     }
-    return ls->vt.factor_chol_csc_z_i8(&ls->alloc, A, out_F);
+    if (out_F->reserved && !factor_matches(ls, out_F->owner, &out_F->alloc, MATX_SPARSE_FACTOR_CHOLESKY))
+        return MATX_ERR_INVALID_ARG;
+    out_F->alloc = ls->alloc;
+    matx_status_t status = ls->vt.factor_chol_csc_z_i8(&ls->alloc, A, out_F);
+    if (out_F->reserved) {
+        out_F->owner = (matx_sparse_solver_plan_t){ls->kind, MATX_SPARSE_FACTOR_CHOLESKY};
+    }
+    return status;
 }
 
 matx_status_t matx_solve_chol_coo_z_i8_factor(const matx_sparse_linsolve_t* ls,
@@ -380,7 +422,8 @@ matx_status_t matx_solve_chol_coo_z_i8_factor(const matx_sparse_linsolve_t* ls,
                                                const matx_vec_z_i8_t b,
                                                matx_vec_z_i8_t x)
 {
-    if (!ls || !F || !F->reserved || !b || !x) {
+    if (!ls || !F || !F->reserved ||
+        !factor_matches(ls, F->owner, &F->alloc, MATX_SPARSE_FACTOR_CHOLESKY) || !b || !x) {
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
@@ -394,10 +437,13 @@ matx_status_t matx_solve_chol_coo_z_i8_factor(const matx_sparse_linsolve_t* ls,
 void matx_factor_chol_coo_z_i8_destroy(const matx_sparse_linsolve_t* ls,
                                         matx_factor_sparse_z_i8_t* F)
 {
-    if (!ls || !F || !F->reserved)
+    if (!ls || !F || !F->reserved ||
+        !factor_matches(ls, F->owner, &F->alloc, MATX_SPARSE_FACTOR_CHOLESKY))
         return;
-    if (ls->vt.factor_chol_csc_z_i8_destroy)
+    if (ls->vt.factor_chol_csc_z_i8_destroy) {
         ls->vt.factor_chol_csc_z_i8_destroy(&ls->alloc, F);
+        if (!F->reserved) F->owner.family = MATX_SPARSE_FACTOR_NONE;
+    }
 }
 
 // ---- Numeric-only refactorization ----
@@ -406,7 +452,8 @@ matx_status_t matx_refactor_csc_d_i8(const matx_sparse_linsolve_t* ls,
                                       matx_coo_d_i8_t A,
                                       matx_factor_sparse_d_i8_t* F)
 {
-    if (!ls || !A || !F || !F->reserved) {
+    if (!ls || !A || !F || !F->reserved ||
+        !factor_matches(ls, F->owner, &F->alloc, MATX_SPARSE_FACTOR_LU)) {
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
@@ -460,13 +507,16 @@ matx_status_t matx_analyze_csc_d_i8(const matx_sparse_linsolve_t* ls, matx_coo_d
         return MATX_ERR_INVALID_ARG;
     if (!ls->vt.analyze_d) return MATX_ERR_NOT_SUPPORTED;
     F->alloc = ls->alloc;
-    return ls->vt.analyze_d(&ls->alloc, A, ordering, F);
+    matx_status_t status = ls->vt.analyze_d(&ls->alloc, A, ordering, F);
+    if (F->reserved) F->owner = (matx_sparse_solver_plan_t){ls->kind, MATX_SPARSE_FACTOR_LU};
+    return status;
 }
 
 matx_status_t matx_sparse_factor_stats_d_i8(const matx_sparse_linsolve_t* ls,
     matx_factor_sparse_d_i8_t* F, matx_sparse_factor_stats_t* stats)
 {
-    if (!ls || !F || !F->reserved || !stats) return MATX_ERR_INVALID_ARG;
+    if (!ls || !F || !F->reserved ||
+        !factor_matches(ls, F->owner, &F->alloc, MATX_SPARSE_FACTOR_LU) || !stats) return MATX_ERR_INVALID_ARG;
     return ls->vt.stats_d ? ls->vt.stats_d(F, stats) : MATX_ERR_NOT_SUPPORTED;
 }
 
@@ -474,7 +524,8 @@ matx_status_t matx_solve_csc_d_i8_factor_mrhs(const matx_sparse_linsolve_t* ls,
     matx_factor_sparse_d_i8_t* F, matx_trans_t trans, matx_int64_t n, matx_int64_t nrhs,
     const double* B, double* X)
 {
-    if (!ls || !F || !F->reserved || !B || !X || n <= 0 || nrhs <= 0 ||
+    if (!ls || !F || !F->reserved ||
+        !factor_matches(ls, F->owner, &F->alloc, MATX_SPARSE_FACTOR_LU) || !B || !X || n <= 0 || nrhs <= 0 ||
         (uint64_t)nrhs > SIZE_MAX / sizeof(*B) / (uint64_t)n ||
         (trans != MATX_NO_TRANS && trans != MATX_TRANS && trans != MATX_CONJ_TRANS))
         return MATX_ERR_INVALID_ARG;
@@ -484,7 +535,8 @@ matx_status_t matx_solve_csc_d_i8_factor_mrhs(const matx_sparse_linsolve_t* ls,
 matx_status_t matx_solve_chol_coo_d_i8_factor_mrhs(const matx_sparse_linsolve_t* ls,
     matx_factor_sparse_d_i8_t* F, matx_int64_t n, matx_int64_t nrhs, const double* B, double* X)
 {
-    if (!ls || !F || !F->reserved || !B || !X || n <= 0 || nrhs <= 0 ||
+    if (!ls || !F || !F->reserved ||
+        !factor_matches(ls, F->owner, &F->alloc, MATX_SPARSE_FACTOR_CHOLESKY) || !B || !X || n <= 0 || nrhs <= 0 ||
         (uint64_t)nrhs > SIZE_MAX / sizeof(*B) / (uint64_t)n)
         return MATX_ERR_INVALID_ARG;
     return ls->vt.chol_batch_d ? ls->vt.chol_batch_d(F, n, nrhs, B, X) : MATX_ERR_NOT_SUPPORTED;
@@ -498,13 +550,16 @@ matx_status_t matx_analyze_csc_z_i8(const matx_sparse_linsolve_t* ls, matx_coo_z
         return MATX_ERR_INVALID_ARG;
     if (!ls->vt.analyze_z) return MATX_ERR_NOT_SUPPORTED;
     F->alloc = ls->alloc;
-    return ls->vt.analyze_z(&ls->alloc, A, ordering, F);
+    matx_status_t status = ls->vt.analyze_z(&ls->alloc, A, ordering, F);
+    if (F->reserved) F->owner = (matx_sparse_solver_plan_t){ls->kind, MATX_SPARSE_FACTOR_LU};
+    return status;
 }
 
 matx_status_t matx_sparse_factor_stats_z_i8(const matx_sparse_linsolve_t* ls,
     matx_factor_sparse_z_i8_t* F, matx_sparse_factor_stats_t* stats)
 {
-    if (!ls || !F || !F->reserved || !stats) return MATX_ERR_INVALID_ARG;
+    if (!ls || !F || !F->reserved ||
+        !factor_matches(ls, F->owner, &F->alloc, MATX_SPARSE_FACTOR_LU) || !stats) return MATX_ERR_INVALID_ARG;
     return ls->vt.stats_z ? ls->vt.stats_z(F, stats) : MATX_ERR_NOT_SUPPORTED;
 }
 
@@ -512,7 +567,8 @@ matx_status_t matx_solve_csc_z_i8_factor_mrhs(const matx_sparse_linsolve_t* ls,
     matx_factor_sparse_z_i8_t* F, matx_trans_t trans, matx_int64_t n, matx_int64_t nrhs,
     const matx_complex_d_t* B, matx_complex_d_t* X)
 {
-    if (!ls || !F || !F->reserved || !B || !X || n <= 0 || nrhs <= 0 ||
+    if (!ls || !F || !F->reserved ||
+        !factor_matches(ls, F->owner, &F->alloc, MATX_SPARSE_FACTOR_LU) || !B || !X || n <= 0 || nrhs <= 0 ||
         (uint64_t)nrhs > SIZE_MAX / sizeof(*B) / (uint64_t)n ||
         (trans != MATX_NO_TRANS && trans != MATX_TRANS && trans != MATX_CONJ_TRANS))
         return MATX_ERR_INVALID_ARG;
@@ -522,7 +578,8 @@ matx_status_t matx_solve_csc_z_i8_factor_mrhs(const matx_sparse_linsolve_t* ls,
 matx_status_t matx_solve_chol_coo_z_i8_factor_mrhs(const matx_sparse_linsolve_t* ls,
     matx_factor_sparse_z_i8_t* F, matx_int64_t n, matx_int64_t nrhs, const matx_complex_d_t* B, matx_complex_d_t* X)
 {
-    if (!ls || !F || !F->reserved || !B || !X || n <= 0 || nrhs <= 0 ||
+    if (!ls || !F || !F->reserved ||
+        !factor_matches(ls, F->owner, &F->alloc, MATX_SPARSE_FACTOR_CHOLESKY) || !B || !X || n <= 0 || nrhs <= 0 ||
         (uint64_t)nrhs > SIZE_MAX / sizeof(*B) / (uint64_t)n)
         return MATX_ERR_INVALID_ARG;
     return ls->vt.chol_batch_z ? ls->vt.chol_batch_z(F, n, nrhs, B, X) : MATX_ERR_NOT_SUPPORTED;
@@ -531,7 +588,8 @@ matx_status_t matx_solve_chol_coo_z_i8_factor_mrhs(const matx_sparse_linsolve_t*
 matx_status_t matx_refactor_csc_z_i8(const matx_sparse_linsolve_t* ls,
     matx_coo_z_i8_t A, matx_factor_sparse_z_i8_t* F)
 {
-    if (!ls || !A || !F || !F->reserved) return MATX_ERR_INVALID_ARG;
+    if (!ls || !A || !F || !F->reserved ||
+        !factor_matches(ls, F->owner, &F->alloc, MATX_SPARSE_FACTOR_LU)) return MATX_ERR_INVALID_ARG;
     if (!ls->vt.refactor_csc_z_i8) return MATX_ERR_NOT_SUPPORTED;
     return ls->vt.refactor_csc_z_i8(&ls->alloc, A, F);
 }
@@ -546,4 +604,33 @@ matx_status_t matx_solve_chol_coo_z_i8(const matx_sparse_linsolve_t* ls,
     st = matx_solve_chol_coo_z_i8_factor(ls, &F, b, x);
     matx_factor_chol_coo_z_i8_destroy(ls, &F);
     return st;
+}
+
+matx_status_t matx_sparse_solver_select(matx_int64_t n, matx_int64_t nnz,
+    bool positive_definite, bool reuse_pattern, matx_sparse_solver_plan_t* plan)
+{
+    if (!plan || n <= 0 || nnz <= 0) return MATX_ERR_INVALID_ARG;
+    const matx_sparse_linsolve_backend_kind_t klu = MATX_LINSOLVE_BACKEND_SUITESPARSE_KLU;
+    const matx_sparse_linsolve_backend_kind_t umf = MATX_LINSOLVE_BACKEND_UMFPACK;
+    const matx_sparse_linsolve_backend_kind_t mumps = MATX_LINSOLVE_BACKEND_MUMPS;
+    if (positive_definite && !reuse_pattern && matx_sparse_solver_available(klu)) {
+        *plan = (matx_sparse_solver_plan_t){klu, MATX_SPARSE_FACTOR_CHOLESKY};
+        return MATX_OK;
+    }
+    // Heuristic only. Prefer KLU for circuit-like sparsity and a multifrontal
+    // solver for larger, more connected systems. Never silently lose reuse.
+    const bool sparse = nnz / n < 10;
+    const matx_sparse_linsolve_backend_kind_t candidates[] = {
+        sparse ? klu : (n >= 100000 && !reuse_pattern ? mumps : umf),
+        umf, klu, mumps, MATX_LINSOLVE_BACKEND_SUPERLU, MATX_LINSOLVE_BACKEND_CXSPARSE
+    };
+    for (size_t i = 0; i < sizeof(candidates)/sizeof(candidates[0]); ++i) {
+        matx_sparse_linsolve_backend_kind_t k = candidates[i];
+        if (reuse_pattern && k != klu && k != umf) continue;
+        if (k == MATX_LINSOLVE_BACKEND_SUPERLU && (n >= INT_MAX || nnz > INT_MAX)) continue;
+        if (!matx_sparse_solver_available(k)) continue;
+        *plan = (matx_sparse_solver_plan_t){k, MATX_SPARSE_FACTOR_LU};
+        return MATX_OK;
+    }
+    return MATX_ERR_NOT_SUPPORTED;
 }

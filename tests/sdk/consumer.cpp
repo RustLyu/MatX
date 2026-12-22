@@ -16,6 +16,22 @@ int main()
     auto vec = matx_vec_default();
     auto sp = matx_sparse_default();
     std::puts(matx_backend_get_name());
+    matx_sparse_linsolve_backend_kind_t kinds[6]{};
+    const auto count = matx_sparse_solver_list(kinds, 6);
+    for (size_t i=0; i<count; ++i) {
+        auto solver = matx_sparse_linsolve_by_type(kinds[i],alloc);
+        matx_int64_t indices[]{0,1};
+        double values[]{2,4}, rhs[]{4,12}, x[2]{};
+        matx_coo_d_i8_t matrix{};
+        matx_factor_sparse_d_i8_t factor{};
+        if (matx_coo_sparse_d_i8_create(&alloc,&matrix,2,2,2,indices,indices,values)) return 2;
+        auto status = matx_factor_csc_d_i8(&solver,matrix,&factor);
+        if (status == MATX_OK) status = matx_solve_csc_d_i8_factor(&solver,&factor,rhs,x);
+        matx_factor_csc_d_i8_destroy(&solver,&factor);
+        matx_coo_sparse_d_i8_destroy(&alloc,matrix);
+        if (status != MATX_OK || x[0]!=2 || x[1]!=3) return 3;
+    }
+    std::printf("Verified %zu LU backends\n", count);
     return std::strcmp(EXPECTED_BACKEND, matx_backend_get_name()) ||
            !dense.vt.factor_dense_d_i8 || !blas.vt.dgemm || !vec.vt.dscal ||
            !sp.vt.spmv_d_i8 ||

@@ -14,6 +14,7 @@ add_executable(${PROJECT_NAME}
   test_compute_sparse.cpp
   test_solve.cpp
   test_provider.cpp
+  test_solver_coexistence.cpp
   test_sparse_iterative.cpp
   test_sparse_conversion.cpp
   test_extended_numeric.cpp
@@ -54,13 +55,13 @@ if(WIN32)
 
   # SuperLU (optional)
   if(MATX_ENABLE_SUPERLU)
-    file(GLOB superlu_dlls "${DEPEND_LIB_OUTPUT}/superlu_lib/bin/*.dll")
+    file(GLOB superlu_dlls "${MATX_SUPERLU_PREFIX}/bin/*.dll")
     list(APPEND DLL_FILES ${superlu_dlls})
   endif()
 
   # MUMPS (optional)
   if(MATX_ENABLE_MUMPS)
-    file(GLOB mumps_dlls "${DEPEND_LIB_OUTPUT}/mumps/bin/*.dll")
+    file(GLOB mumps_dlls "${MUMPS_INSTALL_DIR}/bin/*.dll")
     list(APPEND DLL_FILES ${mumps_dlls})
   endif()
 
@@ -95,3 +96,9 @@ include(CTest)
 add_test(NAME matx_tests COMMAND matx_tests)
 
 add_test(NAME matx_provider_config COMMAND "${CMAKE_COMMAND}" -P "${CMAKE_CURRENT_SOURCE_DIR}/provider_config.cmake")
+
+find_package(Threads REQUIRED)
+target_link_libraries(matx_tests PRIVATE Threads::Threads)
+target_compile_definitions(matx_tests PRIVATE
+    MATX_TEST_MUMPS=$<BOOL:${MATX_ENABLE_MUMPS}>
+    MATX_TEST_SUPERLU=$<BOOL:${MATX_ENABLE_SUPERLU}>)

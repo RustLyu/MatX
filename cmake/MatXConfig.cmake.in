@@ -65,13 +65,12 @@ if(@MATX_ENABLE_SUITESPARSE@)
 endif()
 
 if(@MATX_ENABLE_SUPERLU@)
-  if(NOT TARGET superlu)
-    find_library(_matx_superlu_library NAMES superlu
+  if(NOT TARGET MatX::SuperLU)
+    find_library(_matx_superlu_ilp64_library NAMES matx_superlu_ilp64
       PATHS "${_matx_lib_dir}" NO_DEFAULT_PATH REQUIRED)
-    add_library(superlu UNKNOWN IMPORTED)
-    set_target_properties(superlu PROPERTIES
-      IMPORTED_LOCATION "${_matx_superlu_library}"
-      INTERFACE_INCLUDE_DIRECTORIES "${_matx_prefix}/@CMAKE_INSTALL_INCLUDEDIR@"
+    add_library(MatX::SuperLU UNKNOWN IMPORTED)
+    set_target_properties(MatX::SuperLU PROPERTIES
+      IMPORTED_LOCATION "${_matx_superlu_ilp64_library}"
     )
   endif()
 endif()

@@ -8,6 +8,9 @@
 #if MATX_HAVE_MUMPS
 #include <dmumps_c.h>
 #include <zmumps_c.h>
+void matx_dmumps_call(DMUMPS_STRUC_C* ctx);
+void matx_zmumps_call(ZMUMPS_STRUC_C* ctx);
+_Static_assert(sizeof(MUMPS_INT) == 8, "MatX requires ILP64 MUMPS");
 #endif
 
 /**
@@ -60,7 +63,7 @@ static void mumps_factor_csc_d_i8_destroy(const matx_alloc_t* alloc, matx_factor
     // Cleanup MUMPS internal data
     if (ptr->initialized) {
         ptr->mumps.job = -2;
-        dmumps_c(&ptr->mumps);
+        matx_dmumps_call(&ptr->mumps);
     }
     // Free allocated arrays
     matx_free(alloc, ptr->irn);
@@ -133,9 +136,9 @@ static matx_status_t mumps_factor_csc_d_i8(const matx_alloc_t* alloc, matx_coo_d
     F->mumps.par = 1;                // Host does all work
     F->mumps.sym = 0;                // Unsymmetric matrix
     F->mumps.job = -1;
-    dmumps_c(&F->mumps);
+    matx_dmumps_call(&F->mumps);
     if (F->mumps.info[0] != 0) {
-        MATX_ERROR("MUMPS real initialization failed, info[0]=%d", F->mumps.info[0]);
+        MATX_ERROR("MUMPS real initialization failed, info[0]=%lld", (long long) F->mumps.info[0]);
         mumps_factor_csc_d_i8_destroy(alloc, out_F);
         return MATX_ERR_INTERNAL;
     }
@@ -154,18 +157,18 @@ static matx_status_t mumps_factor_csc_d_i8(const matx_alloc_t* alloc, matx_coo_d
 
     // Step 1: Analysis
     F->mumps.job = 1;
-    dmumps_c(&F->mumps);
+    matx_dmumps_call(&F->mumps);
     if (F->mumps.info[0] != 0) {
-        MATX_ERROR("MUMPS real analysis failed, info[0]=%d", F->mumps.info[0]);
+        MATX_ERROR("MUMPS real analysis failed, info[0]=%lld", (long long) F->mumps.info[0]);
         mumps_factor_csc_d_i8_destroy(alloc, out_F);
         return MATX_ERR_INTERNAL;
     }
 
     // Step 2: Factorization
     F->mumps.job = 2;
-    dmumps_c(&F->mumps);
+    matx_dmumps_call(&F->mumps);
     if (F->mumps.info[0] != 0) {
-        MATX_ERROR("MUMPS real factorization failed, info[0]=%d", F->mumps.info[0]);
+        MATX_ERROR("MUMPS real factorization failed, info[0]=%lld", (long long) F->mumps.info[0]);
         mumps_factor_csc_d_i8_destroy(alloc, out_F);
         return MATX_ERR_INTERNAL;
     }
@@ -205,9 +208,9 @@ static matx_status_t mumps_solve_csc_d_i8(const matx_alloc_t* alloc, matx_factor
 
     // Solve
     ptr->mumps.job = 3;
-    dmumps_c(&ptr->mumps);
+    matx_dmumps_call(&ptr->mumps);
     if (ptr->mumps.info[0] != 0) {
-        MATX_ERROR("MUMPS real solve failed, info[0]=%d", ptr->mumps.info[0]);
+        MATX_ERROR("MUMPS real solve failed, info[0]=%lld", (long long) ptr->mumps.info[0]);
         return MATX_ERR_INTERNAL;
     }
 
@@ -229,7 +232,7 @@ static void mumps_factor_csc_z_i8_destroy(const matx_alloc_t* alloc, matx_factor
     // Cleanup MUMPS internal data
     if (ptr->initialized) {
         ptr->mumps.job = -2;
-        zmumps_c(&ptr->mumps);
+        matx_zmumps_call(&ptr->mumps);
     }
     // Free allocated arrays
     matx_free(alloc, ptr->irn);
@@ -303,9 +306,9 @@ static matx_status_t mumps_factor_csc_z_i8(const matx_alloc_t* alloc, matx_coo_z
     F->mumps.par = 1;
     F->mumps.sym = 0;
     F->mumps.job = -1;
-    zmumps_c(&F->mumps);
+    matx_zmumps_call(&F->mumps);
     if (F->mumps.info[0] != 0) {
-        MATX_ERROR("MUMPS complex initialization failed, info[0]=%d", F->mumps.info[0]);
+        MATX_ERROR("MUMPS complex initialization failed, info[0]=%lld", (long long) F->mumps.info[0]);
         mumps_factor_csc_z_i8_destroy(alloc, out_F);
         return MATX_ERR_INTERNAL;
     }
@@ -324,18 +327,18 @@ static matx_status_t mumps_factor_csc_z_i8(const matx_alloc_t* alloc, matx_coo_z
 
     // Analysis
     F->mumps.job = 1;
-    zmumps_c(&F->mumps);
+    matx_zmumps_call(&F->mumps);
     if (F->mumps.info[0] != 0) {
-        MATX_ERROR("MUMPS complex analysis failed, info[0]=%d", F->mumps.info[0]);
+        MATX_ERROR("MUMPS complex analysis failed, info[0]=%lld", (long long) F->mumps.info[0]);
         mumps_factor_csc_z_i8_destroy(alloc, out_F);
         return MATX_ERR_INTERNAL;
     }
 
     // Factorization
     F->mumps.job = 2;
-    zmumps_c(&F->mumps);
+    matx_zmumps_call(&F->mumps);
     if (F->mumps.info[0] != 0) {
-        MATX_ERROR("MUMPS complex factorization failed, info[0]=%d", F->mumps.info[0]);
+        MATX_ERROR("MUMPS complex factorization failed, info[0]=%lld", (long long) F->mumps.info[0]);
         mumps_factor_csc_z_i8_destroy(alloc, out_F);
         return MATX_ERR_INTERNAL;
     }
@@ -404,9 +407,9 @@ static matx_status_t mumps_solve_csc_z_i8(const matx_alloc_t* alloc, matx_factor
 
     // Solve
     ptr->mumps.job = 3;
-    zmumps_c(&ptr->mumps);
+    matx_zmumps_call(&ptr->mumps);
     if (ptr->mumps.info[0] != 0) {
-        MATX_ERROR("MUMPS complex solve failed, info[0]=%d", ptr->mumps.info[0]);
+        MATX_ERROR("MUMPS complex solve failed, info[0]=%lld", (long long) ptr->mumps.info[0]);
         if (allocated_rhs)
             matx_free(alloc, rhs);
         return MATX_ERR_INTERNAL;

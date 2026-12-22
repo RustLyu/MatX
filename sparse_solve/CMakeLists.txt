@@ -30,9 +30,7 @@ target_link_libraries(${PROJECT_NAME}
   PUBLIC MatX::core
 )
 
-# SuiteSparse and MUMPS use the selected BLAS ABI. Put it before PETSc in the
-# final link order so their BLAS symbols cannot bind to PETSc's bundled LP64
-# f2cblaslapack when MatX uses an ILP64 OpenBLAS.
+# All direct solvers use the selected ILP64 provider.
 target_link_libraries(${PROJECT_NAME} PRIVATE MatX::LAPACK)
 
 target_include_directories(${PROJECT_NAME}
@@ -101,32 +99,14 @@ if(MATX_ENABLE_CXSPARSE)
 endif()
 
 if(MATX_ENABLE_SUPERLU)
-  if(TARGET superlu)
-    target_sources(${PROJECT_NAME} PRIVATE src/matx_superlu_stub.c)
-    target_compile_definitions(${PROJECT_NAME} PRIVATE MATX_HAVE_SUPERLU=1)
-    target_link_libraries(${PROJECT_NAME} PRIVATE superlu)
-  elseif(TARGET superlu::superlu)
-    target_sources(${PROJECT_NAME} PRIVATE src/matx_superlu_stub.c)
-    target_compile_definitions(${PROJECT_NAME} PRIVATE MATX_HAVE_SUPERLU=1)
-    target_link_libraries(${PROJECT_NAME} PRIVATE superlu::superlu)
-  else()
-    message(WARNING "MATX_ENABLE_SUPERLU=ON but SuperLU target is unavailable; sparse_solve will build without SuperLU backend.")
-  endif()
+  target_compile_definitions(${PROJECT_NAME} PRIVATE MATX_HAVE_SUPERLU=1)
+  target_link_libraries(${PROJECT_NAME} PRIVATE MatX::SuperLU)
 endif()
 
 if(MATX_ENABLE_MUMPS)
-  if(TARGET MUMPS::MUMPS)
-    target_compile_definitions(${PROJECT_NAME} PRIVATE MATX_HAVE_MUMPS=1)
-    target_link_libraries(${PROJECT_NAME} PRIVATE MUMPS::MUMPS)
-  elseif(TARGET dmumps)
-    target_compile_definitions(${PROJECT_NAME} PRIVATE MATX_HAVE_MUMPS=1)
-    target_link_libraries(${PROJECT_NAME} PRIVATE dmumps)
-    if(TARGET mumps_common)
-      target_link_libraries(${PROJECT_NAME} PRIVATE mumps_common)
-    endif()
-  else()
-    message(WARNING "MATX_ENABLE_MUMPS=ON but MUMPS target is unavailable; sparse_solve will build without MUMPS backend.")
-  endif()
+  target_sources(${PROJECT_NAME} PRIVATE src/matx_mumps_runtime.cpp)
+  target_compile_definitions(${PROJECT_NAME} PRIVATE MATX_HAVE_MUMPS=1)
+  target_link_libraries(${PROJECT_NAME} PRIVATE MUMPS::MUMPS)
 endif()
 
 target_sources(${PROJECT_NAME}
