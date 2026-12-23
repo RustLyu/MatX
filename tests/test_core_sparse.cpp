@@ -12,8 +12,8 @@ extern "C" {
 TEST(core_sparse, coo_d_i8_create_destroy)
 {
     matx_alloc_t a = matx_alloc_default();
-    matx_int64_t rows[3] = {0, 1, 2};
-    matx_int64_t cols[3] = {0, 1, 2};
+    matx_int_t rows[3] = {0, 1, 2};
+    matx_int_t cols[3] = {0, 1, 2};
     matx_double vals[3] = {1.0, 2.0, 3.0};
     matx_coo_d_i8_t A = NULL;
     ASSERT_EQ(matx_coo_sparse_d_i8_create(&a, &A, 3, 3, 3, rows, cols, vals), MATX_OK);
@@ -63,8 +63,8 @@ TEST(core_sparse, coo_d_i8_create_invalid_args)
 TEST(core_sparse, coo_d_i8_dup)
 {
     matx_alloc_t a = matx_alloc_default();
-    matx_int64_t rows[2] = {0, 1};
-    matx_int64_t cols[2] = {1, 0};
+    matx_int_t rows[2] = {0, 1};
+    matx_int_t cols[2] = {1, 0};
     matx_double vals[2] = {5.0, 7.0};
     matx_coo_d_i8_t A = NULL;
     ASSERT_EQ(matx_coo_sparse_d_i8_create(&a, &A, 2, 2, 2, rows, cols, vals), MATX_OK);
@@ -101,8 +101,8 @@ TEST(core_sparse, coo_d_i8_destroy_null_safe)
 TEST(core_sparse, coo_z_i8_create_destroy)
 {
     matx_alloc_t a = matx_alloc_default();
-    matx_int64_t rows[2] = {0, 1};
-    matx_int64_t cols[2] = {0, 1};
+    matx_int_t rows[2] = {0, 1};
+    matx_int_t cols[2] = {0, 1};
     matx_complex_d_t vals[2] = {{1.0, 0.5}, {2.0, -0.5}};
     matx_coo_z_i8_t A = NULL;
     ASSERT_EQ(matx_coo_sparse_z_i8_create(&a, &A, 2, 2, 2, rows, cols, vals), MATX_OK);
@@ -123,8 +123,8 @@ TEST(core_sparse, coo_z_i8_create_destroy)
 TEST(core_sparse, coo_z_i8_dup)
 {
     matx_alloc_t a = matx_alloc_default();
-    matx_int64_t rows[2] = {0, 1};
-    matx_int64_t cols[2] = {0, 1};
+    matx_int_t rows[2] = {0, 1};
+    matx_int_t cols[2] = {0, 1};
     matx_complex_d_t vals[2] = {{3.0, 1.0}, {4.0, 2.0}};
     matx_coo_z_i8_t A = NULL;
     ASSERT_EQ(matx_coo_sparse_z_i8_create(&a, &A, 2, 2, 2, rows, cols, vals), MATX_OK);
@@ -147,8 +147,8 @@ TEST(core_sparse, coo_z_i8_dup)
 TEST(core_sparse, coo_z_i8_wrap)
 {
     matx_alloc_t a = matx_alloc_default();
-    matx_int64_t rows[3] = {0, 1, 1};
-    matx_int64_t cols[3] = {0, 0, 1};
+    matx_int_t rows[3] = {0, 1, 1};
+    matx_int_t cols[3] = {0, 0, 1};
     matx_complex_d_t vals[3] = {{1.0, 0.0}, {2.0, 0.0}, {3.0, 0.0}};
     matx_coo_z_i8_t A = NULL;
     ASSERT_EQ(matx_coo_sparse_z_i8_wrap(&a, &A, 2, 2, 3, rows, cols, vals), MATX_OK);
@@ -196,8 +196,8 @@ TEST(core_sparse, csc_d_i8_create_invalid_args)
 TEST(core_sparse, csc_d_i8_wrap)
 {
     matx_alloc_t a = matx_alloc_default();
-    matx_int64_t col_ptr[4] = {0, 2, 3, 4};
-    matx_int64_t row_ind[4] = {0, 1, 0, 1};
+    matx_int_t col_ptr[4] = {0, 2, 3, 4};
+    matx_int_t row_ind[4] = {0, 1, 0, 1};
     matx_double vals[4] = {1.0, 2.0, 3.0, 4.0};
     matx_csc_d_i8_t A = NULL;
     ASSERT_EQ(matx_csc_sparse_d_i8_wrap(&a, &A, 2, 3, 4, col_ptr, row_ind, vals), MATX_OK);

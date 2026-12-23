@@ -2,7 +2,11 @@
 # 32-bit calls before linking. Never interpose on the provider's symbols.
 function(matx_attach_superlu_bridge)
     # Keep the private ABI distinct from a system SuperLU installation.
-    set_target_properties(superlu PROPERTIES OUTPUT_NAME matx_superlu_ilp64)
+    set_target_properties(superlu PROPERTIES OUTPUT_NAME matx_superlu_${MATX_INDEX_SUFFIX})
+    if(MATX_INDEX_SUFFIX STREQUAL "i4")
+        # Native LP64 Fortran calls already have the correct ABI.
+        return()
+    endif()
     foreach(name IN ITEMS dasum dnrm2 idamax dzasum dznrm2 izamax
             dcopy dswap daxpy dgemv dgemm dtrsv dtrsm
             zcopy zswap zaxpy zgemv zgemm ztrsv ztrsm)

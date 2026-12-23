@@ -25,7 +25,7 @@ matx_status_t transform(V x, V y, V out, Fn fn)
 {
     if (!valid(x) || !valid(y) || !valid(out) || x->n != y->n || x->n != out->n)
         return MATX_ERR_INVALID_ARG;
-    for (matx_int64_t i = 0; i < x->n; ++i)
+    for (matx_int_t i = 0; i < x->n; ++i)
         out->data[i*out->stride] = store(fn(load(x->data[i*x->stride]), load(y->data[i*y->stride])));
     return MATX_OK;
 }
@@ -56,12 +56,12 @@ matx_status_t matx_vec_sqrt_d_i8(matx_vec_d_i8_t x, matx_vec_d_i8_t out)
     return transform(x, x, out, [](auto a, auto) { return std::sqrt(a); });
 }
 
-matx_status_t matx_vec_iamin_d_i8(matx_vec_d_i8_t x, matx_int64_t* index)
+matx_status_t matx_vec_iamin_d_i8(matx_vec_d_i8_t x, matx_int_t* index)
 {
     if (!valid(x) || !index) return MATX_ERR_INVALID_ARG;
     *index = 0;
     double best = score(load(x->data[0]));
-    for (matx_int64_t i = 1; i < x->n; ++i) {
+    for (matx_int_t i = 1; i < x->n; ++i) {
         double current = score(load(x->data[i*x->stride]));
         if (current < best) { best = current; *index = i; }
     }
@@ -72,7 +72,7 @@ matx_status_t matx_vec_sum_d_i8(matx_vec_d_i8_t x, double* sum)
 {
     if (!valid(x) || !sum) return MATX_ERR_INVALID_ARG;
     double result{};
-    for (matx_int64_t i = 0; i < x->n; ++i)
+    for (matx_int_t i = 0; i < x->n; ++i)
         result += load(x->data[i*x->stride]);
     *sum = store(result);
     return MATX_OK;
@@ -82,7 +82,7 @@ matx_status_t matx_vec_mul_add_d_i8(matx_vec_d_i8_t x, matx_vec_d_i8_t y, matx_v
 {
     if (!valid(x) || !valid(y) || !valid(out) || x->n != y->n || x->n != out->n)
         return MATX_ERR_INVALID_ARG;
-    for (matx_int64_t i = 0; i < x->n; ++i) {
+    for (matx_int_t i = 0; i < x->n; ++i) {
         auto& dst = out->data[i*out->stride];
         dst = store(load(x->data[i*x->stride]) * load(y->data[i*y->stride]) + load(dst));
     }
@@ -119,12 +119,12 @@ matx_status_t matx_vec_conj_z_i8(matx_vec_z_i8_t x, matx_vec_z_i8_t out)
     return transform(x, x, out, [](auto a, auto) { return std::conj(a); });
 }
 
-matx_status_t matx_vec_iamin_z_i8(matx_vec_z_i8_t x, matx_int64_t* index)
+matx_status_t matx_vec_iamin_z_i8(matx_vec_z_i8_t x, matx_int_t* index)
 {
     if (!valid(x) || !index) return MATX_ERR_INVALID_ARG;
     *index = 0;
     double best = score(load(x->data[0]));
-    for (matx_int64_t i = 1; i < x->n; ++i) {
+    for (matx_int_t i = 1; i < x->n; ++i) {
         double current = score(load(x->data[i*x->stride]));
         if (current < best) { best = current; *index = i; }
     }
@@ -135,7 +135,7 @@ matx_status_t matx_vec_sum_z_i8(matx_vec_z_i8_t x, matx_complex_d_t* sum)
 {
     if (!valid(x) || !sum) return MATX_ERR_INVALID_ARG;
     Z result{};
-    for (matx_int64_t i = 0; i < x->n; ++i)
+    for (matx_int_t i = 0; i < x->n; ++i)
         result += load(x->data[i*x->stride]);
     *sum = store(result);
     return MATX_OK;
@@ -145,7 +145,7 @@ matx_status_t matx_vec_mul_add_z_i8(matx_vec_z_i8_t x, matx_vec_z_i8_t y, matx_v
 {
     if (!valid(x) || !valid(y) || !valid(out) || x->n != y->n || x->n != out->n)
         return MATX_ERR_INVALID_ARG;
-    for (matx_int64_t i = 0; i < x->n; ++i) {
+    for (matx_int_t i = 0; i < x->n; ++i) {
         auto& dst = out->data[i*out->stride];
         dst = store(load(x->data[i*x->stride]) * load(y->data[i*y->stride]) + load(dst));
     }
@@ -156,7 +156,7 @@ matx_status_t matx_vec_minmax_d_i8(matx_vec_d_i8_t x, double* minimum, double* m
 {
     if (!valid(x) || !minimum || !maximum || minimum == maximum) return MATX_ERR_INVALID_ARG;
     double low = x->data[0], high = low;
-    for (matx_int64_t i = 1; i < x->n; ++i) {
+    for (matx_int_t i = 1; i < x->n; ++i) {
         low = std::fmin(low, x->data[i*x->stride]);
         high = std::fmax(high, x->data[i*x->stride]);
     }

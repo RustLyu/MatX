@@ -2,22 +2,22 @@
 #include <stdatomic.h>
 #include <lapacke.h>
 
-_Static_assert(sizeof(lapack_int) == sizeof(matx_int64_t), "ILP64 LAPACK required");
+_Static_assert(sizeof(lapack_int) == sizeof(matx_blas_int_t), "LAPACK integer width mismatch");
 #if MATX_ENABLE_OPENBLAS
 #include <cblas.h>
-_Static_assert(sizeof(blasint) == 8, "ILP64 OpenBLAS required");
+_Static_assert(sizeof(blasint) == sizeof(matx_blas_int_t), "OpenBLAS integer width mismatch");
 #define PROVIDER "OPENBLAS"
 #define BLAS_NAME "OpenBLAS"
 #define LAPACK_NAME "OpenBLAS"
 #elif MATX_ENABLE_BLIS
 #include <blis.h>
-_Static_assert(sizeof(f77_int) == 8, "ILP64 BLIS required");
+_Static_assert(sizeof(f77_int) == sizeof(matx_blas_int_t), "BLIS integer width mismatch");
 #define PROVIDER "AMD_AOCL"
 #define BLAS_NAME "BLIS"
 #define LAPACK_NAME "libFLAME"
 #elif MATX_ENABLE_NETLIB
 #include <cblas.h>
-_Static_assert(sizeof(CBLAS_INT) == 8, "ILP64 CBLAS required");
+_Static_assert(sizeof(CBLAS_INT) == sizeof(matx_blas_int_t), "CBLAS integer width mismatch");
 #define PROVIDER "NETLIB"
 #define BLAS_NAME "Netlib BLAS"
 #define LAPACK_NAME "Netlib LAPACK"
@@ -43,10 +43,10 @@ const char* matx_backend_get_build_info(void)
 #if MATX_ENABLE_OPENBLAS
     return openblas_get_config();
 #else
-    return PROVIDER " ILP64";
+    return MATX_INTEGER_SIZE == 64 ? PROVIDER " ILP64" : PROVIDER " LP64";
 #endif
 }
-int matx_backend_get_integer_size(void) { return 64; }
+int matx_backend_get_integer_size(void) { return MATX_INTEGER_SIZE; }
 int matx_get_num_threads(void)
 {
 #if MATX_ENABLE_OPENBLAS
@@ -104,7 +104,7 @@ matx_status_t matx_set_dynamic_threads(bool enabled)
 bool matx_backend_has_feature(matx_feature_t f)
 {
     switch (f) {
-    case MATX_FEATURE_ILP64:
+    case MATX_FEATURE_ILP64: return MATX_INTEGER_SIZE == 64;
     case MATX_FEATURE_COMPLEX:
     case MATX_FEATURE_BATCH_GEMM: return true;
     case MATX_FEATURE_DYNAMIC_THREADS: return MATX_BATCH_OPENMP != 0;
@@ -125,7 +125,7 @@ bool matx_backend_supports_batched_gemm(void) { return matx_backend_has_feature(
 matx_backend_info_t matx_backend_get_info(void)
 {
     return (matx_backend_info_t){BLAS_NAME, LAPACK_NAME, matx_backend_get_version(),
-        matx_backend_get_build_info(), 64, matx_get_num_threads(), matx_get_max_threads()};
+        matx_backend_get_build_info(), MATX_INTEGER_SIZE, matx_get_num_threads(), matx_get_max_threads()};
 }
 // Conservative crossover for small square products. See matx_tune_gemm.
 static atomic_int small_limit = MATX_ENABLE_OPENBLAS ? 4 : 16;

@@ -6,7 +6,7 @@
 #include "matx/matx_types_internal.h"
 #include "matx_spgemm_ref.h"
 
-#ifdef MATX_ENABLE_GRAPHBLAS
+#if MATX_ENABLE_GRAPHBLAS
 #include "GraphBLAS.h"
 #endif
 
@@ -26,8 +26,8 @@
 
 typedef struct
 {
-    matx_int64_t row;
-    matx_int64_t col;
+    matx_int_t row;
+    matx_int_t col;
     matx_double real;
     matx_double imag;
     unsigned char occupied;
@@ -40,7 +40,7 @@ typedef enum
     MATX_SPARSE_NORM_FROBENIUS
 } matx_sparse_norm_kind_t;
 
-static uint64_t sparse_coordinate_hash(matx_int64_t row, matx_int64_t col)
+static uint64_t sparse_coordinate_hash(matx_int_t row, matx_int_t col)
 {
     uint64_t value = (uint64_t) row * UINT64_C(0x9e3779b185ebca87)
                      ^ (uint64_t) col * UINT64_C(0xc2b2ae3d27d4eb4f);
@@ -58,11 +58,11 @@ static uint64_t sparse_coordinate_hash(matx_int64_t row, matx_int64_t col)
  * summed before taking absolute values or squares.
  */
 static matx_status_t ref_sparse_norm_coo(const matx_alloc_t* alloc,
-                                         matx_int64_t nrows,
-                                         matx_int64_t ncols,
-                                         matx_int64_t nnz,
-                                         const matx_int64_t* rows,
-                                         const matx_int64_t* columns,
+                                         matx_int_t nrows,
+                                         matx_int_t ncols,
+                                         matx_int_t nnz,
+                                         const matx_int_t* rows,
+                                         const matx_int_t* columns,
                                          const matx_double* real_values,
                                          const matx_complex_d_t* complex_values,
                                          matx_sparse_norm_kind_t kind,
@@ -86,7 +86,7 @@ static matx_status_t ref_sparse_norm_coo(const matx_alloc_t* alloc,
      * directly from the COO arrays avoids an O(nnz) hash-table build +
      * O(2*nnz) full-table scan. */
     int sorted_dedup = 1;
-    for (matx_int64_t k = 1; k < nnz; ++k) {
+    for (matx_int_t k = 1; k < nnz; ++k) {
         if (columns[k] < columns[k - 1]
             || (columns[k] == columns[k - 1]
                 && rows[k] < rows[k - 1])
@@ -98,7 +98,7 @@ static matx_status_t ref_sparse_norm_coo(const matx_alloc_t* alloc,
     }
     if (sorted_dedup) {
         /* validate all indices once */
-        for (matx_int64_t k = 0; k < nnz; ++k) {
+        for (matx_int_t k = 0; k < nnz; ++k) {
             if (rows[k] < 0 || rows[k] >= nrows
                 || columns[k] < 0 || columns[k] >= ncols) {
                 return MATX_ERR_INVALID_ARG;
@@ -110,30 +110,30 @@ static matx_status_t ref_sparse_norm_coo(const matx_alloc_t* alloc,
         if (kind == MATX_SPARSE_NORM_FROBENIUS) {
             matx_double sum_sq = 0.0;
             #pragma omp simd reduction(+:sum_sq)
-            for (matx_int64_t k = 0; k < nnz; ++k) {
+            for (matx_int_t k = 0; k < nnz; ++k) {
                 matx_double rv = complex_values ? complex_values[k].real : real_values[k];
                 matx_double iv = complex_values ? complex_values[k].imag : 0.0;
                 sum_sq += rv * rv + iv * iv;
             }
             *out = sqrt(sum_sq);
         } else {
-            const matx_int64_t count = kind == MATX_SPARSE_NORM_ONE ? ncols : nrows;
+            const matx_int_t count = kind == MATX_SPARSE_NORM_ONE ? ncols : nrows;
             if ((uint64_t) count > SIZE_MAX / sizeof(matx_double))
                 return MATX_ERR_INVALID_ARG;
             matx_double* sums = (matx_double*) matx_malloc(
                 alloc, (size_t) count * sizeof(*sums));
             if (!sums) return MATX_ERR_OUT_OF_MEMORY;
             memset(sums, 0, (size_t) count * sizeof(*sums));
-            for (matx_int64_t k = 0; k < nnz; ++k) {
+            for (matx_int_t k = 0; k < nnz; ++k) {
                 matx_double rv = complex_values ? complex_values[k].real : real_values[k];
                 matx_double iv = complex_values ? complex_values[k].imag : 0.0;
                 matx_double mag = complex_values ? hypot(rv, iv) : fabs(rv);
-                const matx_int64_t idx
+                const matx_int_t idx
                     = (kind == MATX_SPARSE_NORM_ONE) ? columns[k] : rows[k];
                 sums[idx] += mag;
             }
             matx_double maximum = 0.0;
-            for (matx_int64_t i = 0; i < count; ++i) {
+            for (matx_int_t i = 0; i < count; ++i) {
                 if (sums[i] > maximum) maximum = sums[i];
             }
             *out = maximum;
@@ -163,9 +163,9 @@ static matx_status_t ref_sparse_norm_coo(const matx_alloc_t* alloc,
     }
     memset(entries, 0, capacity * sizeof(*entries));
     const size_t mask = capacity - 1;
-    for (matx_int64_t i = 0; i < nnz; ++i) {
-        const matx_int64_t row = rows[i];
-        const matx_int64_t col = columns[i];
+    for (matx_int_t i = 0; i < nnz; ++i) {
+        const matx_int_t row = rows[i];
+        const matx_int_t col = columns[i];
         if (row < 0 || row >= nrows || col < 0 || col >= ncols) {
             matx_free(alloc, entries);
             return MATX_ERR_INVALID_ARG;
@@ -207,7 +207,7 @@ static matx_status_t ref_sparse_norm_coo(const matx_alloc_t* alloc,
         }
         *out = sqrt(sum_squares);
     } else {
-        const matx_int64_t count = kind == MATX_SPARSE_NORM_ONE ? ncols : nrows;
+        const matx_int_t count = kind == MATX_SPARSE_NORM_ONE ? ncols : nrows;
         if ((uint64_t) count > SIZE_MAX / sizeof(matx_double)) {
             status = MATX_ERR_INVALID_ARG;
         } else {
@@ -222,13 +222,13 @@ static matx_status_t ref_sparse_norm_coo(const matx_alloc_t* alloc,
                     const matx_double magnitude = complex_values
                                                       ? hypot(entries[i].real, entries[i].imag)
                                                       : fabs(entries[i].real);
-                    const matx_int64_t index = kind == MATX_SPARSE_NORM_ONE
+                    const matx_int_t index = kind == MATX_SPARSE_NORM_ONE
                                                    ? entries[i].col
                                                    : entries[i].row;
                     sums[index] += magnitude;
                 }
                 matx_double maximum = 0.0;
-                for (matx_int64_t i = 0; i < count; ++i) {
+                for (matx_int_t i = 0; i < count; ++i) {
                     if (sums[i] > maximum) maximum = sums[i];
                 }
                 *out = maximum;
@@ -264,24 +264,24 @@ static matx_status_t ref_spmv_d_i8_coo(matx_double alpha,
     matx_double* x_copy = NULL;
     matx_double  x_stack[1024];
     const matx_double* x_data = x->data;
-    matx_int64_t x_stride = x->stride;
+    matx_int_t x_stride = x->stride;
     if (x == y) {
         if (x->n <= 1024) {
-            for (matx_int64_t i = 0; i < x->n; ++i)
+            for (matx_int_t i = 0; i < x->n; ++i)
                 x_stack[i] = x->data[i * x->stride];
             x_data = x_stack;
             x_stride = 1;
         } else {
             x_copy = (matx_double*) malloc((size_t) x->n * sizeof(*x_copy));
             if (!x_copy) return MATX_ERR_OUT_OF_MEMORY;
-            for (matx_int64_t i = 0; i < x->n; ++i)
+            for (matx_int_t i = 0; i < x->n; ++i)
                 x_copy[i] = x->data[i * x->stride];
             x_data = x_copy;
             x_stride = 1;
         }
     }
 
-    for (matx_int64_t i = 0; i < y->n; ++i) {
+    for (matx_int_t i = 0; i < y->n; ++i) {
         matx_double* output = &y->data[i * y->stride];
         if (beta == 0.0)
             *output = 0.0;
@@ -289,9 +289,9 @@ static matx_status_t ref_spmv_d_i8_coo(matx_double alpha,
             *output *= beta;
     }
     if (alpha != 0.0) {
-        for (matx_int64_t k = 0; k < A->nnz; ++k) {
-            const matx_int64_t row = A->rows[k];
-            const matx_int64_t col = A->columns[k];
+        for (matx_int_t k = 0; k < A->nnz; ++k) {
+            const matx_int_t row = A->rows[k];
+            const matx_int_t col = A->columns[k];
             const matx_double product = A->values[k] * x_data[col * x_stride];
             y->data[row * y->stride] += alpha == 1.0 ? product : alpha * product;
         }
@@ -315,24 +315,24 @@ static matx_status_t ref_spmv_z_i8_coo(matx_complex_d_t alpha,
     matx_complex_d_t* x_copy = NULL;
     matx_complex_d_t  x_stack[1024];
     const matx_complex_d_t* x_data = x->data;
-    matx_int64_t x_stride = x->stride;
+    matx_int_t x_stride = x->stride;
     if (x == y) {
         if (x->n <= 1024) {
-            for (matx_int64_t i = 0; i < x->n; ++i)
+            for (matx_int_t i = 0; i < x->n; ++i)
                 x_stack[i] = x->data[i * x->stride];
             x_data = x_stack;
             x_stride = 1;
         } else {
             x_copy = (matx_complex_d_t*) malloc((size_t) x->n * sizeof(*x_copy));
             if (!x_copy) return MATX_ERR_OUT_OF_MEMORY;
-            for (matx_int64_t i = 0; i < x->n; ++i)
+            for (matx_int_t i = 0; i < x->n; ++i)
                 x_copy[i] = x->data[i * x->stride];
             x_data = x_copy;
             x_stride = 1;
         }
     }
 
-    for (matx_int64_t i = 0; i < y->n; ++i) {
+    for (matx_int_t i = 0; i < y->n; ++i) {
         matx_complex_d_t* output = &y->data[i * y->stride];
         if (beta.real == 0.0 && beta.imag == 0.0)
             *output = (matx_complex_d_t) {0.0, 0.0};
@@ -340,9 +340,9 @@ static matx_status_t ref_spmv_z_i8_coo(matx_complex_d_t alpha,
             *output = complex_multiply(beta, *output);
     }
     if (alpha.real != 0.0 || alpha.imag != 0.0) {
-        for (matx_int64_t k = 0; k < A->nnz; ++k) {
-            const matx_int64_t row = A->rows[k];
-            const matx_int64_t col = A->columns[k];
+        for (matx_int_t k = 0; k < A->nnz; ++k) {
+            const matx_int_t row = A->rows[k];
+            const matx_int_t col = A->columns[k];
             const matx_complex_d_t product
                 = complex_multiply(A->values[k], x_data[col * x_stride]);
             const matx_complex_d_t scaled
@@ -371,13 +371,13 @@ static matx_status_t ref_spmm_d_i8_coo(matx_double alpha,
 
     matx_double* b_copy = NULL;
     const matx_double* b_data = B->data;
-    matx_int64_t b_stride = B->stride;
+    matx_int_t b_stride = B->stride;
     matx_layout_t b_layout = B->layout;
     if (B == C) {
         b_copy = (matx_double*) malloc((size_t) B->nrows * (size_t) B->ncols * sizeof(*b_copy));
         if (!b_copy) return MATX_ERR_OUT_OF_MEMORY;
-        for (matx_int64_t col = 0; col < B->ncols; ++col) {
-            for (matx_int64_t row = 0; row < B->nrows; ++row) {
+        for (matx_int_t col = 0; col < B->ncols; ++col) {
+            for (matx_int_t row = 0; row < B->nrows; ++row) {
                 const size_t source = B->layout == MATX_COL_MAJOR
                                           ? (size_t) row + (size_t) col * B->stride
                                           : (size_t) row * B->stride + (size_t) col;
@@ -389,8 +389,8 @@ static matx_status_t ref_spmm_d_i8_coo(matx_double alpha,
         b_layout = MATX_COL_MAJOR;
     }
 
-    for (matx_int64_t col = 0; col < C->ncols; ++col) {
-        for (matx_int64_t row = 0; row < C->nrows; ++row) {
+    for (matx_int_t col = 0; col < C->ncols; ++col) {
+        for (matx_int_t row = 0; row < C->nrows; ++row) {
             const size_t index = C->layout == MATX_COL_MAJOR
                                      ? (size_t) row + (size_t) col * C->stride
                                      : (size_t) row * C->stride + (size_t) col;
@@ -403,18 +403,18 @@ static matx_status_t ref_spmm_d_i8_coo(matx_double alpha,
     if (alpha != 0.0 && b_layout == MATX_COL_MAJOR
         && C->layout == MATX_COL_MAJOR && B->ncols >= 4) {
         /* Reuse a small COO slice while finishing one RHS column at a time. */
-        for (matx_int64_t k_begin = 0; k_begin < A->nnz;) {
-            const matx_int64_t remaining = A->nnz - k_begin;
-            const matx_int64_t k_end
+        for (matx_int_t k_begin = 0; k_begin < A->nnz;) {
+            const matx_int_t remaining = A->nnz - k_begin;
+            const matx_int_t k_end
                 = k_begin + (remaining < MATX_SPARSE_SPMM_COO_K_TILE
                                  ? remaining
                                  : MATX_SPARSE_SPMM_COO_K_TILE);
-            for (matx_int64_t col = 0; col < B->ncols; ++col) {
+            for (matx_int_t col = 0; col < B->ncols; ++col) {
                 const size_t b_col_offset = (size_t) col * (size_t) b_stride;
                 const size_t c_col_offset = (size_t) col * (size_t) C->stride;
-                for (matx_int64_t k = k_begin; k < k_end; ++k) {
-                    const matx_int64_t row = A->rows[k];
-                    const matx_int64_t inner = A->columns[k];
+                for (matx_int_t k = k_begin; k < k_end; ++k) {
+                    const matx_int_t row = A->rows[k];
+                    const matx_int_t inner = A->columns[k];
                     const matx_double product
                         = A->values[k] * b_data[(size_t) inner + b_col_offset];
                     const size_t c_index = (size_t) row + c_col_offset;
@@ -424,10 +424,10 @@ static matx_status_t ref_spmm_d_i8_coo(matx_double alpha,
             k_begin = k_end;
         }
     } else if (alpha != 0.0) {
-        for (matx_int64_t k = 0; k < A->nnz; ++k) {
-            const matx_int64_t row = A->rows[k];
-            const matx_int64_t inner = A->columns[k];
-            for (matx_int64_t col = 0; col < B->ncols; ++col) {
+        for (matx_int_t k = 0; k < A->nnz; ++k) {
+            const matx_int_t row = A->rows[k];
+            const matx_int_t inner = A->columns[k];
+            for (matx_int_t col = 0; col < B->ncols; ++col) {
                 const size_t b_index = b_layout == MATX_COL_MAJOR
                                            ? (size_t) inner + (size_t) col * b_stride
                                            : (size_t) inner * b_stride + (size_t) col;
@@ -457,13 +457,13 @@ static matx_status_t ref_spmm_z_i8_coo(matx_complex_d_t alpha,
 
     matx_complex_d_t* b_copy = NULL;
     const matx_complex_d_t* b_data = B->data;
-    matx_int64_t b_stride = B->stride;
+    matx_int_t b_stride = B->stride;
     matx_layout_t b_layout = B->layout;
     if (B == C) {
         b_copy = (matx_complex_d_t*) malloc((size_t) B->nrows * (size_t) B->ncols * sizeof(*b_copy));
         if (!b_copy) return MATX_ERR_OUT_OF_MEMORY;
-        for (matx_int64_t col = 0; col < B->ncols; ++col) {
-            for (matx_int64_t row = 0; row < B->nrows; ++row) {
+        for (matx_int_t col = 0; col < B->ncols; ++col) {
+            for (matx_int_t row = 0; row < B->nrows; ++row) {
                 const size_t source = B->layout == MATX_COL_MAJOR
                                           ? (size_t) row + (size_t) col * B->stride
                                           : (size_t) row * B->stride + (size_t) col;
@@ -475,8 +475,8 @@ static matx_status_t ref_spmm_z_i8_coo(matx_complex_d_t alpha,
         b_layout = MATX_COL_MAJOR;
     }
 
-    for (matx_int64_t col = 0; col < C->ncols; ++col) {
-        for (matx_int64_t row = 0; row < C->nrows; ++row) {
+    for (matx_int_t col = 0; col < C->ncols; ++col) {
+        for (matx_int_t row = 0; row < C->nrows; ++row) {
             const size_t index = C->layout == MATX_COL_MAJOR
                                      ? (size_t) row + (size_t) col * C->stride
                                      : (size_t) row * C->stride + (size_t) col;
@@ -490,18 +490,18 @@ static matx_status_t ref_spmm_z_i8_coo(matx_complex_d_t alpha,
         && b_layout == MATX_COL_MAJOR && C->layout == MATX_COL_MAJOR
         && B->ncols >= 4) {
         /* The active RHS column is contiguous while this COO tile stays hot. */
-        for (matx_int64_t k_begin = 0; k_begin < A->nnz;) {
-            const matx_int64_t remaining = A->nnz - k_begin;
-            const matx_int64_t k_end
+        for (matx_int_t k_begin = 0; k_begin < A->nnz;) {
+            const matx_int_t remaining = A->nnz - k_begin;
+            const matx_int_t k_end
                 = k_begin + (remaining < MATX_SPARSE_SPMM_COO_K_TILE
                                  ? remaining
                                  : MATX_SPARSE_SPMM_COO_K_TILE);
-            for (matx_int64_t col = 0; col < B->ncols; ++col) {
+            for (matx_int_t col = 0; col < B->ncols; ++col) {
                 const size_t b_col_offset = (size_t) col * (size_t) b_stride;
                 const size_t c_col_offset = (size_t) col * (size_t) C->stride;
-                for (matx_int64_t k = k_begin; k < k_end; ++k) {
-                    const matx_int64_t row = A->rows[k];
-                    const matx_int64_t inner = A->columns[k];
+                for (matx_int_t k = k_begin; k < k_end; ++k) {
+                    const matx_int_t row = A->rows[k];
+                    const matx_int_t inner = A->columns[k];
                     const matx_complex_d_t product
                         = complex_multiply(A->values[k],
                                            b_data[(size_t) inner + b_col_offset]);
@@ -518,10 +518,10 @@ static matx_status_t ref_spmm_z_i8_coo(matx_complex_d_t alpha,
             k_begin = k_end;
         }
     } else if (alpha.real != 0.0 || alpha.imag != 0.0) {
-        for (matx_int64_t k = 0; k < A->nnz; ++k) {
-            const matx_int64_t row = A->rows[k];
-            const matx_int64_t inner = A->columns[k];
-            for (matx_int64_t col = 0; col < B->ncols; ++col) {
+        for (matx_int_t k = 0; k < A->nnz; ++k) {
+            const matx_int_t row = A->rows[k];
+            const matx_int_t inner = A->columns[k];
+            for (matx_int_t col = 0; col < B->ncols; ++col) {
                 const size_t b_index = b_layout == MATX_COL_MAJOR
                                            ? (size_t) inner + (size_t) col * b_stride
                                            : (size_t) inner * b_stride + (size_t) col;
@@ -543,13 +543,14 @@ static matx_status_t ref_spmm_z_i8_coo(matx_complex_d_t alpha,
     return MATX_OK;
 }
 
+#if MATX_ENABLE_GRAPHBLAS
 static matx_status_t ref_spmv_z_i8_grb(matx_complex_d_t alpha,
                                        matx_coo_z_i8_t A,
                                        matx_vec_z_i8_t x,
                                        matx_complex_d_t beta,
                                        matx_vec_z_i8_t y)
 {
-#ifdef MATX_ENABLE_GRAPHBLAS
+#if MATX_ENABLE_GRAPHBLAS
     if (A && A->nnz <= MATX_SPARSE_DIRECT_SPMV_MAX_NNZ)
         return ref_spmv_z_i8_coo(alpha, A, x, beta, y);
 
@@ -566,10 +567,10 @@ static matx_status_t ref_spmv_z_i8_grb(matx_complex_d_t alpha,
     /* Early exit: alpha == 0 or nnz == 0 — just scale y by beta */
     if ((alpha.real == 0.0 && alpha.imag == 0.0) || A->nnz == 0) {
         if (beta.real == 0.0 && beta.imag == 0.0) {
-            for (matx_int64_t i = 0; i < y->n; ++i)
+            for (matx_int_t i = 0; i < y->n; ++i)
                 y->data[i * y->stride] = (matx_complex_d_t){0.0, 0.0};
         } else {
-            for (matx_int64_t i = 0; i < y->n; ++i) {
+            for (matx_int_t i = 0; i < y->n; ++i) {
                 matx_complex_d_t v = y->data[i * y->stride];
                 y->data[i * y->stride].real = beta.real * v.real - beta.imag * v.imag;
                 y->data[i * y->stride].imag = beta.real * v.imag + beta.imag * v.real;
@@ -671,7 +672,7 @@ static matx_status_t ref_spmm_z_i8_grb(matx_complex_d_t alpha,
                                        matx_complex_d_t beta,
                                        matx_dense_z_i8_t C)
 {
-#ifdef MATX_ENABLE_GRAPHBLAS
+#if MATX_ENABLE_GRAPHBLAS
     if (A && B && B->ncols > 0
         && A->nnz <= MATX_SPARSE_DIRECT_SPMV_MAX_NNZ
         && A->nnz <= MATX_SPARSE_DIRECT_SPMM_MAX_PRODUCTS / B->ncols) {
@@ -693,8 +694,8 @@ static matx_status_t ref_spmm_z_i8_grb(matx_complex_d_t alpha,
         if (beta.real == 0.0 && beta.imag == 0.0) {
             memset(C->data, 0, (size_t) C->nrows * C->ncols * C->stride * sizeof(matx_complex_d_t));
         } else {
-            const matx_int64_t minor = (C->layout == MATX_COL_MAJOR) ? C->nrows : C->ncols;
-            const matx_int64_t major = (C->layout == MATX_COL_MAJOR) ? C->ncols : C->nrows;
+            const matx_int_t minor = (C->layout == MATX_COL_MAJOR) ? C->nrows : C->ncols;
+            const matx_int_t major = (C->layout == MATX_COL_MAJOR) ? C->ncols : C->nrows;
             if (C->stride == minor) {
                 const size_t count = (size_t) C->nrows * (size_t) C->ncols;
                 for (size_t i = 0; i < count; ++i) {
@@ -703,8 +704,8 @@ static matx_status_t ref_spmm_z_i8_grb(matx_complex_d_t alpha,
                     C->data[i].imag = beta.real * v.imag + beta.imag * v.real;
                 }
             } else {
-                for (matx_int64_t j = 0; j < major; ++j) {
-                    for (matx_int64_t i = 0; i < minor; ++i) {
+                for (matx_int_t j = 0; j < major; ++j) {
+                    for (matx_int_t i = 0; i < minor; ++i) {
                         matx_complex_d_t* c = &C->data[i + j * C->stride];
                         matx_complex_d_t v = *c;
                         c->real = beta.real * v.real - beta.imag * v.imag;
@@ -809,7 +810,7 @@ static matx_status_t ref_spmm_z_i8_grb(matx_complex_d_t alpha,
 static matx_status_t ref_spmv_d_i8_grb(
     matx_double alpha, matx_coo_d_i8_t A, matx_vec_d_i8_t x, matx_double beta, matx_vec_d_i8_t y)
 {
-#ifdef MATX_ENABLE_GRAPHBLAS
+#if MATX_ENABLE_GRAPHBLAS
     if (A && A->nnz <= MATX_SPARSE_DIRECT_SPMV_MAX_NNZ)
         return ref_spmv_d_i8_coo(alpha, A, x, beta, y);
 
@@ -826,10 +827,10 @@ static matx_status_t ref_spmv_d_i8_grb(
     /* Early exit: alpha == 0 or nnz == 0 — just scale y by beta */
     if (alpha == 0.0 || A->nnz == 0) {
         if (beta == 0.0) {
-            for (matx_int64_t i = 0; i < y->n; ++i)
+            for (matx_int_t i = 0; i < y->n; ++i)
                 y->data[i * y->stride] = 0.0;
         } else {
-            for (matx_int64_t i = 0; i < y->n; ++i)
+            for (matx_int_t i = 0; i < y->n; ++i)
                 y->data[i * y->stride] *= beta;
         }
         return MATX_OK;
@@ -926,7 +927,7 @@ static matx_status_t ref_spmm_d_i8_grb(matx_double alpha,
                                        matx_double beta,
                                        matx_dense_d_i8_t C)
 {
-#ifdef MATX_ENABLE_GRAPHBLAS
+#if MATX_ENABLE_GRAPHBLAS
     if (A && B && B->ncols > 0
         && A->nnz <= MATX_SPARSE_DIRECT_SPMV_MAX_NNZ
         && A->nnz <= MATX_SPARSE_DIRECT_SPMM_MAX_PRODUCTS / B->ncols) {
@@ -949,15 +950,15 @@ static matx_status_t ref_spmm_d_i8_grb(matx_double alpha,
         if (beta == 0.0) {
             memset(C->data, 0, (size_t) C->nrows * C->ncols * C->stride * sizeof(matx_double));
         } else {
-            const matx_int64_t minor = (C->layout == MATX_COL_MAJOR) ? C->nrows : C->ncols;
+            const matx_int_t minor = (C->layout == MATX_COL_MAJOR) ? C->nrows : C->ncols;
             if (C->stride == minor) {
                 const size_t count = (size_t) C->nrows * (size_t) C->ncols;
                 for (size_t i = 0; i < count; ++i)
                     C->data[i] *= beta;
             } else {
-                const matx_int64_t major = (C->layout == MATX_COL_MAJOR) ? C->ncols : C->nrows;
-                for (matx_int64_t j = 0; j < major; ++j)
-                    for (matx_int64_t i = 0; i < minor; ++i)
+                const matx_int_t major = (C->layout == MATX_COL_MAJOR) ? C->ncols : C->nrows;
+                for (matx_int_t j = 0; j < major; ++j)
+                    for (matx_int_t i = 0; i < minor; ++i)
                         C->data[i + j * C->stride] *= beta;
             }
         }
@@ -1054,7 +1055,7 @@ static matx_status_t ref_spmm_d_i8_grb(matx_double alpha,
 static matx_status_t ref_dsp2md_d_i8_grb(
     matx_double alpha, matx_coo_d_i8_t A, matx_coo_d_i8_t B, matx_double beta, matx_dense_d_i8_t C)
 {
-#ifdef MATX_ENABLE_GRAPHBLAS
+#if MATX_ENABLE_GRAPHBLAS
     if (!A || !B || !C) {
         MATX_ERROR("invalid argument");
         return MATX_ERR_INVALID_ARG;
@@ -1140,7 +1141,7 @@ static matx_status_t ref_zsp2md_z_i8_grb(matx_complex_d_t alpha,
                                          matx_complex_d_t beta,
                                          matx_dense_z_i8_t C)
 {
-#ifdef MATX_ENABLE_GRAPHBLAS
+#if MATX_ENABLE_GRAPHBLAS
     if (!A || !B || !C) {
         MATX_ERROR("invalid argument");
         return MATX_ERR_INVALID_ARG;
@@ -1223,7 +1224,7 @@ static matx_status_t ref_zsp2md_z_i8_grb(matx_complex_d_t alpha,
 
 static matx_status_t ref_transpose_d_i8_grb(matx_coo_d_i8_t A, matx_coo_d_i8_t out)
 {
-#ifdef MATX_ENABLE_GRAPHBLAS
+#if MATX_ENABLE_GRAPHBLAS
     if (!A || !out || !A->rows || !A->columns || !A->values
         || !out->rows || !out->columns || !out->values) {
         MATX_ERROR("invalid argument");
@@ -1234,8 +1235,8 @@ static matx_status_t ref_transpose_d_i8_grb(matx_coo_d_i8_t A, matx_coo_d_i8_t o
     out->nrows = A->ncols;
     out->ncols = A->nrows;
     out->nnz = A->nnz;
-    memcpy(out->rows, A->columns, (size_t) A->nnz * sizeof(matx_int64_t));
-    memcpy(out->columns, A->rows, (size_t) A->nnz * sizeof(matx_int64_t));
+    memcpy(out->rows, A->columns, (size_t) A->nnz * sizeof(matx_int_t));
+    memcpy(out->columns, A->rows, (size_t) A->nnz * sizeof(matx_int_t));
     memcpy(out->values, A->values, (size_t) A->nnz * sizeof(matx_double));
 
     /* Invalidate cached GrB handle since COO data changed. */
@@ -1253,7 +1254,7 @@ static matx_status_t ref_transpose_d_i8_grb(matx_coo_d_i8_t A, matx_coo_d_i8_t o
 
 static matx_status_t ref_transpose_z_i8_grb(matx_coo_z_i8_t A, matx_coo_z_i8_t out)
 {
-#ifdef MATX_ENABLE_GRAPHBLAS
+#if MATX_ENABLE_GRAPHBLAS
     if (!A || !out || !A->rows || !A->columns || !A->values
         || !out->rows || !out->columns || !out->values) {
         MATX_ERROR("invalid argument");
@@ -1264,8 +1265,8 @@ static matx_status_t ref_transpose_z_i8_grb(matx_coo_z_i8_t A, matx_coo_z_i8_t o
     out->nrows = A->ncols;
     out->ncols = A->nrows;
     out->nnz = A->nnz;
-    memcpy(out->rows, A->columns, (size_t) A->nnz * sizeof(matx_int64_t));
-    memcpy(out->columns, A->rows, (size_t) A->nnz * sizeof(matx_int64_t));
+    memcpy(out->rows, A->columns, (size_t) A->nnz * sizeof(matx_int_t));
+    memcpy(out->columns, A->rows, (size_t) A->nnz * sizeof(matx_int_t));
     memcpy(out->values, A->values, (size_t) A->nnz * sizeof(matx_complex_d_t));
 
     {
@@ -1282,7 +1283,7 @@ static matx_status_t ref_transpose_z_i8_grb(matx_coo_z_i8_t A, matx_coo_z_i8_t o
 
 static matx_status_t ref_conj_trans_z_i8_grb(matx_coo_z_i8_t A, matx_coo_z_i8_t out)
 {
-#ifdef MATX_ENABLE_GRAPHBLAS
+#if MATX_ENABLE_GRAPHBLAS
     if (!A || !out || !A->rows || !A->columns || !A->values
         || !out->rows || !out->columns || !out->values) {
         MATX_ERROR("invalid argument");
@@ -1293,9 +1294,9 @@ static matx_status_t ref_conj_trans_z_i8_grb(matx_coo_z_i8_t A, matx_coo_z_i8_t 
     out->nrows = A->ncols;
     out->ncols = A->nrows;
     out->nnz = A->nnz;
-    memcpy(out->rows, A->columns, (size_t) A->nnz * sizeof(matx_int64_t));
-    memcpy(out->columns, A->rows, (size_t) A->nnz * sizeof(matx_int64_t));
-    for (matx_int64_t i = 0; i < A->nnz; ++i) {
+    memcpy(out->rows, A->columns, (size_t) A->nnz * sizeof(matx_int_t));
+    memcpy(out->columns, A->rows, (size_t) A->nnz * sizeof(matx_int_t));
+    for (matx_int_t i = 0; i < A->nnz; ++i) {
         out->values[i].real = A->values[i].real;
         out->values[i].imag = -A->values[i].imag;
     }
@@ -1314,7 +1315,7 @@ static matx_status_t ref_conj_trans_z_i8_grb(matx_coo_z_i8_t A, matx_coo_z_i8_t 
 
 static matx_status_t ref_finalize_grb()
 {
-#ifdef MATX_ENABLE_GRAPHBLAS
+#if MATX_ENABLE_GRAPHBLAS
     GrB_finalize();
 #else
     MATX_ERROR("%s: GraphBLAS not available", __func__);
@@ -1343,7 +1344,7 @@ static matx_status_t ref_norm1_mat_grb(matx_coo_d_i8_t A, matx_double* out)
                                                           out);
         if (status != MATX_ERR_NOT_SUPPORTED) return status;
     }
-#ifdef MATX_ENABLE_GRAPHBLAS
+#if MATX_ENABLE_GRAPHBLAS
     matx_handle_t* h = MATX_HANDLE(A, MATX_HANDLE_TYPE_GRB_MATRIX);
     if (h->valid <= 0) coo_2_grb_d_i8(A);
 
@@ -1383,7 +1384,7 @@ static matx_status_t ref_norminf_mat_grb(matx_coo_d_i8_t A, matx_double* out)
                                                           out);
         if (status != MATX_ERR_NOT_SUPPORTED) return status;
     }
-#ifdef MATX_ENABLE_GRAPHBLAS
+#if MATX_ENABLE_GRAPHBLAS
     matx_handle_t* h = MATX_HANDLE(A, MATX_HANDLE_TYPE_GRB_MATRIX);
     if (h->valid <= 0) coo_2_grb_d_i8(A);
 
@@ -1423,7 +1424,7 @@ static matx_status_t ref_normfro_mat_grb(matx_coo_d_i8_t A, matx_double* out)
                                                           out);
         if (status != MATX_ERR_NOT_SUPPORTED) return status;
     }
-#ifdef MATX_ENABLE_GRAPHBLAS
+#if MATX_ENABLE_GRAPHBLAS
     matx_handle_t* h = MATX_HANDLE(A, MATX_HANDLE_TYPE_GRB_MATRIX);
     if (h->valid <= 0) coo_2_grb_d_i8(A);
 
@@ -1463,7 +1464,7 @@ static matx_status_t ref_norm1_mat_z_i8_grb(matx_coo_z_i8_t A, matx_double* out)
                                                           out);
         if (status != MATX_ERR_NOT_SUPPORTED) return status;
     }
-#ifdef MATX_ENABLE_GRAPHBLAS
+#if MATX_ENABLE_GRAPHBLAS
     if (MATX_HANDLE(A, MATX_HANDLE_TYPE_GRB_MATRIX)->valid <= 0)
         coo_2_grb_z_i8(A);
 
@@ -1502,7 +1503,7 @@ static matx_status_t ref_norminf_mat_z_i8_grb(matx_coo_z_i8_t A, matx_double* ou
                                                           out);
         if (status != MATX_ERR_NOT_SUPPORTED) return status;
     }
-#ifdef MATX_ENABLE_GRAPHBLAS
+#if MATX_ENABLE_GRAPHBLAS
     if (MATX_HANDLE(A, MATX_HANDLE_TYPE_GRB_MATRIX)->valid <= 0)
         coo_2_grb_z_i8(A);
 
@@ -1541,7 +1542,7 @@ static matx_status_t ref_normfro_mat_z_i8_grb(matx_coo_z_i8_t A, matx_double* ou
                                                           out);
         if (status != MATX_ERR_NOT_SUPPORTED) return status;
     }
-#ifdef MATX_ENABLE_GRAPHBLAS
+#if MATX_ENABLE_GRAPHBLAS
     if (MATX_HANDLE(A, MATX_HANDLE_TYPE_GRB_MATRIX)->valid <= 0)
         coo_2_grb_z_i8(A);
 
@@ -1566,7 +1567,7 @@ static matx_status_t ref_normfro_mat_z_i8_grb(matx_coo_z_i8_t A, matx_double* ou
 static matx_status_t ref_spadd_d_i8_grb(
     matx_double alpha, matx_coo_d_i8_t A, matx_double beta, matx_coo_d_i8_t B, matx_coo_d_i8_t out)
 {
-#ifdef MATX_ENABLE_GRAPHBLAS
+#if MATX_ENABLE_GRAPHBLAS
     if (!A || !B || !out) {
         MATX_ERROR("invalid argument");
         return MATX_ERR_INVALID_ARG;
@@ -1608,7 +1609,7 @@ static matx_status_t ref_spadd_d_i8_grb(
         MATX_ERROR("GrB_eWiseAdd spadd_d_i8 error: %d", info);
         return MATX_ERR_INTERNAL;
     }
-    grb_2_coo_d_i8(out);
+    if (grb_2_coo_d_i8(out) != 0) return MATX_ERR_INVALID_ARG;
 #else
     (void) alpha; (void) A; (void) beta; (void) B; (void) out;
     MATX_ERROR("%s: GraphBLAS not available", __func__);
@@ -1623,7 +1624,7 @@ static matx_status_t ref_spadd_z_i8_grb(matx_complex_d_t alpha,
                                         matx_coo_z_i8_t B,
                                         matx_coo_z_i8_t out)
 {
-#ifdef MATX_ENABLE_GRAPHBLAS
+#if MATX_ENABLE_GRAPHBLAS
     if (!A || !B || !out) {
         MATX_ERROR("invalid argument");
         return MATX_ERR_INVALID_ARG;
@@ -1667,7 +1668,7 @@ static matx_status_t ref_spadd_z_i8_grb(matx_complex_d_t alpha,
         MATX_ERROR("GrB_eWiseAdd spadd_z_i8 error: %d", info);
         return MATX_ERR_INTERNAL;
     }
-    grb_2_coo_z_i8(out);
+    if (grb_2_coo_z_i8(out) != 0) return MATX_ERR_INVALID_ARG;
 #else
     (void) alpha; (void) A; (void) beta; (void) B; (void) out;
     MATX_ERROR("%s: GraphBLAS not available", __func__);
@@ -1685,7 +1686,7 @@ static matx_status_t ref_spnnz_rows_d_i8_grb(matx_coo_d_i8_t A, matx_vec_d_i8_t 
         return MATX_ERR_INVALID_ARG;
     }
     memset(out->data, 0, sizeof(matx_double) * (size_t) A->nrows);
-    for (matx_int64_t i = 0; i < A->nnz; ++i)
+    for (matx_int_t i = 0; i < A->nnz; ++i)
         out->data[A->rows[i]] += 1.0;
     return MATX_OK;
 }
@@ -1697,7 +1698,7 @@ static matx_status_t ref_spnnz_cols_d_i8_grb(matx_coo_d_i8_t A, matx_vec_d_i8_t 
         return MATX_ERR_INVALID_ARG;
     }
     memset(out->data, 0, sizeof(matx_double) * (size_t) A->ncols);
-    for (matx_int64_t i = 0; i < A->nnz; ++i)
+    for (matx_int_t i = 0; i < A->nnz; ++i)
         out->data[A->columns[i]] += 1.0;
     return MATX_OK;
 }
@@ -1708,11 +1709,11 @@ static matx_status_t ref_spnnz_rows_z_i8_grb(matx_coo_z_i8_t A, matx_vec_z_i8_t 
         MATX_ERROR("invalid argument");
         return MATX_ERR_INVALID_ARG;
     }
-    for (matx_int64_t i = 0; i < A->nrows; ++i) {
+    for (matx_int_t i = 0; i < A->nrows; ++i) {
         out->data[i].real = 0.0;
         out->data[i].imag = 0.0;
     }
-    for (matx_int64_t i = 0; i < A->nnz; ++i)
+    for (matx_int_t i = 0; i < A->nnz; ++i)
         out->data[A->rows[i]].real += 1.0;
     return MATX_OK;
 }
@@ -1723,11 +1724,11 @@ static matx_status_t ref_spnnz_cols_z_i8_grb(matx_coo_z_i8_t A, matx_vec_z_i8_t 
         MATX_ERROR("invalid argument");
         return MATX_ERR_INVALID_ARG;
     }
-    for (matx_int64_t j = 0; j < A->ncols; ++j) {
+    for (matx_int_t j = 0; j < A->ncols; ++j) {
         out->data[j].real = 0.0;
         out->data[j].imag = 0.0;
     }
-    for (matx_int64_t i = 0; i < A->nnz; ++i)
+    for (matx_int_t i = 0; i < A->nnz; ++i)
         out->data[A->columns[i]].real += 1.0;
     return MATX_OK;
 }
@@ -1741,7 +1742,7 @@ static matx_status_t ref_sprowsums_d_i8_grb(matx_coo_d_i8_t A, matx_vec_d_i8_t o
         return MATX_ERR_INVALID_ARG;
     }
     memset(out->data, 0, sizeof(matx_double) * (size_t) A->nrows);
-    for (matx_int64_t i = 0; i < A->nnz; ++i)
+    for (matx_int_t i = 0; i < A->nnz; ++i)
         out->data[A->rows[i]] += fabs(A->values[i]);
     return MATX_OK;
 }
@@ -1753,7 +1754,7 @@ static matx_status_t ref_spcolsums_d_i8_grb(matx_coo_d_i8_t A, matx_vec_d_i8_t o
         return MATX_ERR_INVALID_ARG;
     }
     memset(out->data, 0, sizeof(matx_double) * (size_t) A->ncols);
-    for (matx_int64_t i = 0; i < A->nnz; ++i)
+    for (matx_int_t i = 0; i < A->nnz; ++i)
         out->data[A->columns[i]] += fabs(A->values[i]);
     return MATX_OK;
 }
@@ -1764,11 +1765,11 @@ static matx_status_t ref_sprowsums_z_i8_grb(matx_coo_z_i8_t A, matx_vec_z_i8_t o
         MATX_ERROR("invalid argument");
         return MATX_ERR_INVALID_ARG;
     }
-    for (matx_int64_t i = 0; i < A->nrows; ++i) {
+    for (matx_int_t i = 0; i < A->nrows; ++i) {
         out->data[i].real = 0.0;
         out->data[i].imag = 0.0;
     }
-    for (matx_int64_t k = 0; k < A->nnz; ++k) {
+    for (matx_int_t k = 0; k < A->nnz; ++k) {
         matx_double re = A->values[k].real;
         matx_double im = A->values[k].imag;
         out->data[A->rows[k]].real += sqrt(re * re + im * im);
@@ -1782,11 +1783,11 @@ static matx_status_t ref_spcolsums_z_i8_grb(matx_coo_z_i8_t A, matx_vec_z_i8_t o
         MATX_ERROR("invalid argument");
         return MATX_ERR_INVALID_ARG;
     }
-    for (matx_int64_t j = 0; j < A->ncols; ++j) {
+    for (matx_int_t j = 0; j < A->ncols; ++j) {
         out->data[j].real = 0.0;
         out->data[j].imag = 0.0;
     }
-    for (matx_int64_t k = 0; k < A->nnz; ++k) {
+    for (matx_int_t k = 0; k < A->nnz; ++k) {
         matx_double re = A->values[k].real;
         matx_double im = A->values[k].imag;
         out->data[A->columns[k]].real += sqrt(re * re + im * im);
@@ -1796,13 +1797,13 @@ static matx_status_t ref_spcolsums_z_i8_grb(matx_coo_z_i8_t A, matx_vec_z_i8_t o
 
 // ---- Diagonal extraction ----
 
-static matx_status_t ref_spdiag_d_i8_grb(matx_coo_d_i8_t A, matx_int64_t offset, matx_vec_d_i8_t out)
+static matx_status_t ref_spdiag_d_i8_grb(matx_coo_d_i8_t A, matx_int_t offset, matx_vec_d_i8_t out)
 {
     if (!A || !out) {
         MATX_ERROR("invalid argument");
         return MATX_ERR_INVALID_ARG;
     }
-    matx_int64_t diag_len = (offset >= 0)
+    matx_int_t diag_len = (offset >= 0)
                                 ? ((A->ncols - offset < A->nrows) ? A->ncols - offset : A->nrows)
                                 : ((A->nrows + offset < A->ncols) ? A->nrows + offset : A->ncols);
     if (diag_len < 0)
@@ -1812,10 +1813,10 @@ static matx_status_t ref_spdiag_d_i8_grb(matx_coo_d_i8_t A, matx_int64_t offset,
         return MATX_ERR_INVALID_ARG;
     }
     memset(out->data, 0, sizeof(matx_double) * (size_t) diag_len);
-    for (matx_int64_t i = 0; i < A->nnz; ++i) {
-        matx_int64_t d = A->columns[i] - A->rows[i];
+    for (matx_int_t i = 0; i < A->nnz; ++i) {
+        matx_int_t d = A->columns[i] - A->rows[i];
         if (d == offset) {
-            matx_int64_t idx = (offset >= 0) ? A->rows[i] : A->columns[i];
+            matx_int_t idx = (offset >= 0) ? A->rows[i] : A->columns[i];
             if (idx >= 0 && idx < diag_len)
                 out->data[idx] = A->values[i];
         }
@@ -1823,13 +1824,13 @@ static matx_status_t ref_spdiag_d_i8_grb(matx_coo_d_i8_t A, matx_int64_t offset,
     return MATX_OK;
 }
 
-static matx_status_t ref_spdiag_z_i8_grb(matx_coo_z_i8_t A, matx_int64_t offset, matx_vec_z_i8_t out)
+static matx_status_t ref_spdiag_z_i8_grb(matx_coo_z_i8_t A, matx_int_t offset, matx_vec_z_i8_t out)
 {
     if (!A || !out) {
         MATX_ERROR("invalid argument");
         return MATX_ERR_INVALID_ARG;
     }
-    matx_int64_t diag_len = (offset >= 0)
+    matx_int_t diag_len = (offset >= 0)
                                 ? ((A->ncols - offset < A->nrows) ? A->ncols - offset : A->nrows)
                                 : ((A->nrows + offset < A->ncols) ? A->nrows + offset : A->ncols);
     if (diag_len < 0)
@@ -1838,14 +1839,14 @@ static matx_status_t ref_spdiag_z_i8_grb(matx_coo_z_i8_t A, matx_int64_t offset,
         MATX_ERROR("invalid argument");
         return MATX_ERR_INVALID_ARG;
     }
-    for (matx_int64_t i = 0; i < diag_len; ++i) {
+    for (matx_int_t i = 0; i < diag_len; ++i) {
         out->data[i].real = 0.0;
         out->data[i].imag = 0.0;
     }
-    for (matx_int64_t i = 0; i < A->nnz; ++i) {
-        matx_int64_t d = A->columns[i] - A->rows[i];
+    for (matx_int_t i = 0; i < A->nnz; ++i) {
+        matx_int_t d = A->columns[i] - A->rows[i];
         if (d == offset) {
-            matx_int64_t idx = (offset >= 0) ? A->rows[i] : A->columns[i];
+            matx_int_t idx = (offset >= 0) ? A->rows[i] : A->columns[i];
             if (idx >= 0 && idx < diag_len)
                 out->data[idx] = A->values[i];
         }
@@ -1865,7 +1866,7 @@ static matx_status_t ref_scale_rows_d_i8_grb(matx_coo_d_i8_t A, const matx_vec_d
         MATX_ERROR("invalid argument");
         return MATX_ERR_INVALID_ARG;
     }
-    for (matx_int64_t i = 0; i < A->nnz; ++i)
+    for (matx_int_t i = 0; i < A->nnz; ++i)
         A->values[i] *= s->data[A->rows[i]];
     return MATX_OK;
 }
@@ -1880,7 +1881,7 @@ static matx_status_t ref_scale_cols_d_i8_grb(matx_coo_d_i8_t A, const matx_vec_d
         MATX_ERROR("invalid argument");
         return MATX_ERR_INVALID_ARG;
     }
-    for (matx_int64_t i = 0; i < A->nnz; ++i)
+    for (matx_int_t i = 0; i < A->nnz; ++i)
         A->values[i] *= s->data[A->columns[i]];
     return MATX_OK;
 }
@@ -1895,7 +1896,7 @@ static matx_status_t ref_scale_rows_z_i8_grb(matx_coo_z_i8_t A, const matx_vec_z
         MATX_ERROR("invalid argument");
         return MATX_ERR_INVALID_ARG;
     }
-    for (matx_int64_t i = 0; i < A->nnz; ++i) {
+    for (matx_int_t i = 0; i < A->nnz; ++i) {
         matx_double sr = s->data[A->rows[i]].real;
         matx_double si = s->data[A->rows[i]].imag;
         matx_double ar = A->values[i].real;
@@ -1916,7 +1917,7 @@ static matx_status_t ref_scale_cols_z_i8_grb(matx_coo_z_i8_t A, const matx_vec_z
         MATX_ERROR("invalid argument");
         return MATX_ERR_INVALID_ARG;
     }
-    for (matx_int64_t i = 0; i < A->nnz; ++i) {
+    for (matx_int_t i = 0; i < A->nnz; ++i) {
         matx_double sr = s->data[A->columns[i]].real;
         matx_double si = s->data[A->columns[i]].imag;
         matx_double ar = A->values[i].real;
@@ -1947,20 +1948,20 @@ static matx_status_t ref_sptrsv_d_i8_grb(matx_uplo_t uplo,
         MATX_ERROR("%s: transposed SpTRSV not yet implemented", __func__);
         return MATX_ERR_NOT_SUPPORTED;
     }
-    matx_int64_t n = A->nrows;
-    matx_int64_t nnz = A->nnz;
+    matx_int_t n = A->nrows;
+    matx_int_t nnz = A->nnz;
 
     /* Build row pointers: for each row, first[i] = index of first entry. */
-    matx_int64_t* row_start = (matx_int64_t*)calloc((size_t)(n + 1), sizeof(matx_int64_t));
-    matx_int64_t* row_cnt   = (matx_int64_t*)calloc((size_t)n, sizeof(matx_int64_t));
+    matx_int_t* row_start = (matx_int_t*)calloc((size_t)(n + 1), sizeof(matx_int_t));
+    matx_int_t* row_cnt   = (matx_int_t*)calloc((size_t)n, sizeof(matx_int_t));
     if (!row_start || !row_cnt) {
         free(row_start); free(row_cnt);
         return MATX_ERR_OUT_OF_MEMORY;
     }
-    for (matx_int64_t k = 0; k < nnz; ++k)
+    for (matx_int_t k = 0; k < nnz; ++k)
         row_cnt[A->rows[k]]++;
-    matx_int64_t total = 0;
-    for (matx_int64_t i = 0; i < n; ++i) {
+    matx_int_t total = 0;
+    for (matx_int_t i = 0; i < n; ++i) {
         row_start[i] = total;
         total += row_cnt[i];
         row_cnt[i] = 0; /* will reuse as write cursor */
@@ -1968,14 +1969,14 @@ static matx_status_t ref_sptrsv_d_i8_grb(matx_uplo_t uplo,
     row_start[n] = total;
 
     /* Permute entries into row-major order. */
-    matx_int64_t* perm = (matx_int64_t*)malloc((size_t)nnz * sizeof(matx_int64_t));
+    matx_int_t* perm = (matx_int_t*)malloc((size_t)nnz * sizeof(matx_int_t));
     if (!perm) {
         free(row_start); free(row_cnt);
         return MATX_ERR_OUT_OF_MEMORY;
     }
-    for (matx_int64_t k = 0; k < nnz; ++k) {
-        matx_int64_t r = A->rows[k];
-        matx_int64_t pos = row_start[r] + row_cnt[r];
+    for (matx_int_t k = 0; k < nnz; ++k) {
+        matx_int_t r = A->rows[k];
+        matx_int_t pos = row_start[r] + row_cnt[r];
         perm[pos] = k;
         row_cnt[r]++;
     }
@@ -1985,12 +1986,12 @@ static matx_status_t ref_sptrsv_d_i8_grb(matx_uplo_t uplo,
 
     if (is_lower) {
         /* Forward substitution: i = 0 .. n-1 */
-        for (matx_int64_t i = 0; i < n; ++i) {
+        for (matx_int_t i = 0; i < n; ++i) {
             double sum = 0.0;
             double diag_val = 1.0;
-            for (matx_int64_t p = row_start[i]; p < row_start[i + 1]; ++p) {
-                matx_int64_t k = perm[p];
-                matx_int64_t j = A->columns[k];
+            for (matx_int_t p = row_start[i]; p < row_start[i + 1]; ++p) {
+                matx_int_t k = perm[p];
+                matx_int_t j = A->columns[k];
                 if (j < i) {
                     sum += A->values[k] * x->data[j * x->stride];
                 } else if (j == i) {
@@ -2010,12 +2011,12 @@ static matx_status_t ref_sptrsv_d_i8_grb(matx_uplo_t uplo,
         }
     } else {
         /* Backward substitution: i = n-1 .. 0 */
-        for (matx_int64_t i = n - 1; i >= 0; --i) {
+        for (matx_int_t i = n - 1; i >= 0; --i) {
             double sum = 0.0;
             double diag_val = 1.0;
-            for (matx_int64_t p = row_start[i]; p < row_start[i + 1]; ++p) {
-                matx_int64_t k = perm[p];
-                matx_int64_t j = A->columns[k];
+            for (matx_int_t p = row_start[i]; p < row_start[i + 1]; ++p) {
+                matx_int_t k = perm[p];
+                matx_int_t j = A->columns[k];
                 if (j > i) {
                     sum += A->values[k] * x->data[j * x->stride];
                 } else if (j == i) {
@@ -2057,33 +2058,33 @@ static matx_status_t ref_sptrsv_z_i8_grb(matx_uplo_t uplo,
         MATX_ERROR("%s: transposed SpTRSV not yet implemented", __func__);
         return MATX_ERR_NOT_SUPPORTED;
     }
-    matx_int64_t n = A->nrows;
-    matx_int64_t nnz = A->nnz;
+    matx_int_t n = A->nrows;
+    matx_int_t nnz = A->nnz;
 
-    matx_int64_t* row_start = (matx_int64_t*)calloc((size_t)(n + 1), sizeof(matx_int64_t));
-    matx_int64_t* row_cnt   = (matx_int64_t*)calloc((size_t)n, sizeof(matx_int64_t));
+    matx_int_t* row_start = (matx_int_t*)calloc((size_t)(n + 1), sizeof(matx_int_t));
+    matx_int_t* row_cnt   = (matx_int_t*)calloc((size_t)n, sizeof(matx_int_t));
     if (!row_start || !row_cnt) {
         free(row_start); free(row_cnt);
         return MATX_ERR_OUT_OF_MEMORY;
     }
-    for (matx_int64_t k = 0; k < nnz; ++k)
+    for (matx_int_t k = 0; k < nnz; ++k)
         row_cnt[A->rows[k]]++;
-    matx_int64_t total = 0;
-    for (matx_int64_t i = 0; i < n; ++i) {
+    matx_int_t total = 0;
+    for (matx_int_t i = 0; i < n; ++i) {
         row_start[i] = total;
         total += row_cnt[i];
         row_cnt[i] = 0;
     }
     row_start[n] = total;
 
-    matx_int64_t* perm = (matx_int64_t*)malloc((size_t)nnz * sizeof(matx_int64_t));
+    matx_int_t* perm = (matx_int_t*)malloc((size_t)nnz * sizeof(matx_int_t));
     if (!perm) {
         free(row_start); free(row_cnt);
         return MATX_ERR_OUT_OF_MEMORY;
     }
-    for (matx_int64_t k = 0; k < nnz; ++k) {
-        matx_int64_t r = A->rows[k];
-        matx_int64_t pos = row_start[r] + row_cnt[r];
+    for (matx_int_t k = 0; k < nnz; ++k) {
+        matx_int_t r = A->rows[k];
+        matx_int_t pos = row_start[r] + row_cnt[r];
         perm[pos] = k;
         row_cnt[r]++;
     }
@@ -2092,12 +2093,12 @@ static matx_status_t ref_sptrsv_z_i8_grb(matx_uplo_t uplo,
     int is_unit  = (diag == MATX_UNIT_DIAG);
 
     if (is_lower) {
-        for (matx_int64_t i = 0; i < n; ++i) {
+        for (matx_int_t i = 0; i < n; ++i) {
             double sum_re = 0.0, sum_im = 0.0;
             matx_complex_d_t diag_val = {1.0, 0.0};
-            for (matx_int64_t p = row_start[i]; p < row_start[i + 1]; ++p) {
-                matx_int64_t k = perm[p];
-                matx_int64_t j = A->columns[k];
+            for (matx_int_t p = row_start[i]; p < row_start[i + 1]; ++p) {
+                matx_int_t k = perm[p];
+                matx_int_t j = A->columns[k];
                 if (j < i) {
                     matx_complex_d_t ak = A->values[k];
                     matx_complex_d_t xj = x->data[j * x->stride];
@@ -2124,12 +2125,12 @@ static matx_status_t ref_sptrsv_z_i8_grb(matx_uplo_t uplo,
             }
         }
     } else {
-        for (matx_int64_t i = n - 1; i >= 0; --i) {
+        for (matx_int_t i = n - 1; i >= 0; --i) {
             double sum_re = 0.0, sum_im = 0.0;
             matx_complex_d_t diag_val = {1.0, 0.0};
-            for (matx_int64_t p = row_start[i]; p < row_start[i + 1]; ++p) {
-                matx_int64_t k = perm[p];
-                matx_int64_t j = A->columns[k];
+            for (matx_int_t p = row_start[i]; p < row_start[i + 1]; ++p) {
+                matx_int_t k = perm[p];
+                matx_int_t j = A->columns[k];
                 if (j > i) {
                     matx_complex_d_t ak = A->values[k];
                     matx_complex_d_t xj = x->data[j * x->stride];
@@ -2165,7 +2166,7 @@ static matx_bool grb_init_ok = false;
 
 static void do_grb_init(void)
 {
-#ifdef MATX_ENABLE_GRAPHBLAS
+#if MATX_ENABLE_GRAPHBLAS
     GrB_Info info = GrB_init(GrB_NONBLOCKING);
     if (info != GrB_SUCCESS) {
         MATX_ERROR("GraphBLAS initialization failed with error code %d", info);
@@ -2239,3 +2240,69 @@ matx_sparse_backend_t matx_sparse_make_reference_grb(void)
                                }};
     return b;
 }
+
+#else
+/* Reuse the direct COO kernels when neither optional library is present. */
+matx_status_t matx_native_dsp2md(double, matx_coo_d_i8_t, matx_coo_d_i8_t,
+                                 double, matx_dense_d_i8_t);
+
+static matx_status_t native_norm1_d(matx_coo_d_i8_t a, double* out)
+{
+    if (!a) return MATX_ERR_INVALID_ARG;
+    return ref_sparse_norm_coo(&a->alloc, a->nrows, a->ncols, a->nnz,
+        a->rows, a->columns, a->values, NULL, MATX_SPARSE_NORM_ONE, out);
+}
+
+static matx_status_t native_norminf_d(matx_coo_d_i8_t a, double* out)
+{
+    if (!a) return MATX_ERR_INVALID_ARG;
+    return ref_sparse_norm_coo(&a->alloc, a->nrows, a->ncols, a->nnz,
+        a->rows, a->columns, a->values, NULL, MATX_SPARSE_NORM_INFINITY, out);
+}
+
+static matx_status_t native_normfro_d(matx_coo_d_i8_t a, double* out)
+{
+    if (!a) return MATX_ERR_INVALID_ARG;
+    return ref_sparse_norm_coo(&a->alloc, a->nrows, a->ncols, a->nnz,
+        a->rows, a->columns, a->values, NULL, MATX_SPARSE_NORM_FROBENIUS, out);
+}
+matx_status_t matx_native_zsp2md(matx_complex_d_t, matx_coo_z_i8_t, matx_coo_z_i8_t,
+                                 matx_complex_d_t, matx_dense_z_i8_t);
+
+static matx_status_t native_norm1_z(matx_coo_z_i8_t a, double* out)
+{
+    if (!a) return MATX_ERR_INVALID_ARG;
+    return ref_sparse_norm_coo(&a->alloc, a->nrows, a->ncols, a->nnz,
+        a->rows, a->columns, NULL, a->values, MATX_SPARSE_NORM_ONE, out);
+}
+
+static matx_status_t native_norminf_z(matx_coo_z_i8_t a, double* out)
+{
+    if (!a) return MATX_ERR_INVALID_ARG;
+    return ref_sparse_norm_coo(&a->alloc, a->nrows, a->ncols, a->nnz,
+        a->rows, a->columns, NULL, a->values, MATX_SPARSE_NORM_INFINITY, out);
+}
+
+static matx_status_t native_normfro_z(matx_coo_z_i8_t a, double* out)
+{
+    if (!a) return MATX_ERR_INVALID_ARG;
+    return ref_sparse_norm_coo(&a->alloc, a->nrows, a->ncols, a->nnz,
+        a->rows, a->columns, NULL, a->values, MATX_SPARSE_NORM_FROBENIUS, out);
+}
+
+void matx_set_native_coo_ops(matx_sparse_backend_t* b)
+{
+    b->vt.spmv_d_i8 = ref_spmv_d_i8_coo;
+    b->vt.spmv_z_i8 = ref_spmv_z_i8_coo;
+    b->vt.spmm_d_i8 = ref_spmm_d_i8_coo;
+    b->vt.spmm_z_i8 = ref_spmm_z_i8_coo;
+    b->vt.dsp2md_d_i8 = matx_native_dsp2md;
+    b->vt.zsp2md_z_i8 = matx_native_zsp2md;
+    b->vt.norm1_mat_d_i8 = native_norm1_d;
+    b->vt.norminf_mat_d_i8 = native_norminf_d;
+    b->vt.normfro_mat_d_i8 = native_normfro_d;
+    b->vt.norm1_mat_z_i8 = native_norm1_z;
+    b->vt.norminf_mat_z_i8 = native_norminf_z;
+    b->vt.normfro_mat_z_i8 = native_normfro_z;
+}
+#endif

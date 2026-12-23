@@ -10,8 +10,8 @@ extern "C" {
 #include "matx/matx_types_internal.h"
 }
 
-static size_t dense_index(matx_layout_t layout, matx_int64_t stride,
-                          matx_int64_t row, matx_int64_t col)
+static size_t dense_index(matx_layout_t layout, matx_int_t stride,
+                          matx_int_t row, matx_int_t col)
 {
     return layout == MATX_COL_MAJOR ? (size_t) (row + col * stride)
                                     : (size_t) (col + row * stride);
@@ -149,10 +149,10 @@ TEST(solve_extended, qr_z_reconstructs_input)
     ASSERT_EQ(Q->ncols, 2);
     ASSERT_EQ(R->nrows, 2);
     ASSERT_EQ(R->ncols, 2);
-    for (matx_int64_t row = 0; row < 3; ++row) {
-        for (matx_int64_t col = 0; col < 2; ++col) {
+    for (matx_int_t row = 0; row < 3; ++row) {
+        for (matx_int_t col = 0; col < 2; ++col) {
             double real = 0.0, imag = 0.0;
-            for (matx_int64_t k = 0; k < 2; ++k) {
+            for (matx_int_t k = 0; k < 2; ++k) {
                 const auto q = Q->data[dense_index(Q->layout, Q->stride, row, k)];
                 const auto r = R->data[dense_index(R->layout, R->stride, k, col)];
                 real += q.real * r.real - q.imag * r.imag;
@@ -224,10 +224,10 @@ TEST(compute_dense_extended, complex_inverse)
         return;
     }
     ASSERT_EQ(st, MATX_OK);
-    for (matx_int64_t row = 0; row < 2; ++row) {
-        for (matx_int64_t col = 0; col < 2; ++col) {
+    for (matx_int_t row = 0; row < 2; ++row) {
+        for (matx_int_t col = 0; col < 2; ++col) {
             double real = 0.0, imag = 0.0;
-            for (matx_int64_t k = 0; k < 2; ++k) {
+            for (matx_int_t k = 0; k < 2; ++k) {
                 const auto lhs = A->data[dense_index(A->layout, A->stride, row, k)];
                 const auto rhs = inverse->data[dense_index(inverse->layout, inverse->stride, k, col)];
                 real += lhs.real * rhs.real - lhs.imag * rhs.imag;
@@ -342,12 +342,12 @@ TEST(solve_extended, solve_chol_mrhs_d_factor_and_solve)
     ASSERT_EQ(st, MATX_OK);
     ASSERT_NE(X, nullptr);
     // Verify: A * X ≈ B (A * X[:,0] ≈ [1,0,0]^T)
-    for (matx_int64_t c = 0; c < 3; ++c) {
-        for (matx_int64_t r = 0; r < 3; ++r) {
+    for (matx_int_t c = 0; c < 3; ++c) {
+        for (matx_int_t r = 0; r < 3; ++r) {
             double expected = (r == c) ? 1.0 : 0.0;
             // compute A * X_col
             double prod = 0.0;
-            for (matx_int64_t k = 0; k < 3; ++k) {
+            for (matx_int_t k = 0; k < 3; ++k) {
                 size_t a_idx = (size_t)(k + r * A->stride);
                 size_t x_idx = (size_t)(k + c * X->stride);
                 prod += a_vals[a_idx] * X->data[x_idx];
@@ -420,6 +420,8 @@ TEST(solve_extended, qrp_d_3x2)
     EXPECT_EQ(Q->nrows, 3); EXPECT_EQ(Q->ncols, 2);
     EXPECT_EQ(R->nrows, 2); EXPECT_EQ(R->ncols, 2);
     EXPECT_EQ(jpvt->n, 2);
+    EXPECT_EQ(jpvt->data[0], 1.0);
+    EXPECT_EQ(jpvt->data[1], 0.0);
 
     matx_dense_d_i8_destroy(&alloc, Q);
     matx_dense_d_i8_destroy(&alloc, R);
@@ -464,7 +466,7 @@ TEST(solve_extended, rank_d_3x3)
     ASSERT_EQ(matx_dense_d_i8_create(&alloc, &A, MATX_COL_MAJOR, 3, 3, a_vals), MATX_OK);
 
     matx_dense_linsolve_t ls = matx_dense_linsolve_default(matx_alloc_default());
-    matx_int64_t rank = 0;
+    matx_int_t rank = 0;
     matx_status_t st = matx_rank_dense_d_i8(&ls, A, 1e-12, &rank);
     if (st == MATX_ERR_NOT_SUPPORTED) { matx_dense_d_i8_destroy(&alloc, A); return; }
     ASSERT_EQ(st, MATX_OK);
@@ -537,4 +539,22 @@ TEST(solve_extended, lq_d_3x2)
     matx_dense_d_i8_destroy(&alloc, L);
     matx_dense_d_i8_destroy(&alloc, Q);
     matx_dense_d_i8_destroy(&alloc, A);
+}
+
+TEST(solve_extended, complex_qrp_permutation)
+{
+    auto alloc = matx_alloc_default();
+    auto solver = matx_dense_linsolve_default(alloc);
+    matx_dense_z_t A{}, Q{}, R{};
+    matx_vec_d_t piv{};
+    matx_complex_d_t v[]{{1,1},{0,0},{0,0},{3,-1}};
+    ASSERT_EQ(matx_dense_z_create(&alloc,&A,MATX_COL_MAJOR,2,2,v),MATX_OK);
+    ASSERT_EQ(matx_qrp_z(&solver,A,&Q,&R,&piv),MATX_OK);
+    ASSERT_NE(piv,nullptr);
+    EXPECT_EQ(piv->data[0],1.0);
+    EXPECT_EQ(piv->data[1],0.0);
+    matx_vec_d_destroy(&alloc,piv);
+    matx_dense_z_destroy(&alloc,Q);
+    matx_dense_z_destroy(&alloc,R);
+    matx_dense_z_destroy(&alloc,A);
 }

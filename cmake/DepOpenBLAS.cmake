@@ -7,7 +7,7 @@ function(matx_add_openblas)
 
     include(FetchContent)
 
-    if(EXISTS "${DEPEND_LIB_OUTPUT}/openblas/lib/cmake/OpenBLAS64/OpenBLAS64Config.cmake")
+    if(EXISTS "${DEPEND_LIB_OUTPUT}/openblas/lib/cmake/${MATX_OPENBLAS_PACKAGE}/${MATX_OPENBLAS_PACKAGE}Config.cmake")
         message(STATUS "OpenBLAS already installed, skipping build")
         return()
     endif()
@@ -39,7 +39,7 @@ execute_process(
     -S ${openblas_SOURCE_DIR}
     -B ${OPENBLAS_BUILD_DIR}
     -DBUILD_SHARED_LIBS=ON
-    -DINTERFACE64=1
+    -DINTERFACE64=${MATX_BLAS64_FLAG}
     ${_matx_openblas_arch}
     -DCMAKE_BUILD_TYPE=Release
     -DCMAKE_INSTALL_PREFIX=${DEPEND_LIB_OUTPUT}/openblas
@@ -75,19 +75,19 @@ endfunction()
 # ---- Conditionally build OpenBLAS and make it available ----
 if(MATX_ENABLE_OPENBLAS)
     matx_add_openblas()
-    set(OPENBLAS_CMAKE_DIR "${DEPEND_LIB_OUTPUT}/openblas/lib/cmake/OpenBLAS64")
-    set(OpenBLAS64_DIR "${OPENBLAS_CMAKE_DIR}")
-    find_package(OpenBLAS64 REQUIRED)
+    set(OPENBLAS_CMAKE_DIR "${DEPEND_LIB_OUTPUT}/openblas/lib/cmake/${MATX_OPENBLAS_PACKAGE}")
+    set(${MATX_OPENBLAS_PACKAGE}_DIR "${OPENBLAS_CMAKE_DIR}")
+    find_package(${MATX_OPENBLAS_PACKAGE} REQUIRED)
 
-    get_target_property(OPENBLAS_LIB OpenBLAS64::OpenBLAS IMPORTED_LOCATION_RELEASE)
+    get_target_property(OPENBLAS_LIB ${MATX_OPENBLAS_PACKAGE}::OpenBLAS IMPORTED_LOCATION_RELEASE)
     if(NOT OPENBLAS_LIB)
-        get_target_property(OPENBLAS_LIB OpenBLAS64::OpenBLAS IMPORTED_LOCATION)
+        get_target_property(OPENBLAS_LIB ${MATX_OPENBLAS_PACKAGE}::OpenBLAS IMPORTED_LOCATION)
     endif()
 
     if(WIN32)
-        get_target_property(OPENBLAS_IMPLIB OpenBLAS64::OpenBLAS IMPORTED_IMPLIB_RELEASE)
+        get_target_property(OPENBLAS_IMPLIB ${MATX_OPENBLAS_PACKAGE}::OpenBLAS IMPORTED_IMPLIB_RELEASE)
         if(NOT OPENBLAS_IMPLIB)
-            get_target_property(OPENBLAS_IMPLIB OpenBLAS64::OpenBLAS IMPORTED_IMPLIB)
+            get_target_property(OPENBLAS_IMPLIB ${MATX_OPENBLAS_PACKAGE}::OpenBLAS IMPORTED_IMPLIB)
         endif()
     endif()
 

@@ -12,9 +12,9 @@ extern "C" {
 TEST(print, sparse_real_4x4_print)
 {
     matx_alloc_t a = matx_alloc_default();
-    matx_int64_t nnz = 4;
-    matx_int64_t coo_rows[4] = {0, 1, 2, 3};
-    matx_int64_t coo_cols[4] = {0, 1, 2, 3};
+    matx_int_t nnz = 4;
+    matx_int_t coo_rows[4] = {0, 1, 2, 3};
+    matx_int_t coo_cols[4] = {0, 1, 2, 3};
     matx_double coo_values[4] = {2.0, 2.0, 2.0, 2.0};
 
     matx_coo_d_i8_t coo_A = NULL;
@@ -28,13 +28,13 @@ TEST(print, sparse_complex_4x4_print)
     const int rows = 4, cols = 4;
     const int nnz = 16;
 
-    matx_int64_t coo_rows[16];
-    matx_int64_t coo_cols[16];
+    matx_int_t coo_rows[16];
+    matx_int_t coo_cols[16];
     matx_complex_d_t coo_values[16];
 
-    for (matx_int64_t i = 0; i < nnz; ++i) {
-        matx_int64_t row = i % 4;
-        matx_int64_t col = i / 4;
+    for (matx_int_t i = 0; i < nnz; ++i) {
+        matx_int_t row = i % 4;
+        matx_int_t col = i / 4;
 
         coo_rows[i] = row;
         coo_cols[i] = col;
@@ -95,7 +95,7 @@ TEST(print, vec_complex_4x4_print)
     matx_vec_z_i8_t x = NULL;
     ASSERT_EQ(matx_vec_z_i8_create(&a, &x, NULL, 4), MATX_OK);
 
-    for (matx_int64_t i = 0; i < 4; ++i) {
+    for (matx_int_t i = 0; i < 4; ++i) {
         x->data[i].real = 1.0 * i * 1.0f;
         x->data[i].imag = 1.0 * i * 3.0f;
     }

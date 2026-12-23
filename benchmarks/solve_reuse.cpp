@@ -37,7 +37,7 @@ static void sparse_case(matx_sparse_linsolve_backend_kind_t kind, int n, int ban
 {
     auto alloc = matx_alloc_default();
     auto ls = matx_sparse_linsolve_by_type(kind, alloc);
-    std::vector<matx_int64_t> rows, cols;
+    std::vector<matx_int_t> rows, cols;
     std::vector<double> values, b(n), x(n);
     for (int i = 0; i < n; ++i) {
         for (int j = std::max(0, i-band); j <= std::min(n-1, i+band); ++j) {

@@ -36,7 +36,7 @@ flowchart TD
     vec_blas & dense_blas --> BLAS[MatX::BLAS]
     dense_solve & dense_blas --> LAPACK[MatX::LAPACK]
     LAPACK --> BLAS
-    BLAS --> provider{One ILP64 provider per build}
+    BLAS --> provider{One provider and integer ABI per build}
     provider -.-> OpenBLAS
     provider -.-> AOCL[BLIS + libFLAME]
     provider -.-> Netlib
@@ -56,7 +56,7 @@ Keep headers, archives and runtime dependencies from the same installation.
 - **Commit messages**: lowercase, terse English sentence fragments
 - **Branch naming**: lowercase with underscores (e.g., `del_3party`)
 - **Core is pure C**, tools/io are C++ (for spdlog integration), tests use the local C++ harness
-- Public API functions follow `matx_<module>_<op>_<precision>` naming (e.g., `matx_gemm_d_i8`)
+- Public API functions follow `matx_<module>_<op>_<precision>` naming (e.g., `matx_gemm_d`)
 - Public API declarations: all headers under `include/matx/`
 
 ## Architecture
@@ -72,7 +72,7 @@ Public types are **opaque pointers** (`typedef struct *_opaque_t*`). Concrete st
 
 ### Numeric Types
 
-Most operations support `_d_i8` (double real) and `_z_i8` (double complex). Complex type is defined as an aligned `{double real, imag}` struct — not `double _Complex`.
+Most operations support `_d` (double real) and `_z` (double complex) with either integer width. Complex type is defined as an aligned `{double real, imag}` struct — not `double _Complex`.
 
 ### Memory Layout
 
@@ -93,7 +93,7 @@ are independent of this selection.
 |---|---|---|
 | `openblas` | OpenBLAS | Default |
 | `amd_aocl` | BLIS and libFLAME with AOCL-Sparse | Linux |
-| `netlib` | Netlib BLAS and LAPACK | Set the `MATX_NETLIB_ROOT` environment variable to an ILP64 installation including CBLAS and LAPACKE |
+| `netlib` | Netlib BLAS and LAPACK | Set the `MATX_NETLIB_ROOT` environment variable to a matching LP64 or ILP64 installation including CBLAS and LAPACKE |
 | `auto` | AMD AOCL on native AMD Linux, OpenBLAS elsewhere | Resolved at configure time |
 
 ```sh
@@ -105,12 +105,41 @@ cmake --install build/openblas
 
 The default install destination is `build/<preset>/install`. Build other
 presets independently. The Netlib SDK requires the matching external
-`-DMATX_NETLIB_ROOT=...` when configuring a consumer. LP64 is incompatible. A native configure checks both CBLAS dimensions and
+`-DMATX_NETLIB_ROOT=...` when configuring a consumer. A native configure checks CBLAS dimensions and
 LAPACK pivots. Cross builds need an emulator or an independently verified
-ILP64 installation with MATX_NETLIB_ASSUME_ILP64=ON. The private SuperLU 7.0.1
-build redirects its 32-bit BLAS calls through an adapter to the selected ILP64
-CBLAS. SuperLU still has 32-bit matrix size limits. The adapter is built only
-for double real and double complex, and has its own library name.
+Netlib installation with `MATX_NETLIB_ASSUME_MATCHING_ABI=ON`.
+
+### Integer width
+
+Each build selects one BLAS provider and one integer ABI. The default is
+`MATX_INTEGER_SIZE=64` (ILP64, `_i8`). For 32-bit dimensions, indices and
+pivots use `MATX_INTEGER_SIZE=32` (LP64, `_i4`). Every provider preset has
+an `-i4` variant. For example, run
+
+```sh
+cmake --preset openblas-i4
+cmake --build --preset openblas-i4
+ctest --preset openblas-i4
+cmake --install build/openblas-i4
+```
+
+Use separate build, dependency and installation directories for each ABI.
+Use the same MatX CMake targets and recompile consumers against the chosen
+SDK. After `find_package(MatX CONFIG REQUIRED)`, `MatX_INTEGER_SIZE` reports
+the SDK width. Setting `MATX_INTEGER_SIZE` in a consumer requires a match.
+
+For portable C/C++ code use `matx_int_t` for indices, `matx_blas_int_t` for
+BLAS integers and width-independent names such as `matx_coo_d_t` and
+`matx_gemm_d`. The generated header maps these to the selected ABI.
+The 32-bit header also remaps legacy `_i8` names to `_i4`. Replace explicit
+`matx_int64_t` index arrays in existing code before rebuilding for LP64.
+Floating-point precision and pointer width are unchanged. In LP64,
+dimensions, nonzero counts, dense storage counts including padding and
+vector offsets must fit in a signed 32-bit integer (maximum 2,147,483,647).
+
+SuperLU uses 32-bit matrix indices in both builds. It calls LP64 BLAS
+directly and uses a private adapter for double real and double complex
+operations with ILP64 BLAS.
 
 Include `matx/matx_backend.h` for `matx_backend_get_info()` and feature queries.
 Set the process-wide BLAS thread count before concurrent use. With
@@ -126,6 +155,7 @@ Check status values for unavailable features.
 
 | Option | Default | Purpose |
 |--------|---------|---------|
+| `-DMATX_INTEGER_SIZE` | `64` | Index and BLAS integer width in bits, `32` or `64` |
 | `-DMATX_BACKEND` | `OPENBLAS` | Dense BLAS backend: `OPENBLAS` / `AMD_AOCL` / `NETLIB` / `AUTO` |
 | `-DMATX_ARCH` | `GENERIC` | GENERIC, NATIVE, AVX2 or AVX512 |
 | `-DMATX_ENABLE_LTO` | `OFF` | Release link-time optimization on supported compilers |
@@ -136,8 +166,8 @@ Check status values for unavailable features.
 | `-DMATX_ENABLE_UMFPACK` | `ON` | UMFPACK, requires SuiteSparse |
 | `-DMATX_ENABLE_CXSPARSE` | `ON` | CXSparse, requires SuiteSparse |
 | `-DMATX_ENABLE_SUPERLU` | `ON` | Build the adapted SuperLU |
-| `-DMATX_ENABLE_MUMPS` | `ON` | Sequential MUMPS with 64-bit integers |
-| `-DMATX_MUMPS_ROOT` | empty | Optional dedicated sequential MUMPS prefix using the same ILP64 BLAS. Otherwise build from source with a Fortran compiler |
+| `-DMATX_ENABLE_MUMPS` | `ON` | Sequential MUMPS with the selected integer width |
+| `-DMATX_MUMPS_ROOT` | empty | Optional dedicated sequential MUMPS prefix using the same BLAS integer ABI. Otherwise build from source with a Fortran compiler |
 | `-DMATX_ENABLE_GRAPHBLAS` | `ON` | GraphBLAS sparse operations |
 | `-DMATX_ENABLE_GINKGO` | `OFF` | Ginkgo iterative sparse solver backend |
 | `-DMATX_ENABLE_PETSC` | `OFF` | PETSc KSP iterative sparse solver backend |
@@ -191,7 +221,7 @@ The default install prefix is `build-iterative/install`. Ginkgo enables its
 reference and OpenMP CPU executors; hypre builds serially with OpenMP; PETSc
 builds serially with real double precision. Pass a corresponding
 `MATX_BUILD_*_FROM_SOURCE=OFF` option to use an existing package instead.
-Source-built PETSc receives the selected ILP64 BLAS/LAPACK paths.
+Source-built PETSc receives the selected BLAS/LAPACK paths.
 Check the ABI and transitive dependencies of externally supplied solver packages
 before linking them into the same process.
 
@@ -209,10 +239,10 @@ for optional iterative backend correctness and performance runs.
 
 ### Dense compute
 
-Raw-buffer single precision GEMM uses `matx_gemm_s_i8` and `matx_gemm_c_i8`.
+Raw-buffer single precision GEMM uses `matx_gemm_s` and `matx_gemm_c`.
 Double precision adds pointer-array GEMM/GEMV, strided GEMM, banded and packed operations.
 
-`matx_gemm_*`, `matx_gemv_*`, `matx_geadd_*`, `matx_ger_*`, `matx_zgerc_*`, `matx_trsv_*`, `matx_trsm_*`, `matx_syrk_*`, `matx_dsyr2k_*`, `matx_herk_*`, `matx_zher2k_*`, `matx_hadamard_*`, `matx_transpose_*`, `matx_conj_transpose_*`, `matx_mat_norm*`, `matx_inv_dense_*`, `matx_expm_dense_d_i8`, `matx_diag_create_*`, `matx_get_diag_*`
+`matx_gemm_*`, `matx_gemv_*`, `matx_geadd_*`, `matx_ger_*`, `matx_zgerc_*`, `matx_trsv_*`, `matx_trsm_*`, `matx_syrk_*`, `matx_dsyr2k_*`, `matx_herk_*`, `matx_zher2k_*`, `matx_hadamard_*`, `matx_transpose_*`, `matx_conj_transpose_*`, `matx_mat_norm*`, `matx_inv_dense_*`, `matx_expm_dense_d`, `matx_diag_create_*`, `matx_get_diag_*`
 ### Dense element-wise math
 `matx_dense_*_{exp,log,sqrt,sin,cos,abs,pow}`, `matx_dense_*_{add,sub,mul,div}`, `matx_dense_*_add_scalar`, `matx_dense_*_mul_scalar`
 
@@ -223,15 +253,15 @@ Double precision adds pointer-array GEMM/GEMV, strided GEMM, banded and packed o
 
 ### Sparse compute
 
-`matx_compress_{d,z}_i8` copies COO into a reusable CSR or CSC handle,
+`matx_compress_{d,z}` copies COO into a reusable CSR or CSC handle,
 combines duplicates and removes zeros. Use the matching SpMV, SpMM and
 SpGEMM routines, selection, Hadamard and Kronecker products. Release with
-`matx_compressed_{d,z}_i8_destroy`.
+`matx_compressed_{d,z}_destroy`.
 
 `matx_spmv_*`, `matx_spmm_*`, `matx_dsp2md_*`, `matx_zsp2md_*`, sparse-sparse to dense, transpose/conjugate, sparse matrix norms, sparse addition, row/column NNZ counts (`spnnz_rows`, `spnnz_cols`), row/column sums (`sprowsums`, `spcolsums`), diagonal extraction (`spdiag`), row/column scaling (`scale_rows`, `scale_cols`), COO helpers (`matx_coo_*_get_row`, `matx_coo_*_get_col`, `matx_coo_*_to_dense`)
 
 ### Dense solve
-Factor + solve and one-shot solve for d_i8 / z_i8. Eigenvalue solvers (`matx_syev_*`, `matx_geev_*`), QR factorization (`matx_qr_*`), determinant (`matx_det_dense_*`), condition number (`matx_cond_dense_*`).
+Factor + solve and one-shot solve for real and complex doubles. Eigenvalue solvers (`matx_syev_*`, `matx_geev_*`), QR factorization (`matx_qr_*`), determinant (`matx_det_dense_*`), condition number (`matx_cond_dense_*`).
 
 ### Sparse solve
 
@@ -244,7 +274,7 @@ It returns a plan without changing the existing default solver. The example
 assumes a square real matrix and full COO storage.
 
 ```c
-matx_status_t solve_auto(matx_coo_d_i8_t A, matx_int64_t n, matx_int64_t nnz,
+matx_status_t solve_auto(matx_coo_d_t A, matx_int_t n, matx_int_t nnz,
                          bool spd, const double *b, double *x)
 {
     matx_sparse_solver_plan_t plan;
@@ -252,8 +282,8 @@ matx_status_t solve_auto(matx_coo_d_i8_t A, matx_int64_t n, matx_int64_t nnz,
     if (st != MATX_OK) return st;
     matx_sparse_linsolve_t ls = matx_sparse_linsolve_by_type(plan.backend, matx_alloc_default());
     if (plan.family == MATX_SPARSE_FACTOR_CHOLESKY)
-        return matx_solve_chol_coo_d_i8(&ls, A, b, x);
-    return matx_solve_csc_d_i8(&ls, A, b, x);
+        return matx_solve_chol_coo_d(&ls, A, b, x);
+    return matx_solve_csc_d(&ls, A, b, x);
 }
 ```
 

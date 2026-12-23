@@ -20,10 +20,10 @@ using Clock = std::chrono::steady_clock;
 struct Workload {
     const char* name = nullptr;
     matx_sparse_iterative_method_t method{};
-    matx_int64_t n = 0;
-    matx_int64_t grid_columns = 0;
-    std::vector<matx_int64_t> rows;
-    std::vector<matx_int64_t> columns;
+    matx_int_t n = 0;
+    matx_int_t grid_columns = 0;
+    std::vector<matx_int_t> rows;
+    std::vector<matx_int_t> columns;
     std::vector<matx_double> values;
 };
 
@@ -53,22 +53,22 @@ double milliseconds(Clock::duration duration)
     return std::chrono::duration<double, std::milli>(duration).count();
 }
 
-Workload make_workload(matx_int64_t n, bool nonsymmetric)
+Workload make_workload(matx_int_t n, bool nonsymmetric)
 {
     Workload workload;
     workload.name = nonsymmetric ? "convection_diffusion" : "poisson_2d";
     workload.method = nonsymmetric ? MATX_ITERATIVE_GMRES : MATX_ITERATIVE_CG;
     workload.n = n;
-    workload.grid_columns = std::max<matx_int64_t>(
-        1, static_cast<matx_int64_t>(std::sqrt(static_cast<double>(n))));
+    workload.grid_columns = std::max<matx_int_t>(
+        1, static_cast<matx_int_t>(std::sqrt(static_cast<double>(n))));
     workload.rows.reserve(static_cast<std::size_t>(5 * n));
     workload.columns.reserve(static_cast<std::size_t>(5 * n));
     workload.values.reserve(static_cast<std::size_t>(5 * n));
 
-    for (matx_int64_t index = 0; index < n; ++index) {
+    for (matx_int_t index = 0; index < n; ++index) {
         const auto row = index / workload.grid_columns;
         const auto col = index % workload.grid_columns;
-        auto add = [&](matx_int64_t column, matx_double value) {
+        auto add = [&](matx_int_t column, matx_double value) {
             workload.rows.push_back(index);
             workload.columns.push_back(column);
             workload.values.push_back(value);
@@ -91,7 +91,7 @@ RhsSample make_rhs_sample(const Workload& workload, int sample_index)
     RhsSample sample;
     sample.exact.resize(static_cast<std::size_t>(workload.n));
     sample.rhs.assign(static_cast<std::size_t>(workload.n), 0.0);
-    for (matx_int64_t index = 0; index < workload.n; ++index) {
+    for (matx_int_t index = 0; index < workload.n; ++index) {
         const auto first_phase = (index * 17 + sample_index * 29) % 101;
         const auto second_phase = (index * 13 + sample_index * 23) % 89;
         sample.exact[static_cast<std::size_t>(index)] =
@@ -161,9 +161,9 @@ bool run_case(matx_sparse_iterative_backend_kind_t backend,
         &resources.alloc, backend, &options, &resources.solver);
     if (status == MATX_OK) {
         status = matx_coo_sparse_d_i8_create(&resources.alloc, &resources.matrix,
-            n, n, static_cast<matx_int64_t>(workload.values.size()),
-            const_cast<matx_int64_t*>(workload.rows.data()),
-            const_cast<matx_int64_t*>(workload.columns.data()),
+            n, n, static_cast<matx_int_t>(workload.values.size()),
+            const_cast<matx_int_t*>(workload.rows.data()),
+            const_cast<matx_int_t*>(workload.columns.data()),
             const_cast<matx_double*>(workload.values.data()));
     }
     if (status == MATX_OK) {
@@ -212,7 +212,7 @@ bool run_case(matx_sparse_iterative_backend_kind_t backend,
                                 max_relative_solution_error <= solution_error_limit;
 
     std::vector<double> samples;
-    std::vector<matx_int64_t> iteration_samples;
+    std::vector<matx_int_t> iteration_samples;
     samples.reserve(static_cast<std::size_t>(repeats));
     iteration_samples.reserve(static_cast<std::size_t>(repeats));
     for (int sample = 0; sample < repeats; ++sample) {
@@ -355,9 +355,9 @@ bool run_direct_case(const DirectBackend& backend,
     resources.cholesky = backend.cholesky;
     auto status = matx_coo_sparse_d_i8_create(
         &resources.alloc, &resources.matrix, n, n,
-        static_cast<matx_int64_t>(workload.values.size()),
-        const_cast<matx_int64_t*>(workload.rows.data()),
-        const_cast<matx_int64_t*>(workload.columns.data()),
+        static_cast<matx_int_t>(workload.values.size()),
+        const_cast<matx_int_t*>(workload.rows.data()),
+        const_cast<matx_int_t*>(workload.columns.data()),
         const_cast<matx_double*>(workload.values.data()));
     double setup_ms = 0.0;
     if (status == MATX_OK) {

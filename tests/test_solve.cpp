@@ -11,15 +11,15 @@ extern "C" {
 /* 4x4 identity-like sparse system: A = diag(2,2,2,2) in CSC */
 TEST(solve, sparse_real_4x4_factor_solve)
 {
-    /*matx_int64_t col_ptr[5] = { 0, 1, 2, 3, 4 };
-	matx_int64_t row_ind[4] = { 0, 1, 2, 3 };
+    /*matx_int_t col_ptr[5] = { 0, 1, 2, 3, 4 };
+	matx_int_t row_ind[4] = { 0, 1, 2, 3 };
 	matx_double values[4] = { 2.0, 2.0, 2.0, 2.0 };
 	matx_csc_d_i8_t A = { 4, 4, 4, col_ptr, row_ind, values };*/
 
     matx_alloc_t a = matx_alloc_default();
-    matx_int64_t nnz = 4;
-    matx_int64_t coo_rows[4] = {0, 1, 2, 3};
-    matx_int64_t coo_cols[4] = {0, 1, 2, 3};
+    matx_int_t nnz = 4;
+    matx_int_t coo_rows[4] = {0, 1, 2, 3};
+    matx_int_t coo_cols[4] = {0, 1, 2, 3};
     matx_double coo_values[4] = {2.0, 2.0, 2.0, 2.0};
 
     matx_coo_d_i8_t coo_A = NULL;
@@ -55,13 +55,13 @@ TEST(solve, sparse_real_4x4_factor_solve)
 TEST(solve, sparse_real_4x4_solve_one_shot)
 {
     matx_alloc_t a = matx_alloc_default();
-    //matx_int64_t col_ptr[5] = { 0, 1, 2, 3, 4 };
-    //matx_int64_t row_ind[4] = { 0, 1, 2, 3 };
+    //matx_int_t col_ptr[5] = { 0, 1, 2, 3, 4 };
+    //matx_int_t row_ind[4] = { 0, 1, 2, 3 };
     //matx_double values[4] = { 2.0, 2.0, 2.0, 2.0 };
     //matx_csc_d_i8_t A = { 4, 4, 4, col_ptr, row_ind, values };
-    matx_int64_t nnz = 4;
-    matx_int64_t coo_rows[4] = {0, 1, 2, 3};
-    matx_int64_t coo_cols[4] = {0, 1, 2, 3};
+    matx_int_t nnz = 4;
+    matx_int_t coo_rows[4] = {0, 1, 2, 3};
+    matx_int_t coo_cols[4] = {0, 1, 2, 3};
     matx_double coo_values[4] = {2.0, 2.0, 2.0, 2.0};
 
     matx_coo_d_i8_t coo_A = NULL;
@@ -274,9 +274,9 @@ TEST(solve, dense_complex_small_lu_row_major_pivot)
 TEST(solve, sparse_complex_4x4_factor_solve)
 {
     matx_alloc_t a = matx_alloc_default();
-    matx_int64_t nnz = 4;
-    matx_int64_t coo_rows[4] = {0, 1, 2, 3};
-    matx_int64_t coo_cols[4] = {0, 1, 2, 3};
+    matx_int_t nnz = 4;
+    matx_int_t coo_rows[4] = {0, 1, 2, 3};
+    matx_int_t coo_cols[4] = {0, 1, 2, 3};
     matx_complex_d_t coo_values[4] = {{2.0, 0.0}, {2.0, 0.0}, {2.0, 0.0}, {2.0, 0.0}};
 
     matx_coo_z_i8_t coo_A = NULL;
@@ -319,8 +319,8 @@ TEST(solve, sparse_complex_4x4_factor_solve)
 TEST(solve, sparse_complex_factor_solve_strided_vectors)
 {
     matx_alloc_t alloc = matx_alloc_default();
-    matx_int64_t rows[2] = {0, 1};
-    matx_int64_t columns[2] = {0, 1};
+    matx_int_t rows[2] = {0, 1};
+    matx_int_t columns[2] = {0, 1};
     matx_complex_d_t values[2] = {{2.0, 0.0}, {4.0, 0.0}};
     matx_coo_z_i8_t matrix = NULL;
     ASSERT_EQ(matx_coo_sparse_z_i8_create(&alloc, &matrix, 2, 2, 2,
@@ -526,9 +526,9 @@ TEST(solve, dense_complex_4x4_solve_one_shot)
 TEST(solve, sparse_complex_4x4_solve_one_shot)
 {
     matx_alloc_t a = matx_alloc_default();
-    matx_int64_t nnz = 4;
-    matx_int64_t coo_rows[4] = {0, 1, 2, 3};
-    matx_int64_t coo_cols[4] = {0, 1, 2, 3};
+    matx_int_t nnz = 4;
+    matx_int_t coo_rows[4] = {0, 1, 2, 3};
+    matx_int_t coo_cols[4] = {0, 1, 2, 3};
     matx_complex_d_t coo_values[4] = {{2.0, 0.0}, {2.0, 0.0}, {2.0, 0.0}, {2.0, 0.0}};
 
     matx_coo_z_i8_t coo_A = NULL;
@@ -683,9 +683,9 @@ TEST(solve, sparse_complex_chol_coo_factor_solve)
     matx_alloc_t a = matx_alloc_default();
     // 2x2 HPD: [[4, 1+i], [1-i, 3]]
     // Cholesky: L = [[2, 0], [(1-i)/2, sqrt(3-|1-i|^2/4)]]
-    matx_int64_t nnz = 4;
-    matx_int64_t rows[4] = {0, 1, 0, 1};
-    matx_int64_t cols[4] = {0, 0, 1, 1};
+    matx_int_t nnz = 4;
+    matx_int_t rows[4] = {0, 1, 0, 1};
+    matx_int_t cols[4] = {0, 0, 1, 1};
     matx_complex_d_t vals[4] = {{4.0, 0.0}, {1.0, -1.0}, {1.0, 1.0}, {3.0, 0.0}};
     matx_coo_z_i8_t coo_A = NULL;
     matx_coo_sparse_z_i8_create(&a, &coo_A, 2, 2, nnz, rows, cols, vals);
@@ -735,8 +735,8 @@ TEST(solve, refactor_csc_d_i8)
 {
     matx_alloc_t a = matx_alloc_default();
     // 3x3 diagonal: [[2, 0, 0], [0, 3, 0], [0, 0, 4]]
-    matx_int64_t rows[3] = {0, 1, 2};
-    matx_int64_t cols[3] = {0, 1, 2};
+    matx_int_t rows[3] = {0, 1, 2};
+    matx_int_t cols[3] = {0, 1, 2};
     matx_double vals[3] = {2.0, 3.0, 4.0};
     matx_coo_d_i8_t coo_A = NULL;
     matx_coo_sparse_d_i8_create(&a, &coo_A, 3, 3, 3, rows, cols, vals);
@@ -883,7 +883,7 @@ TEST(solve, klu_failed_refactor_preserves_factor)
 {
     auto alloc = matx_alloc_default();
     auto ls = matx_sparse_linsolve_by_type(MATX_LINSOLVE_BACKEND_SUITESPARSE_KLU, alloc);
-    matx_int64_t idx[] = {0, 1};
+    matx_int_t idx[] = {0, 1};
     double vals[] = {2, 3}, b[] = {4, 9}, x[2] = {};
     matx_coo_d_i8_t A = nullptr;
     ASSERT_EQ(matx_coo_sparse_d_i8_create(&alloc, &A, 2, 2, 2, idx, idx, vals), MATX_OK);
@@ -906,7 +906,7 @@ TEST(solve, cholmod_rejects_indefinite)
 {
     auto alloc = matx_alloc_default();
     auto ls = matx_sparse_linsolve_by_type(MATX_LINSOLVE_BACKEND_SUITESPARSE_KLU, alloc);
-    matx_int64_t idx[] = {0, 1};
+    matx_int_t idx[] = {0, 1};
     double vals[] = {2, -1};
     matx_complex_d_t zvals[] = {{2, 0}, {-1, 0}};
     matx_coo_d_i8_t A = nullptr;
@@ -932,7 +932,7 @@ TEST(solve, refactor_pattern_and_rollback)
         MATX_LINSOLVE_BACKEND_UMFPACK, MATX_LINSOLVE_BACKEND_SUITESPARSE_KLU};
     for (auto kind : kinds) {
         auto ls = matx_sparse_linsolve_by_type(kind, a);
-        matx_int64_t idx[] = {0, 1, 0};
+        matx_int_t idx[] = {0, 1, 0};
         double v[] = {1, 3, 1}, b[] = {8, 12}, x[2]{};
         matx_coo_d_i8_t A = nullptr;
         ASSERT_EQ(matx_coo_sparse_d_i8_create(&a, &A, 2, 2, 3, idx, idx, v), MATX_OK);

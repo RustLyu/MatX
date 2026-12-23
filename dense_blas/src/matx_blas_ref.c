@@ -18,19 +18,19 @@
 #endif
 
 static matx_status_t ref_dgemm(matx_layout_t layout,
-                               matx_int64_t trans_a,
-                               matx_int64_t trans_b,
-                               matx_int64_t m,
-                               matx_int64_t n,
-                               matx_int64_t k,
+                               matx_int_t trans_a,
+                               matx_int_t trans_b,
+                               matx_int_t m,
+                               matx_int_t n,
+                               matx_int_t k,
                                matx_double alpha,
                                const matx_double* a,
-                               matx_int64_t lda,
+                               matx_int_t lda,
                                const matx_double* b,
-                               matx_int64_t ldb,
+                               matx_int_t ldb,
                                matx_double beta,
                                matx_double* c,
-                               matx_int64_t ldc)
+                               matx_int_t ldc)
 {
     if (!a || !b || !c) {
         MATX_ERROR("%s: invalid argument", __func__);
@@ -51,52 +51,52 @@ static matx_status_t ref_dgemm(matx_layout_t layout,
         int tb = (trans_b != MATX_NO_TRANS);
         if (layout == MATX_COL_MAJOR) {
             if (!ta && !tb) {         /* NN */
-                for (matx_int64_t j = 0; j < n; ++j) {
-                    for (matx_int64_t i = 0; i < m; ++i) {
+                for (matx_int_t j = 0; j < n; ++j) {
+                    for (matx_int_t i = 0; i < m; ++i) {
                         matx_double sum = 0.0;
                         #pragma omp simd reduction(+:sum)
-                        for (matx_int64_t p = 0; p < k; ++p)
+                        for (matx_int_t p = 0; p < k; ++p)
                             sum += a[i + p * lda] * b[p + j * ldb];
-                        const matx_int64_t idx = i + j * ldc;
+                        const matx_int_t idx = i + j * ldc;
                         if (beta == 0.0)      c[idx] = alpha * sum;
                         else if (beta == 1.0) c[idx] = alpha * sum + c[idx];
                         else                  c[idx] = alpha * sum + beta * c[idx];
                     }
                 }
             } else if (ta && !tb) {   /* TN */
-                for (matx_int64_t j = 0; j < n; ++j) {
-                    for (matx_int64_t i = 0; i < m; ++i) {
+                for (matx_int_t j = 0; j < n; ++j) {
+                    for (matx_int_t i = 0; i < m; ++i) {
                         matx_double sum = 0.0;
                         #pragma omp simd reduction(+:sum)
-                        for (matx_int64_t p = 0; p < k; ++p)
+                        for (matx_int_t p = 0; p < k; ++p)
                             sum += a[p + i * lda] * b[p + j * ldb];
-                        const matx_int64_t idx = i + j * ldc;
+                        const matx_int_t idx = i + j * ldc;
                         if (beta == 0.0)      c[idx] = alpha * sum;
                         else if (beta == 1.0) c[idx] = alpha * sum + c[idx];
                         else                  c[idx] = alpha * sum + beta * c[idx];
                     }
                 }
             } else if (!ta && tb) {   /* NT */
-                for (matx_int64_t j = 0; j < n; ++j) {
-                    for (matx_int64_t i = 0; i < m; ++i) {
+                for (matx_int_t j = 0; j < n; ++j) {
+                    for (matx_int_t i = 0; i < m; ++i) {
                         matx_double sum = 0.0;
                         #pragma omp simd reduction(+:sum)
-                        for (matx_int64_t p = 0; p < k; ++p)
+                        for (matx_int_t p = 0; p < k; ++p)
                             sum += a[i + p * lda] * b[j + p * ldb];
-                        const matx_int64_t idx = i + j * ldc;
+                        const matx_int_t idx = i + j * ldc;
                         if (beta == 0.0)      c[idx] = alpha * sum;
                         else if (beta == 1.0) c[idx] = alpha * sum + c[idx];
                         else                  c[idx] = alpha * sum + beta * c[idx];
                     }
                 }
             } else {                   /* TT */
-                for (matx_int64_t j = 0; j < n; ++j) {
-                    for (matx_int64_t i = 0; i < m; ++i) {
+                for (matx_int_t j = 0; j < n; ++j) {
+                    for (matx_int_t i = 0; i < m; ++i) {
                         matx_double sum = 0.0;
                         #pragma omp simd reduction(+:sum)
-                        for (matx_int64_t p = 0; p < k; ++p)
+                        for (matx_int_t p = 0; p < k; ++p)
                             sum += a[p + i * lda] * b[j + p * ldb];
-                        const matx_int64_t idx = i + j * ldc;
+                        const matx_int_t idx = i + j * ldc;
                         if (beta == 0.0)      c[idx] = alpha * sum;
                         else if (beta == 1.0) c[idx] = alpha * sum + c[idx];
                         else                  c[idx] = alpha * sum + beta * c[idx];
@@ -105,52 +105,52 @@ static matx_status_t ref_dgemm(matx_layout_t layout,
             }
         } else { /* ROW_MAJOR */
             if (!ta && !tb) {         /* NN */
-                for (matx_int64_t i = 0; i < m; ++i) {
-                    for (matx_int64_t j = 0; j < n; ++j) {
+                for (matx_int_t i = 0; i < m; ++i) {
+                    for (matx_int_t j = 0; j < n; ++j) {
                         matx_double sum = 0.0;
                         #pragma omp simd reduction(+:sum)
-                        for (matx_int64_t p = 0; p < k; ++p)
+                        for (matx_int_t p = 0; p < k; ++p)
                             sum += a[i * lda + p] * b[p * ldb + j];
-                        const matx_int64_t idx = i * ldc + j;
+                        const matx_int_t idx = i * ldc + j;
                         if (beta == 0.0)      c[idx] = alpha * sum;
                         else if (beta == 1.0) c[idx] = alpha * sum + c[idx];
                         else                  c[idx] = alpha * sum + beta * c[idx];
                     }
                 }
             } else if (ta && !tb) {   /* TN */
-                for (matx_int64_t i = 0; i < m; ++i) {
-                    for (matx_int64_t j = 0; j < n; ++j) {
+                for (matx_int_t i = 0; i < m; ++i) {
+                    for (matx_int_t j = 0; j < n; ++j) {
                         matx_double sum = 0.0;
                         #pragma omp simd reduction(+:sum)
-                        for (matx_int64_t p = 0; p < k; ++p)
+                        for (matx_int_t p = 0; p < k; ++p)
                             sum += a[p * lda + i] * b[p * ldb + j];
-                        const matx_int64_t idx = i * ldc + j;
+                        const matx_int_t idx = i * ldc + j;
                         if (beta == 0.0)      c[idx] = alpha * sum;
                         else if (beta == 1.0) c[idx] = alpha * sum + c[idx];
                         else                  c[idx] = alpha * sum + beta * c[idx];
                     }
                 }
             } else if (!ta && tb) {   /* NT */
-                for (matx_int64_t i = 0; i < m; ++i) {
-                    for (matx_int64_t j = 0; j < n; ++j) {
+                for (matx_int_t i = 0; i < m; ++i) {
+                    for (matx_int_t j = 0; j < n; ++j) {
                         matx_double sum = 0.0;
                         #pragma omp simd reduction(+:sum)
-                        for (matx_int64_t p = 0; p < k; ++p)
+                        for (matx_int_t p = 0; p < k; ++p)
                             sum += a[i * lda + p] * b[j * ldb + p];
-                        const matx_int64_t idx = i * ldc + j;
+                        const matx_int_t idx = i * ldc + j;
                         if (beta == 0.0)      c[idx] = alpha * sum;
                         else if (beta == 1.0) c[idx] = alpha * sum + c[idx];
                         else                  c[idx] = alpha * sum + beta * c[idx];
                     }
                 }
             } else {                   /* TT */
-                for (matx_int64_t i = 0; i < m; ++i) {
-                    for (matx_int64_t j = 0; j < n; ++j) {
+                for (matx_int_t i = 0; i < m; ++i) {
+                    for (matx_int_t j = 0; j < n; ++j) {
                         matx_double sum = 0.0;
                         #pragma omp simd reduction(+:sum)
-                        for (matx_int64_t p = 0; p < k; ++p)
+                        for (matx_int_t p = 0; p < k; ++p)
                             sum += a[p * lda + i] * b[j * ldb + p];
-                        const matx_int64_t idx = i * ldc + j;
+                        const matx_int_t idx = i * ldc + j;
                         if (beta == 0.0)      c[idx] = alpha * sum;
                         else if (beta == 1.0) c[idx] = alpha * sum + c[idx];
                         else                  c[idx] = alpha * sum + beta * c[idx];
@@ -170,19 +170,19 @@ static matx_status_t ref_dgemm(matx_layout_t layout,
 }
 
 static matx_status_t ref_zgemm(matx_layout_t layout,
-                               matx_int64_t trans_a,
-                               matx_int64_t trans_b,
-                               matx_int64_t m,
-                               matx_int64_t n,
-                               matx_int64_t k,
+                               matx_int_t trans_a,
+                               matx_int_t trans_b,
+                               matx_int_t m,
+                               matx_int_t n,
+                               matx_int_t k,
                                const void* alpha,
                                const void* A,
-                               matx_int64_t lda,
+                               matx_int_t lda,
                                const void* B,
-                               matx_int64_t ldb,
+                               matx_int_t ldb,
                                const void* beta,
                                void* C,
-                               matx_int64_t ldc)
+                               matx_int_t ldc)
 {
     if (!A || !B || !C || !alpha || !beta) {
         MATX_ERROR("%s: invalid argument", __func__);
@@ -204,17 +204,17 @@ static matx_status_t ref_zgemm(matx_layout_t layout,
     if (m <= limit && n <= limit && k <= limit && trans_a == MATX_NO_TRANS
         && trans_b == MATX_NO_TRANS) {
         if (layout == MATX_COL_MAJOR) {
-            for (matx_int64_t j = 0; j < n; ++j) {
-                for (matx_int64_t i = 0; i < m; ++i) {
+            for (matx_int_t j = 0; j < n; ++j) {
+                for (matx_int_t i = 0; i < m; ++i) {
                     matx_double sum_re = 0.0, sum_im = 0.0;
                     #pragma omp simd reduction(+:sum_re,sum_im)
-                    for (matx_int64_t p = 0; p < k; ++p) {
+                    for (matx_int_t p = 0; p < k; ++p) {
                         const matx_complex_d_t aik = a[i + p * lda];
                         const matx_complex_d_t bkj = b[p + j * ldb];
                         sum_re += aik.real * bkj.real - aik.imag * bkj.imag;
                         sum_im += aik.real * bkj.imag + aik.imag * bkj.real;
                     }
-                    const matx_int64_t idx = i + j * ldc;
+                    const matx_int_t idx = i + j * ldc;
                     const matx_double r = alpha_re * sum_re - alpha_im * sum_im;
                     const matx_double im = alpha_re * sum_im + alpha_im * sum_re;
                     if (beta_re == 0.0 && beta_im == 0.0) {
@@ -232,16 +232,16 @@ static matx_status_t ref_zgemm(matx_layout_t layout,
                 }
             }
         } else {
-            for (matx_int64_t i = 0; i < m; ++i) {
-                for (matx_int64_t j = 0; j < n; ++j) {
+            for (matx_int_t i = 0; i < m; ++i) {
+                for (matx_int_t j = 0; j < n; ++j) {
                     matx_double sum_re = 0.0, sum_im = 0.0;
-                    for (matx_int64_t p = 0; p < k; ++p) {
+                    for (matx_int_t p = 0; p < k; ++p) {
                         const matx_complex_d_t aik = a[i * lda + p];
                         const matx_complex_d_t bkj = b[p * ldb + j];
                         sum_re += aik.real * bkj.real - aik.imag * bkj.imag;
                         sum_im += aik.real * bkj.imag + aik.imag * bkj.real;
                     }
-                    const matx_int64_t idx = i * ldc + j;
+                    const matx_int_t idx = i * ldc + j;
                     const matx_double r = alpha_re * sum_re - alpha_im * sum_im;
                     const matx_double im = alpha_re * sum_im + alpha_im * sum_re;
                     if (beta_re == 0.0 && beta_im == 0.0) {
@@ -275,17 +275,17 @@ static matx_status_t ref_zgemm(matx_layout_t layout,
 }
 
 static matx_status_t ref_zgemv(matx_layout_t layout,
-                               matx_int64_t trans_a,
-                               matx_int64_t m,
-                               matx_int64_t n,
+                               matx_int_t trans_a,
+                               matx_int_t m,
+                               matx_int_t n,
                                const void* alpha,
                                const void* A,
-                               matx_int64_t lda,
+                               matx_int_t lda,
                                const void* X,
-                               matx_int64_t ldx,
+                               matx_int_t ldx,
                                const void* beta,
                                void* C,
-                               matx_int64_t ldc)
+                               matx_int_t ldc)
 {
     if (!A || !X || !C || !alpha || !beta) {
         MATX_ERROR("%s: invalid argument", __func__);
@@ -305,9 +305,9 @@ static matx_status_t ref_zgemv(matx_layout_t layout,
     /* Small-n direct path: bypass CBLAS overhead. */
     if (m <= 16 && n <= 16 && trans_a == MATX_NO_TRANS) {
         if (layout == MATX_COL_MAJOR) {
-            for (matx_int64_t i = 0; i < m; ++i) {
+            for (matx_int_t i = 0; i < m; ++i) {
                 matx_double sum_re = 0.0, sum_im = 0.0;
-                for (matx_int64_t j = 0; j < n; ++j) {
+                for (matx_int_t j = 0; j < n; ++j) {
                     const matx_complex_d_t aij = a[i + j * lda];
                     const matx_complex_d_t xj  = x[j * ldx];
                     sum_re += aij.real * xj.real - aij.imag * xj.imag;
@@ -315,7 +315,7 @@ static matx_status_t ref_zgemv(matx_layout_t layout,
                 }
                 const matx_double r = alpha_re * sum_re - alpha_im * sum_im;
                 const matx_double im = alpha_re * sum_im + alpha_im * sum_re;
-                const matx_int64_t idx = i * ldc;
+                const matx_int_t idx = i * ldc;
                 if (beta_re == 0.0 && beta_im == 0.0) {
                     c[idx].real = r;
                     c[idx].imag = im;
@@ -330,9 +330,9 @@ static matx_status_t ref_zgemv(matx_layout_t layout,
                 }
             }
         } else {
-            for (matx_int64_t i = 0; i < m; ++i) {
+            for (matx_int_t i = 0; i < m; ++i) {
                 matx_double sum_re = 0.0, sum_im = 0.0;
-                for (matx_int64_t j = 0; j < n; ++j) {
+                for (matx_int_t j = 0; j < n; ++j) {
                     const matx_complex_d_t aij = a[i * lda + j];
                     const matx_complex_d_t xj  = x[j * ldx];
                     sum_re += aij.real * xj.real - aij.imag * xj.imag;
@@ -340,7 +340,7 @@ static matx_status_t ref_zgemv(matx_layout_t layout,
                 }
                 const matx_double r = alpha_re * sum_re - alpha_im * sum_im;
                 const matx_double im = alpha_re * sum_im + alpha_im * sum_re;
-                const matx_int64_t idx = i * ldc;
+                const matx_int_t idx = i * ldc;
                 if (beta_re == 0.0 && beta_im == 0.0) {
                     c[idx].real = r;
                     c[idx].imag = im;
@@ -368,17 +368,17 @@ static matx_status_t ref_zgemv(matx_layout_t layout,
 }
 
 static matx_status_t ref_dgemv(matx_layout_t layout,
-                               matx_int64_t trans_a,
-                               matx_int64_t m,
-                               matx_int64_t n,
+                               matx_int_t trans_a,
+                               matx_int_t m,
+                               matx_int_t n,
                                matx_double alpha,
                                const matx_double* A,
-                               matx_int64_t lda,
+                               matx_int_t lda,
                                matx_double* B,
-                               matx_int64_t ldb,
+                               matx_int_t ldb,
                                matx_double beta,
                                matx_double* C,
-                               matx_int64_t ldc)
+                               matx_int_t ldc)
 {
     if (!A || !B || !C) {
         MATX_ERROR("%s: invalid argument", __func__);
@@ -390,11 +390,11 @@ static matx_status_t ref_dgemv(matx_layout_t layout,
     /* Small-n direct path: bypass CBLAS overhead. */
     if (m <= 16 && n <= 16 && trans_a == MATX_NO_TRANS) {
         if (layout == MATX_COL_MAJOR) {
-            for (matx_int64_t i = 0; i < m; ++i) {
+            for (matx_int_t i = 0; i < m; ++i) {
                 matx_double sum = 0.0;
-                for (matx_int64_t j = 0; j < n; ++j)
+                for (matx_int_t j = 0; j < n; ++j)
                     sum += A[i + j * lda] * B[j * ldb];
-                const matx_int64_t idx = i * ldc;
+                const matx_int_t idx = i * ldc;
                 if (beta == 0.0)
                     C[idx] = alpha * sum;
                 else if (beta == 1.0)
@@ -403,11 +403,11 @@ static matx_status_t ref_dgemv(matx_layout_t layout,
                     C[idx] = alpha * sum + beta * C[idx];
             }
         } else {
-            for (matx_int64_t i = 0; i < m; ++i) {
+            for (matx_int_t i = 0; i < m; ++i) {
                 matx_double sum = 0.0;
-                for (matx_int64_t j = 0; j < n; ++j)
+                for (matx_int_t j = 0; j < n; ++j)
                     sum += A[i * lda + j] * B[j * ldb];
-                const matx_int64_t idx = i * ldc;
+                const matx_int_t idx = i * ldc;
                 if (beta == 0.0)
                     C[idx] = alpha * sum;
                 else if (beta == 1.0)
@@ -429,14 +429,14 @@ static matx_status_t ref_dgemv(matx_layout_t layout,
 }
 
 static matx_status_t ref_dgeadd(matx_layout_t trans_a,
-                                matx_int64_t rows,
-                                matx_int64_t cols,
+                                matx_int_t rows,
+                                matx_int_t cols,
                                 matx_double alpha,
                                 const matx_double* A,
-                                matx_int64_t lda,
+                                matx_int_t lda,
                                 matx_double beta,
                                 matx_double* B,
-                                matx_int64_t ldb)
+                                matx_int_t ldb)
 {
     if (!A || !B) {
         MATX_ERROR("%s: invalid argument", __func__);
@@ -453,29 +453,29 @@ static matx_status_t ref_dgeadd(matx_layout_t trans_a,
 
     if (trans_a == MATX_ROW_MAJOR) {
         if (lda == cols && ldb == cols) {
-            const matx_int64_t len = rows * cols;
-            for (matx_int64_t i = 0; i < len; ++i)
+            const matx_int_t len = rows * cols;
+            for (matx_int_t i = 0; i < len; ++i)
                 B[i] = alpha * A[i] + beta * B[i];
             return MATX_OK;
         }
     } else {
         if (lda == rows && ldb == rows) {
-            const matx_int64_t len = rows * cols;
-            for (matx_int64_t i = 0; i < len; ++i)
+            const matx_int_t len = rows * cols;
+            for (matx_int_t i = 0; i < len; ++i)
                 B[i] = alpha * A[i] + beta * B[i];
             return MATX_OK;
         }
     }
 
-    for (matx_int64_t j = 0; j < cols; ++j) {
-        const matx_int64_t a_off = j * lda, b_off = j * ldb;
-        for (matx_int64_t i = 0; i < rows; ++i)
+    for (matx_int_t j = 0; j < cols; ++j) {
+        const matx_int_t a_off = j * lda, b_off = j * ldb;
+        for (matx_int_t i = 0; i < rows; ++i)
             B[b_off + i] = alpha * A[a_off + i] + beta * B[b_off + i];
     }
 #else
     /* Pure-C fallback: B = alpha * A + beta * B */
-    for (matx_int64_t j = 0; j < cols; ++j) {
-        for (matx_int64_t i = 0; i < rows; ++i) {
+    for (matx_int_t j = 0; j < cols; ++j) {
+        for (matx_int_t i = 0; i < rows; ++i) {
             B[i + j * ldb] = alpha * A[i + j * lda] + beta * B[i + j * ldb];
         }
     }
@@ -484,14 +484,14 @@ static matx_status_t ref_dgeadd(matx_layout_t trans_a,
 }
 
 static matx_status_t ref_zgeadd(matx_layout_t trans_a,
-                                matx_int64_t rows,
-                                matx_int64_t cols,
+                                matx_int_t rows,
+                                matx_int_t cols,
                                 const void* alpha,
                                 const void* A,
-                                matx_int64_t lda,
+                                matx_int_t lda,
                                 const void* beta,
                                 void* B,
-                                matx_int64_t ldb)
+                                matx_int_t ldb)
 {
     if (!A || !B) {
         MATX_ERROR("%s: invalid argument", __func__);
@@ -512,8 +512,8 @@ static matx_status_t ref_zgeadd(matx_layout_t trans_a,
 
     if (trans_a == MATX_ROW_MAJOR) {
         if (lda == cols && ldb == cols) {
-            const matx_int64_t len = rows * cols;
-            for (matx_int64_t i = 0; i < len; ++i) {
+            const matx_int_t len = rows * cols;
+            for (matx_int_t i = 0; i < len; ++i) {
                 Bd[i].real = a->real * Ad[i].real - a->imag * Ad[i].imag
                            + b->real * Bd[i].real - b->imag * Bd[i].imag;
                 Bd[i].imag = a->real * Ad[i].imag + a->imag * Ad[i].real
@@ -523,8 +523,8 @@ static matx_status_t ref_zgeadd(matx_layout_t trans_a,
         }
     } else {
         if (lda == rows && ldb == rows) {
-            const matx_int64_t len = rows * cols;
-            for (matx_int64_t i = 0; i < len; ++i) {
+            const matx_int_t len = rows * cols;
+            for (matx_int_t i = 0; i < len; ++i) {
                 Bd[i].real = a->real * Ad[i].real - a->imag * Ad[i].imag
                            + b->real * Bd[i].real - b->imag * Bd[i].imag;
                 Bd[i].imag = a->real * Ad[i].imag + a->imag * Ad[i].real
@@ -534,9 +534,9 @@ static matx_status_t ref_zgeadd(matx_layout_t trans_a,
         }
     }
 
-    for (matx_int64_t j = 0; j < cols; ++j) {
-        for (matx_int64_t i = 0; i < rows; ++i) {
-            const matx_int64_t aidx = i + j * lda, bidx = i + j * ldb;
+    for (matx_int_t j = 0; j < cols; ++j) {
+        for (matx_int_t i = 0; i < rows; ++i) {
+            const matx_int_t aidx = i + j * lda, bidx = i + j * ldb;
             Bd[bidx].real = a->real * Ad[aidx].real - a->imag * Ad[aidx].imag
                           + b->real * Bd[bidx].real - b->imag * Bd[bidx].imag;
             Bd[bidx].imag = a->real * Ad[aidx].imag + a->imag * Ad[aidx].real
@@ -550,8 +550,8 @@ static matx_status_t ref_zgeadd(matx_layout_t trans_a,
         const matx_complex_d_t* b = (const matx_complex_d_t*) beta;
         const matx_complex_d_t* Ad = (const matx_complex_d_t*) A;
         matx_complex_d_t* Bd = (matx_complex_d_t*) B;
-        for (matx_int64_t j = 0; j < cols; ++j) {
-            for (matx_int64_t i = 0; i < rows; ++i) {
+        for (matx_int_t j = 0; j < cols; ++j) {
+            for (matx_int_t i = 0; i < rows; ++i) {
                 matx_double ar = a->real, ai = a->imag;
                 matx_double br = b->real, bi = b->imag;
                 matx_double Ar = Ad[i + j * lda].real;
@@ -568,12 +568,12 @@ static matx_status_t ref_zgeadd(matx_layout_t trans_a,
 }
 
 static matx_status_t ref_inv_dense_d_i8(matx_layout_t layout,
-                                        matx_int64_t rows,
-                                        matx_int64_t cols,
+                                        matx_int_t rows,
+                                        matx_int_t cols,
                                         const matx_double* A,
-                                        matx_int64_t lda,
+                                        matx_int_t lda,
                                         matx_double* out_Ainv,
-                                        matx_int64_t ldout)
+                                        matx_int_t ldout)
 {
     if (!A || !out_Ainv) {
         MATX_ERROR("%s: invalid argument", __func__);
@@ -683,18 +683,18 @@ static matx_status_t ref_inv_dense_d_i8(matx_layout_t layout,
 
     /* n >= 4: use LAPACK (standard path). */
     // Copy with stride-awareness
-    for (matx_int64_t j = 0; j < cols; ++j)
-        for (matx_int64_t i = 0; i < rows; ++i) {
+    for (matx_int_t j = 0; j < cols; ++j)
+        for (matx_int_t i = 0; i < rows; ++i) {
             out_Ainv[i + j * ldout] = A[i + j * lda];
         }
 
-    matx_int64_t* piv = (matx_int64_t*) malloc(rows * sizeof(matx_int64_t));
+    matx_int_t* piv = (matx_int_t*) malloc(rows * sizeof(matx_int_t));
     if (!piv) {
         MATX_ERROR("%s: out of memory", __func__);
         return MATX_ERR_OUT_OF_MEMORY;
     }
 
-    matx_int64_t status = LAPACKE_dgetrf(layout == MATX_COL_MAJOR ? LAPACK_COL_MAJOR
+    matx_int_t status = LAPACKE_dgetrf(layout == MATX_COL_MAJOR ? LAPACK_COL_MAJOR
                                                                   : LAPACK_ROW_MAJOR,
                                          rows,
                                          cols,
@@ -722,8 +722,8 @@ static matx_status_t ref_inv_dense_d_i8(matx_layout_t layout,
 }
 
 static matx_status_t ref_inv_dense_z_i8(
-    matx_layout_t layout, matx_int64_t rows, matx_int64_t cols,
-    const void* A, matx_int64_t lda, void* out_Ainv, matx_int64_t ldout)
+    matx_layout_t layout, matx_int_t rows, matx_int_t cols,
+    const void* A, matx_int_t lda, void* out_Ainv, matx_int_t ldout)
 {
     if (!A || !out_Ainv) {
         MATX_ERROR("%s: invalid argument", __func__);
@@ -911,18 +911,18 @@ static matx_status_t ref_inv_dense_z_i8(
     }
 
     /* n > 4: use LAPACK. */
-    for (matx_int64_t j = 0; j < cols; ++j)
-        for (matx_int64_t i = 0; i < rows; ++i) {
+    for (matx_int_t j = 0; j < cols; ++j)
+        for (matx_int_t i = 0; i < rows; ++i) {
             out[i + j * ldout] = in[i + j * lda];
         }
 
-    matx_int64_t* piv = (matx_int64_t*) malloc(rows * sizeof(matx_int64_t));
+    matx_int_t* piv = (matx_int_t*) malloc(rows * sizeof(matx_int_t));
     if (!piv) {
         MATX_ERROR("%s: out of memory", __func__);
         return MATX_ERR_OUT_OF_MEMORY;
     }
 
-    matx_int64_t status = LAPACKE_zgetrf(layout == MATX_COL_MAJOR ? LAPACK_COL_MAJOR
+    matx_int_t status = LAPACKE_zgetrf(layout == MATX_COL_MAJOR ? LAPACK_COL_MAJOR
                                                                   : LAPACK_ROW_MAJOR,
                                          rows,
                                          cols,
@@ -952,11 +952,11 @@ static matx_status_t ref_inv_dense_z_i8(
 // ---- Matrix exponential (scaling-and-squaring, Pade(6,6)) ----
 
 static matx_status_t ref_expm_dense_d_i8(matx_layout_t layout,
-                                         matx_int64_t n,
+                                         matx_int_t n,
                                          const matx_double* A,
-                                         matx_int64_t lda,
+                                         matx_int_t lda,
                                          matx_double* out,
-                                         matx_int64_t ldout)
+                                         matx_int_t ldout)
 {
     if (!A || !out || n <= 0) {
         MATX_ERROR("%s: invalid argument", __func__);
@@ -971,25 +971,25 @@ static matx_status_t ref_expm_dense_d_i8(matx_layout_t layout,
         return MATX_ERR_NOT_SUPPORTED;
     }
 
-    const matx_int64_t total = n * n;
+    const matx_int_t total = n * n;
     const size_t sz = (size_t) total * sizeof(matx_double);
     const int lapack_layout = LAPACK_COL_MAJOR;
-    const matx_int64_t n_int = n;
-    const matx_int64_t work_lda = n; /* leading dim for contiguous working buffers */
+    const matx_int_t n_int = n;
+    const matx_int_t work_lda = n; /* leading dim for contiguous working buffers */
 
     /* 1. Compute ||A||_1 */
     matx_double anorm = LAPACKE_dlange(lapack_layout, '1', n_int, n_int, A, lda);
     if (anorm == 0.0) {
         /* exp(0) = I */
-        for (matx_int64_t j = 0; j < n; ++j)
-            for (matx_int64_t i = 0; i < n; ++i)
+        for (matx_int_t j = 0; j < n; ++j)
+            for (matx_int_t i = 0; i < n; ++i)
                 out[i + j * ldout] = (i == j) ? 1.0 : 0.0;
         return MATX_OK;
     }
 
     /* 2. Determine scaling factor */
     const matx_double theta6 = 3.014350724601486; /* threshold for Pade degree 6 */
-    matx_int64_t s = 0;
+    matx_int_t s = 0;
     matx_double scaled_norm = anorm;
     while (scaled_norm > theta6) {
         scaled_norm /= 2.0;
@@ -1014,8 +1014,8 @@ static matx_status_t ref_expm_dense_d_i8(matx_layout_t layout,
 
     /* 4. Scale A: As = A / 2^s */
     matx_double scale = ldexp(1.0, -(int)s);
-    for (matx_int64_t j = 0; j < n; ++j)
-        for (matx_int64_t i = 0; i < n; ++i)
+    for (matx_int_t j = 0; j < n; ++j)
+        for (matx_int_t i = 0; i < n; ++i)
             As[i + j * work_lda] = A[i + j * lda] * scale;
 
     /* 5. Pade(6,6) with interleaved accumulation — only 3 power buffers needed */
@@ -1029,7 +1029,7 @@ static matx_status_t ref_expm_dense_d_i8(matx_layout_t layout,
         const matx_double c6 = 1.0 / 665280.0;
 
         /* Init N and D with c0*I, then accumulate c1*As */
-        for (matx_int64_t i = 0; i < total; ++i) {
+        for (matx_int_t i = 0; i < total; ++i) {
             matx_double eye = (i % (n + 1) == 0) ? c0 : 0.0;
             matx_double t1 = c1 * As[i];
             N_mat[i] = eye + t1;
@@ -1039,7 +1039,7 @@ static matx_status_t ref_expm_dense_d_i8(matx_layout_t layout,
         /* A2 = As * As → B1, accumulate +c2 */
         cblas_dgemm(CblasColMajor, CblasNoTrans, CblasNoTrans,
                     n_int, n_int, n_int, 1.0, As, work_lda, As, work_lda, 0.0, B1, work_lda);
-        for (matx_int64_t i = 0; i < total; ++i) {
+        for (matx_int_t i = 0; i < total; ++i) {
             matx_double t = c2 * B1[i];
             N_mat[i] += t;
             D_mat[i] += t;
@@ -1048,7 +1048,7 @@ static matx_status_t ref_expm_dense_d_i8(matx_layout_t layout,
         /* A3 = A2 * As → B2, accumulate +c3 (N) / -c3 (D) */
         cblas_dgemm(CblasColMajor, CblasNoTrans, CblasNoTrans,
                     n_int, n_int, n_int, 1.0, B1, work_lda, As, work_lda, 0.0, B2, work_lda);
-        for (matx_int64_t i = 0; i < total; ++i) {
+        for (matx_int_t i = 0; i < total; ++i) {
             matx_double t = c3 * B2[i];
             N_mat[i] += t;
             D_mat[i] -= t;
@@ -1057,7 +1057,7 @@ static matx_status_t ref_expm_dense_d_i8(matx_layout_t layout,
         /* A4 = A3 * As → B1 (overwrite A2), accumulate +c4 */
         cblas_dgemm(CblasColMajor, CblasNoTrans, CblasNoTrans,
                     n_int, n_int, n_int, 1.0, B2, work_lda, As, work_lda, 0.0, B1, work_lda);
-        for (matx_int64_t i = 0; i < total; ++i) {
+        for (matx_int_t i = 0; i < total; ++i) {
             matx_double t = c4 * B1[i];
             N_mat[i] += t;
             D_mat[i] += t;
@@ -1066,7 +1066,7 @@ static matx_status_t ref_expm_dense_d_i8(matx_layout_t layout,
         /* A5 = A4 * As → B2 (overwrite A3), accumulate +c5 (N) / -c5 (D) */
         cblas_dgemm(CblasColMajor, CblasNoTrans, CblasNoTrans,
                     n_int, n_int, n_int, 1.0, B1, work_lda, As, work_lda, 0.0, B2, work_lda);
-        for (matx_int64_t i = 0; i < total; ++i) {
+        for (matx_int_t i = 0; i < total; ++i) {
             matx_double t = c5 * B2[i];
             N_mat[i] += t;
             D_mat[i] -= t;
@@ -1075,7 +1075,7 @@ static matx_status_t ref_expm_dense_d_i8(matx_layout_t layout,
         /* A6 = A5 * As → B1 (overwrite A4), accumulate +c6 */
         cblas_dgemm(CblasColMajor, CblasNoTrans, CblasNoTrans,
                     n_int, n_int, n_int, 1.0, B2, work_lda, As, work_lda, 0.0, B1, work_lda);
-        for (matx_int64_t i = 0; i < total; ++i) {
+        for (matx_int_t i = 0; i < total; ++i) {
             matx_double t = c6 * B1[i];
             N_mat[i] += t;
             D_mat[i] += t;
@@ -1088,14 +1088,14 @@ static matx_status_t ref_expm_dense_d_i8(matx_layout_t layout,
 
     /* 7. Solve D * X = N by LU factorization */
     {
-        matx_int64_t* piv = (matx_int64_t*) malloc((size_t) n * sizeof(matx_int64_t));
+        matx_int_t* piv = (matx_int_t*) malloc((size_t) n * sizeof(matx_int_t));
         if (!piv) {
             MATX_ERROR("%s: out of memory", __func__);
             free(N_mat);
             free(D_mat);
             return MATX_ERR_OUT_OF_MEMORY;
         }
-        matx_int64_t info = LAPACKE_dgetrf(lapack_layout, n_int, n_int, D_mat, work_lda, piv);
+        matx_int_t info = LAPACKE_dgetrf(lapack_layout, n_int, n_int, D_mat, work_lda, piv);
         if (info != 0) {
             MATX_ERROR("%s: dgetrf failed, info=%d", __func__, (int) info);
             free(piv);
@@ -1104,7 +1104,7 @@ static matx_status_t ref_expm_dense_d_i8(matx_layout_t layout,
             return MATX_ERR_INTERNAL;
         }
         /* D_mat now contains LU, N_mat is the RHS; solve in-place */
-        matx_int64_t nrhs = n_int;
+        matx_int_t nrhs = n_int;
         info = LAPACKE_dgetrs(lapack_layout, 'N', n_int, nrhs, D_mat, work_lda, piv, N_mat, work_lda);
         if (info != 0) {
             MATX_ERROR("%s: dgetrs failed, info=%d", __func__, (int) info);
@@ -1120,7 +1120,7 @@ static matx_status_t ref_expm_dense_d_i8(matx_layout_t layout,
     {
         matx_double* src = N_mat;   /* holds current result (Pade approx) */
         matx_double* dst = D_mat;   /* scratch for next square */
-        for (matx_int64_t k = 0; k < s; ++k) {
+        for (matx_int_t k = 0; k < s; ++k) {
             cblas_dgemm(CblasColMajor, CblasNoTrans, CblasNoTrans,
                         n_int, n_int, n_int,
                         1.0, src, work_lda, src, work_lda, 0.0, dst, work_lda);
@@ -1136,8 +1136,8 @@ static matx_status_t ref_expm_dense_d_i8(matx_layout_t layout,
     }
 
     /* 9. Copy result to output (stride-aware) */
-    for (matx_int64_t j = 0; j < n; ++j)
-        for (matx_int64_t i = 0; i < n; ++i)
+    for (matx_int_t j = 0; j < n; ++j)
+        for (matx_int_t i = 0; i < n; ++i)
             out[i + j * ldout] = N_mat[i + j * work_lda];
 
     free(N_mat);
@@ -1148,15 +1148,15 @@ static matx_status_t ref_expm_dense_d_i8(matx_layout_t layout,
 // ---- Level 2 implementations ----
 
 static matx_status_t ref_dger(matx_layout_t layout,
-                              matx_int64_t m,
-                              matx_int64_t n,
+                              matx_int_t m,
+                              matx_int_t n,
                               matx_double alpha,
                               const matx_double* x,
-                              matx_int64_t incx,
+                              matx_int_t incx,
                               const matx_double* y,
-                              matx_int64_t incy,
+                              matx_int_t incy,
                               matx_double* A,
-                              matx_int64_t lda)
+                              matx_int_t lda)
 {
     if (!x || !y || !A) {
         MATX_ERROR("%s: invalid argument", __func__);
@@ -1168,15 +1168,15 @@ static matx_status_t ref_dger(matx_layout_t layout,
 }
 
 static matx_status_t ref_zgeru(matx_layout_t layout,
-                               matx_int64_t m,
-                               matx_int64_t n,
+                               matx_int_t m,
+                               matx_int_t n,
                                const void* alpha,
                                const void* x,
-                               matx_int64_t incx,
+                               matx_int_t incx,
                                const void* y,
-                               matx_int64_t incy,
+                               matx_int_t incy,
                                void* A,
-                               matx_int64_t lda)
+                               matx_int_t lda)
 {
     if (!x || !y || !A || !alpha) {
         MATX_ERROR("%s: invalid argument", __func__);
@@ -1188,15 +1188,15 @@ static matx_status_t ref_zgeru(matx_layout_t layout,
 }
 
 static matx_status_t ref_zgerc(matx_layout_t layout,
-                               matx_int64_t m,
-                               matx_int64_t n,
+                               matx_int_t m,
+                               matx_int_t n,
                                const void* alpha,
                                const void* x,
-                               matx_int64_t incx,
+                               matx_int_t incx,
                                const void* y,
-                               matx_int64_t incy,
+                               matx_int_t incy,
                                void* A,
-                               matx_int64_t lda)
+                               matx_int_t lda)
 {
     if (!x || !y || !A || !alpha) {
         MATX_ERROR("%s: invalid argument", __func__);
@@ -1211,11 +1211,11 @@ static matx_status_t ref_dtrsv(matx_layout_t layout,
                                matx_uplo_t uplo,
                                matx_trans_t trans,
                                matx_diag_t diag,
-                               matx_int64_t n,
+                               matx_int_t n,
                                const matx_double* A,
-                               matx_int64_t lda,
+                               matx_int_t lda,
                                matx_double* x,
-                               matx_int64_t incx)
+                               matx_int_t incx)
 {
     if (!A || !x) {
         MATX_ERROR("%s: invalid argument", __func__);
@@ -1238,11 +1238,11 @@ static matx_status_t ref_ztrsv(matx_layout_t layout,
                                matx_uplo_t uplo,
                                matx_trans_t trans,
                                matx_diag_t diag,
-                               matx_int64_t n,
+                               matx_int_t n,
                                const void* A,
-                               matx_int64_t lda,
+                               matx_int_t lda,
                                void* x,
-                               matx_int64_t incx)
+                               matx_int_t incx)
 {
     if (!A || !x) {
         MATX_ERROR("%s: invalid argument", __func__);
@@ -1265,11 +1265,11 @@ static matx_status_t ref_dtrmv(matx_layout_t layout,
                                matx_uplo_t uplo,
                                matx_trans_t trans,
                                matx_diag_t diag,
-                               matx_int64_t n,
+                               matx_int_t n,
                                const matx_double* A,
-                               matx_int64_t lda,
+                               matx_int_t lda,
                                matx_double* x,
-                               matx_int64_t incx)
+                               matx_int_t incx)
 {
     if (!A || !x) {
         MATX_ERROR("%s: invalid argument", __func__);
@@ -1292,11 +1292,11 @@ static matx_status_t ref_ztrmv(matx_layout_t layout,
                                matx_uplo_t uplo,
                                matx_trans_t trans,
                                matx_diag_t diag,
-                               matx_int64_t n,
+                               matx_int_t n,
                                const void* A,
-                               matx_int64_t lda,
+                               matx_int_t lda,
                                void* x,
-                               matx_int64_t incx)
+                               matx_int_t incx)
 {
     if (!A || !x) {
         MATX_ERROR("%s: invalid argument", __func__);
@@ -1317,15 +1317,15 @@ static matx_status_t ref_ztrmv(matx_layout_t layout,
 
 static matx_status_t ref_dsymv(matx_layout_t layout,
                                matx_uplo_t uplo,
-                               matx_int64_t n,
+                               matx_int_t n,
                                matx_double alpha,
                                const matx_double* A,
-                               matx_int64_t lda,
+                               matx_int_t lda,
                                const matx_double* x,
-                               matx_int64_t incx,
+                               matx_int_t incx,
                                matx_double beta,
                                matx_double* y,
-                               matx_int64_t incy)
+                               matx_int_t incy)
 {
     if (!A || !x || !y) {
         MATX_ERROR("%s: invalid argument", __func__);
@@ -1348,15 +1348,15 @@ static matx_status_t ref_dsymv(matx_layout_t layout,
 
 static matx_status_t ref_zhemv(matx_layout_t layout,
                                matx_uplo_t uplo,
-                               matx_int64_t n,
+                               matx_int_t n,
                                const void* alpha,
                                const void* A,
-                               matx_int64_t lda,
+                               matx_int_t lda,
                                const void* x,
-                               matx_int64_t incx,
+                               matx_int_t incx,
                                const void* beta,
                                void* y,
-                               matx_int64_t incy)
+                               matx_int_t incy)
 {
     if (!A || !x || !y || !alpha || !beta) {
         MATX_ERROR("%s: invalid argument", __func__);
@@ -1379,12 +1379,12 @@ static matx_status_t ref_zhemv(matx_layout_t layout,
 
 static matx_status_t ref_dsyr(matx_layout_t layout,
                               matx_uplo_t uplo,
-                              matx_int64_t n,
+                              matx_int_t n,
                               matx_double alpha,
                               const matx_double* x,
-                              matx_int64_t incx,
+                              matx_int_t incx,
                               matx_double* A,
-                              matx_int64_t lda)
+                              matx_int_t lda)
 {
     if (!x || !A) {
         MATX_ERROR("%s: invalid argument", __func__);
@@ -1404,12 +1404,12 @@ static matx_status_t ref_dsyr(matx_layout_t layout,
 
 static matx_status_t ref_zher(matx_layout_t layout,
                               matx_uplo_t uplo,
-                              matx_int64_t n,
+                              matx_int_t n,
                               matx_double alpha,
                               const void* x,
-                              matx_int64_t incx,
+                              matx_int_t incx,
                               void* A,
-                              matx_int64_t lda)
+                              matx_int_t lda)
 {
     if (!x || !A) {
         MATX_ERROR("%s: invalid argument", __func__);
@@ -1429,14 +1429,14 @@ static matx_status_t ref_zher(matx_layout_t layout,
 
 static matx_status_t ref_dsyr2(matx_layout_t layout,
                                matx_uplo_t uplo,
-                               matx_int64_t n,
+                               matx_int_t n,
                                matx_double alpha,
                                const matx_double* x,
-                               matx_int64_t incx,
+                               matx_int_t incx,
                                const matx_double* y,
-                               matx_int64_t incy,
+                               matx_int_t incy,
                                matx_double* A,
-                               matx_int64_t lda)
+                               matx_int_t lda)
 {
     if (!x || !y || !A) {
         MATX_ERROR("%s: invalid argument", __func__);
@@ -1458,14 +1458,14 @@ static matx_status_t ref_dsyr2(matx_layout_t layout,
 
 static matx_status_t ref_zher2(matx_layout_t layout,
                                matx_uplo_t uplo,
-                               matx_int64_t n,
+                               matx_int_t n,
                                const void* alpha,
                                const void* x,
-                               matx_int64_t incx,
+                               matx_int_t incx,
                                const void* y,
-                               matx_int64_t incy,
+                               matx_int_t incy,
                                void* A,
-                               matx_int64_t lda)
+                               matx_int_t lda)
 {
     if (!x || !y || !A || !alpha) {
         MATX_ERROR("%s: invalid argument", __func__);
@@ -1492,13 +1492,13 @@ static matx_status_t ref_dtrsm(matx_layout_t layout,
                                matx_uplo_t uplo,
                                matx_trans_t trans,
                                matx_diag_t diag,
-                               matx_int64_t m,
-                               matx_int64_t n,
+                               matx_int_t m,
+                               matx_int_t n,
                                matx_double alpha,
                                const matx_double* A,
-                               matx_int64_t lda,
+                               matx_int_t lda,
                                matx_double* B,
-                               matx_int64_t ldb)
+                               matx_int_t ldb)
 {
     if (!A || !B) {
         MATX_ERROR("%s: invalid argument", __func__);
@@ -1525,13 +1525,13 @@ static matx_status_t ref_ztrsm(matx_layout_t layout,
                                matx_uplo_t uplo,
                                matx_trans_t trans,
                                matx_diag_t diag,
-                               matx_int64_t m,
-                               matx_int64_t n,
+                               matx_int_t m,
+                               matx_int_t n,
                                const void* alpha,
                                const void* A,
-                               matx_int64_t lda,
+                               matx_int_t lda,
                                void* B,
-                               matx_int64_t ldb)
+                               matx_int_t ldb)
 {
     if (!A || !B || !alpha) {
         MATX_ERROR("%s: invalid argument", __func__);
@@ -1558,13 +1558,13 @@ static matx_status_t ref_dtrmm(matx_layout_t layout,
                                matx_uplo_t uplo,
                                matx_trans_t trans,
                                matx_diag_t diag,
-                               matx_int64_t m,
-                               matx_int64_t n,
+                               matx_int_t m,
+                               matx_int_t n,
                                matx_double alpha,
                                const matx_double* A,
-                               matx_int64_t lda,
+                               matx_int_t lda,
                                matx_double* B,
-                               matx_int64_t ldb)
+                               matx_int_t ldb)
 {
     if (!A || !B) {
         MATX_ERROR("%s: invalid argument", __func__);
@@ -1591,13 +1591,13 @@ static matx_status_t ref_ztrmm(matx_layout_t layout,
                                matx_uplo_t uplo,
                                matx_trans_t trans,
                                matx_diag_t diag,
-                               matx_int64_t m,
-                               matx_int64_t n,
+                               matx_int_t m,
+                               matx_int_t n,
                                const void* alpha,
                                const void* A,
-                               matx_int64_t lda,
+                               matx_int_t lda,
                                void* B,
-                               matx_int64_t ldb)
+                               matx_int_t ldb)
 {
     if (!A || !B || !alpha) {
         MATX_ERROR("%s: invalid argument", __func__);
@@ -1622,14 +1622,14 @@ static matx_status_t ref_ztrmm(matx_layout_t layout,
 static matx_status_t ref_dsyrk(matx_layout_t layout,
                                matx_uplo_t uplo,
                                matx_trans_t trans,
-                               matx_int64_t n,
-                               matx_int64_t k,
+                               matx_int_t n,
+                               matx_int_t k,
                                matx_double alpha,
                                const matx_double* A,
-                               matx_int64_t lda,
+                               matx_int_t lda,
                                matx_double beta,
                                matx_double* C,
-                               matx_int64_t ldc)
+                               matx_int_t ldc)
 {
     if (!A || !C) {
         MATX_ERROR("%s: invalid argument", __func__);
@@ -1653,14 +1653,14 @@ static matx_status_t ref_dsyrk(matx_layout_t layout,
 static matx_status_t ref_zherk(matx_layout_t layout,
                                matx_uplo_t uplo,
                                matx_trans_t trans,
-                               matx_int64_t n,
-                               matx_int64_t k,
+                               matx_int_t n,
+                               matx_int_t k,
                                matx_double alpha,
                                const void* A,
-                               matx_int64_t lda,
+                               matx_int_t lda,
                                matx_double beta,
                                void* C,
-                               matx_int64_t ldc)
+                               matx_int_t ldc)
 {
     if (!A || !C) {
         MATX_ERROR("%s: invalid argument", __func__);
@@ -1684,16 +1684,16 @@ static matx_status_t ref_zherk(matx_layout_t layout,
 static matx_status_t ref_dsyr2k(matx_layout_t layout,
                                 matx_uplo_t uplo,
                                 matx_trans_t trans,
-                                matx_int64_t n,
-                                matx_int64_t k,
+                                matx_int_t n,
+                                matx_int_t k,
                                 matx_double alpha,
                                 const matx_double* A,
-                                matx_int64_t lda,
+                                matx_int_t lda,
                                 const matx_double* B,
-                                matx_int64_t ldb,
+                                matx_int_t ldb,
                                 matx_double beta,
                                 matx_double* C,
-                                matx_int64_t ldc)
+                                matx_int_t ldc)
 {
     if (!A || !B || !C) {
         MATX_ERROR("%s: invalid argument", __func__);
@@ -1719,16 +1719,16 @@ static matx_status_t ref_dsyr2k(matx_layout_t layout,
 static matx_status_t ref_zher2k(matx_layout_t layout,
                                 matx_uplo_t uplo,
                                 matx_trans_t trans,
-                                matx_int64_t n,
-                                matx_int64_t k,
+                                matx_int_t n,
+                                matx_int_t k,
                                 const void* alpha,
                                 const void* A,
-                                matx_int64_t lda,
+                                matx_int_t lda,
                                 const void* B,
-                                matx_int64_t ldb,
+                                matx_int_t ldb,
                                 matx_double beta,
                                 void* C,
-                                matx_int64_t ldc)
+                                matx_int_t ldc)
 {
     if (!A || !B || !C || !alpha) {
         MATX_ERROR("%s: invalid argument", __func__);
@@ -1754,16 +1754,16 @@ static matx_status_t ref_zher2k(matx_layout_t layout,
 static matx_status_t ref_dsymm(matx_layout_t layout,
                                matx_side_t side,
                                matx_uplo_t uplo,
-                               matx_int64_t m,
-                               matx_int64_t n,
+                               matx_int_t m,
+                               matx_int_t n,
                                matx_double alpha,
                                const matx_double* A,
-                               matx_int64_t lda,
+                               matx_int_t lda,
                                const matx_double* B,
-                               matx_int64_t ldb,
+                               matx_int_t ldb,
                                matx_double beta,
                                matx_double* C,
-                               matx_int64_t ldc)
+                               matx_int_t ldc)
 {
     if (!A || !B || !C) {
         MATX_ERROR("%s: invalid argument", __func__);
@@ -1789,16 +1789,16 @@ static matx_status_t ref_dsymm(matx_layout_t layout,
 static matx_status_t ref_zhemm(matx_layout_t layout,
                                matx_side_t side,
                                matx_uplo_t uplo,
-                               matx_int64_t m,
-                               matx_int64_t n,
+                               matx_int_t m,
+                               matx_int_t n,
                                const void* alpha,
                                const void* A,
-                               matx_int64_t lda,
+                               matx_int_t lda,
                                const void* B,
-                               matx_int64_t ldb,
+                               matx_int_t ldb,
                                const void* beta,
                                void* C,
-                               matx_int64_t ldc)
+                               matx_int_t ldc)
 {
     if (!A || !B || !C || !alpha || !beta) {
         MATX_ERROR("%s: invalid argument", __func__);
@@ -1824,12 +1824,12 @@ static matx_status_t ref_zhemm(matx_layout_t layout,
 // ---- Transpose implementations ----
 
 static matx_status_t ref_transpose_d_i8(matx_layout_t layout,
-                                        matx_int64_t rows,
-                                        matx_int64_t cols,
+                                        matx_int_t rows,
+                                        matx_int_t cols,
                                         const matx_double* A,
-                                        matx_int64_t lda,
+                                        matx_int_t lda,
                                         matx_double* out,
-                                        matx_int64_t ldc)
+                                        matx_int_t ldc)
 {
     if (!A || !out) {
         MATX_ERROR("%s: invalid argument", __func__);
@@ -1841,22 +1841,22 @@ static matx_status_t ref_transpose_d_i8(matx_layout_t layout,
     cblas_domatcopy(order, CblasTrans, rows, cols, 1.0, A, lda, out, ldc);
 #elif MATX_ENABLE_BLIS || MATX_ENABLE_NETLIB
     if (layout == MATX_COL_MAJOR) {
-        for (matx_int64_t i = 0; i < rows; ++i)
-            for (matx_int64_t j = 0; j < cols; ++j)
+        for (matx_int_t i = 0; i < rows; ++i)
+            for (matx_int_t j = 0; j < cols; ++j)
                 out[j + i * ldc] = A[i + j * lda];
     } else {
-        for (matx_int64_t i = 0; i < rows; ++i)
-            for (matx_int64_t j = 0; j < cols; ++j)
+        for (matx_int_t i = 0; i < rows; ++i)
+            for (matx_int_t j = 0; j < cols; ++j)
                 out[j * ldc + i] = A[i * lda + j];
     }
 #else
     if (layout == MATX_COL_MAJOR) {
-        for (matx_int64_t i = 0; i < rows; ++i)
-            for (matx_int64_t j = 0; j < cols; ++j)
+        for (matx_int_t i = 0; i < rows; ++i)
+            for (matx_int_t j = 0; j < cols; ++j)
                 out[j + i * ldc] = A[i + j * lda];
     } else {
-        for (matx_int64_t i = 0; i < rows; ++i)
-            for (matx_int64_t j = 0; j < cols; ++j)
+        for (matx_int_t i = 0; i < rows; ++i)
+            for (matx_int_t j = 0; j < cols; ++j)
                 out[j * ldc + i] = A[i * lda + j];
     }
 #endif
@@ -1864,12 +1864,12 @@ static matx_status_t ref_transpose_d_i8(matx_layout_t layout,
 }
 
 static matx_status_t ref_transpose_z_i8(matx_layout_t layout,
-                                        matx_int64_t rows,
-                                        matx_int64_t cols,
+                                        matx_int_t rows,
+                                        matx_int_t cols,
                                         const void* A,
-                                        matx_int64_t lda,
+                                        matx_int_t lda,
                                         void* out,
-                                        matx_int64_t ldc)
+                                        matx_int_t ldc)
 {
     if (!A || !out) {
         MATX_ERROR("%s: invalid argument", __func__);
@@ -1884,12 +1884,12 @@ static matx_status_t ref_transpose_z_i8(matx_layout_t layout,
     const matx_complex_d_t* a_data = (const matx_complex_d_t*) A;
     matx_complex_d_t* o_data = (matx_complex_d_t*) out;
     if (layout == MATX_COL_MAJOR) {
-        for (matx_int64_t i = 0; i < rows; ++i)
-            for (matx_int64_t j = 0; j < cols; ++j)
+        for (matx_int_t i = 0; i < rows; ++i)
+            for (matx_int_t j = 0; j < cols; ++j)
                 o_data[j + i * ldc] = a_data[i + j * lda];
     } else {
-        for (matx_int64_t i = 0; i < rows; ++i)
-            for (matx_int64_t j = 0; j < cols; ++j)
+        for (matx_int_t i = 0; i < rows; ++i)
+            for (matx_int_t j = 0; j < cols; ++j)
                 o_data[j * ldc + i] = a_data[i * lda + j];
     }
 #endif
@@ -1897,12 +1897,12 @@ static matx_status_t ref_transpose_z_i8(matx_layout_t layout,
 }
 
 static matx_status_t ref_conj_transpose_z_i8(matx_layout_t layout,
-                                             matx_int64_t rows,
-                                             matx_int64_t cols,
+                                             matx_int_t rows,
+                                             matx_int_t cols,
                                              const void* A,
-                                             matx_int64_t lda,
+                                             matx_int_t lda,
                                              void* out,
-                                             matx_int64_t ldc)
+                                             matx_int_t ldc)
 {
     if (!A || !out) {
         MATX_ERROR("%s: invalid argument", __func__);
@@ -1917,18 +1917,18 @@ static matx_status_t ref_conj_transpose_z_i8(matx_layout_t layout,
     const matx_complex_d_t* a_data = (const matx_complex_d_t*) A;
     matx_complex_d_t* o_data = (matx_complex_d_t*) out;
     if (layout == MATX_COL_MAJOR) {
-        for (matx_int64_t i = 0; i < rows; ++i)
-            for (matx_int64_t j = 0; j < cols; ++j) {
-                const matx_int64_t src = i + j * lda;
-                const matx_int64_t dst = j + i * ldc;
+        for (matx_int_t i = 0; i < rows; ++i)
+            for (matx_int_t j = 0; j < cols; ++j) {
+                const matx_int_t src = i + j * lda;
+                const matx_int_t dst = j + i * ldc;
                 o_data[dst].real = a_data[src].real;
                 o_data[dst].imag = -a_data[src].imag;
             }
     } else {
-        for (matx_int64_t i = 0; i < rows; ++i)
-            for (matx_int64_t j = 0; j < cols; ++j) {
-                const matx_int64_t src = i * lda + j;
-                const matx_int64_t dst = j * ldc + i;
+        for (matx_int_t i = 0; i < rows; ++i)
+            for (matx_int_t j = 0; j < cols; ++j) {
+                const matx_int_t src = i * lda + j;
+                const matx_int_t dst = j * ldc + i;
                 o_data[dst].real = a_data[src].real;
                 o_data[dst].imag = -a_data[src].imag;
             }
@@ -1942,10 +1942,10 @@ static matx_status_t ref_conj_transpose_z_i8(matx_layout_t layout,
 #define MATX_NORM_STACK_LIMIT 1024
 
 static matx_status_t ref_norm_abs_sum_d(matx_layout_t layout,
-                                        matx_int64_t rows,
-                                        matx_int64_t cols,
+                                        matx_int_t rows,
+                                        matx_int_t cols,
                                         const matx_double* A,
-                                        matx_int64_t lda,
+                                        matx_int_t lda,
                                         matx_double* out,
                                         int norm_one)
 {
@@ -1966,8 +1966,8 @@ static matx_status_t ref_norm_abs_sum_d(matx_layout_t layout,
         return MATX_OK;
     }
 
-    const matx_int64_t reduction_count = norm_one ? cols : rows;
-    const matx_int64_t inner_count = norm_one ? rows : cols;
+    const matx_int_t reduction_count = norm_one ? cols : rows;
+    const matx_int_t inner_count = norm_one ? rows : cols;
     const int contiguous_reductions
         = (norm_one && layout == MATX_COL_MAJOR)
           || (!norm_one && layout == MATX_ROW_MAJOR);
@@ -1975,11 +1975,11 @@ static matx_status_t ref_norm_abs_sum_d(matx_layout_t layout,
 
     if (contiguous_reductions) {
         /* Inner loop walks contiguous memory — stride is 1. */
-        for (matx_int64_t reduction = 0; reduction < reduction_count; ++reduction) {
+        for (matx_int_t reduction = 0; reduction < reduction_count; ++reduction) {
             matx_double sum = 0.0;
-            const matx_int64_t base = reduction * lda;
+            const matx_int_t base = reduction * lda;
             #pragma omp simd reduction(+:sum)
-            for (matx_int64_t inner = 0; inner < inner_count; ++inner)
+            for (matx_int_t inner = 0; inner < inner_count; ++inner)
                 sum += fabs(A[base + inner]);
             if (sum > maximum || isnan(sum)) maximum = sum;
         }
@@ -1998,19 +1998,19 @@ static matx_status_t ref_norm_abs_sum_d(matx_layout_t layout,
             memset(sums_buf, 0, (size_t) reduction_count * sizeof(matx_double));
         }
         const int column_major = layout == MATX_COL_MAJOR;
-        const matx_int64_t outer_count = column_major ? cols : rows;
-        const matx_int64_t inner_count_by_layout = column_major ? rows : cols;
-        for (matx_int64_t outer = 0; outer < outer_count; ++outer) {
-            for (matx_int64_t inner = 0; inner < inner_count_by_layout; ++inner) {
-                const matx_int64_t row = column_major ? inner : outer;
-                const matx_int64_t col = column_major ? outer : inner;
+        const matx_int_t outer_count = column_major ? cols : rows;
+        const matx_int_t inner_count_by_layout = column_major ? rows : cols;
+        for (matx_int_t outer = 0; outer < outer_count; ++outer) {
+            for (matx_int_t inner = 0; inner < inner_count_by_layout; ++inner) {
+                const matx_int_t row = column_major ? inner : outer;
+                const matx_int_t col = column_major ? outer : inner;
                 const size_t index = column_major
                                          ? (size_t) row + (size_t) col * (size_t) lda
                                          : (size_t) row * (size_t) lda + (size_t) col;
                 sums[norm_one ? col : row] += fabs(A[index]);
             }
         }
-        for (matx_int64_t i = 0; i < reduction_count; ++i) {
+        for (matx_int_t i = 0; i < reduction_count; ++i) {
             if (sums[i] > maximum || isnan(sums[i])) maximum = sums[i];
         }
         if (free_sums) free(sums);
@@ -2021,10 +2021,10 @@ static matx_status_t ref_norm_abs_sum_d(matx_layout_t layout,
 }
 
 static matx_status_t ref_norm_abs_sum_z(matx_layout_t layout,
-                                        matx_int64_t rows,
-                                        matx_int64_t cols,
+                                        matx_int_t rows,
+                                        matx_int_t cols,
                                         const void* A,
-                                        matx_int64_t lda,
+                                        matx_int_t lda,
                                         matx_double* out,
                                         int norm_one)
 {
@@ -2046,18 +2046,18 @@ static matx_status_t ref_norm_abs_sum_z(matx_layout_t layout,
     }
 
     const matx_complex_d_t* a = (const matx_complex_d_t*) A;
-    const matx_int64_t reduction_count = norm_one ? cols : rows;
-    const matx_int64_t inner_count = norm_one ? rows : cols;
+    const matx_int_t reduction_count = norm_one ? cols : rows;
+    const matx_int_t inner_count = norm_one ? rows : cols;
     const int contiguous_reductions
         = (norm_one && layout == MATX_COL_MAJOR)
           || (!norm_one && layout == MATX_ROW_MAJOR);
     matx_double maximum = 0.0;
 
     if (contiguous_reductions) {
-        for (matx_int64_t reduction = 0; reduction < reduction_count; ++reduction) {
+        for (matx_int_t reduction = 0; reduction < reduction_count; ++reduction) {
             matx_double sum = 0.0;
-            const matx_int64_t base = reduction * lda;
-            for (matx_int64_t inner = 0; inner < inner_count; ++inner)
+            const matx_int_t base = reduction * lda;
+            for (matx_int_t inner = 0; inner < inner_count; ++inner)
                 sum += hypot(a[base + inner].real, a[base + inner].imag);
             if (sum > maximum || isnan(sum)) maximum = sum;
         }
@@ -2076,19 +2076,19 @@ static matx_status_t ref_norm_abs_sum_z(matx_layout_t layout,
             memset(sums_buf, 0, (size_t) reduction_count * sizeof(matx_double));
         }
         const int column_major = layout == MATX_COL_MAJOR;
-        const matx_int64_t outer_count = column_major ? cols : rows;
-        const matx_int64_t inner_count_by_layout = column_major ? rows : cols;
-        for (matx_int64_t outer = 0; outer < outer_count; ++outer) {
-            for (matx_int64_t inner = 0; inner < inner_count_by_layout; ++inner) {
-                const matx_int64_t row = column_major ? inner : outer;
-                const matx_int64_t col = column_major ? outer : inner;
+        const matx_int_t outer_count = column_major ? cols : rows;
+        const matx_int_t inner_count_by_layout = column_major ? rows : cols;
+        for (matx_int_t outer = 0; outer < outer_count; ++outer) {
+            for (matx_int_t inner = 0; inner < inner_count_by_layout; ++inner) {
+                const matx_int_t row = column_major ? inner : outer;
+                const matx_int_t col = column_major ? outer : inner;
                 const size_t index = column_major
                                          ? (size_t) row + (size_t) col * (size_t) lda
                                          : (size_t) row * (size_t) lda + (size_t) col;
                 sums[norm_one ? col : row] += hypot(a[index].real, a[index].imag);
             }
         }
-        for (matx_int64_t i = 0; i < reduction_count; ++i) {
+        for (matx_int_t i = 0; i < reduction_count; ++i) {
             if (sums[i] > maximum || isnan(sums[i])) maximum = sums[i];
         }
         if (free_sums) free(sums);
@@ -2099,30 +2099,30 @@ static matx_status_t ref_norm_abs_sum_z(matx_layout_t layout,
 }
 
 static matx_status_t ref_norm1_d_i8(matx_layout_t layout,
-                                    matx_int64_t rows,
-                                    matx_int64_t cols,
+                                    matx_int_t rows,
+                                    matx_int_t cols,
                                     const matx_double* A,
-                                    matx_int64_t lda,
+                                    matx_int_t lda,
                                     matx_double* out)
 {
     return ref_norm_abs_sum_d(layout, rows, cols, A, lda, out, 1);
 }
 
 static matx_status_t ref_norminf_d_i8(matx_layout_t layout,
-                                      matx_int64_t rows,
-                                      matx_int64_t cols,
+                                      matx_int_t rows,
+                                      matx_int_t cols,
                                       const matx_double* A,
-                                      matx_int64_t lda,
+                                      matx_int_t lda,
                                       matx_double* out)
 {
     return ref_norm_abs_sum_d(layout, rows, cols, A, lda, out, 0);
 }
 
 static matx_status_t ref_normfro_d_i8(matx_layout_t layout,
-                                      matx_int64_t rows,
-                                      matx_int64_t cols,
+                                      matx_int_t rows,
+                                      matx_int_t cols,
                                       const matx_double* A,
-                                      matx_int64_t lda,
+                                      matx_int_t lda,
                                       matx_double* out)
 {
     if (!A || !out) {
@@ -2140,30 +2140,30 @@ static matx_status_t ref_normfro_d_i8(matx_layout_t layout,
 }
 
 static matx_status_t ref_norm1_z_i8(matx_layout_t layout,
-                                    matx_int64_t rows,
-                                    matx_int64_t cols,
+                                    matx_int_t rows,
+                                    matx_int_t cols,
                                     const void* A,
-                                    matx_int64_t lda,
+                                    matx_int_t lda,
                                     matx_double* out)
 {
     return ref_norm_abs_sum_z(layout, rows, cols, A, lda, out, 1);
 }
 
 static matx_status_t ref_norminf_z_i8(matx_layout_t layout,
-                                      matx_int64_t rows,
-                                      matx_int64_t cols,
+                                      matx_int_t rows,
+                                      matx_int_t cols,
                                       const void* A,
-                                      matx_int64_t lda,
+                                      matx_int_t lda,
                                       matx_double* out)
 {
     return ref_norm_abs_sum_z(layout, rows, cols, A, lda, out, 0);
 }
 
 static matx_status_t ref_normfro_z_i8(matx_layout_t layout,
-                                      matx_int64_t rows,
-                                      matx_int64_t cols,
+                                      matx_int_t rows,
+                                      matx_int_t cols,
                                       const void* A,
-                                      matx_int64_t lda,
+                                      matx_int_t lda,
                                       matx_double* out)
 {
     if (!A || !out) {
@@ -2181,35 +2181,35 @@ static matx_status_t ref_normfro_z_i8(matx_layout_t layout,
 }
 
 static matx_status_t ref_hadamard_d_i8(matx_layout_t layout,
-                                       matx_int64_t rows,
-                                       matx_int64_t cols,
+                                       matx_int_t rows,
+                                       matx_int_t cols,
                                        const matx_double* A,
-                                       matx_int64_t lda,
+                                       matx_int_t lda,
                                        const matx_double* B,
-                                       matx_int64_t ldb,
+                                       matx_int_t ldb,
                                        matx_double* C,
-                                       matx_int64_t ldc)
+                                       matx_int_t ldc)
 {
     if (!A || !B || !C) {
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
     if (layout == MATX_COL_MAJOR) {
-        for (matx_int64_t j = 0; j < cols; ++j) {
-            const matx_int64_t a_col = j * lda;
-            const matx_int64_t b_col = j * ldb;
-            const matx_int64_t c_col = j * ldc;
+        for (matx_int_t j = 0; j < cols; ++j) {
+            const matx_int_t a_col = j * lda;
+            const matx_int_t b_col = j * ldb;
+            const matx_int_t c_col = j * ldc;
             #pragma omp simd
-            for (matx_int64_t i = 0; i < rows; ++i)
+            for (matx_int_t i = 0; i < rows; ++i)
                 C[c_col + i] = A[a_col + i] * B[b_col + i];
         }
     } else {
-        for (matx_int64_t i = 0; i < rows; ++i) {
-            const matx_int64_t a_row = i * lda;
-            const matx_int64_t b_row = i * ldb;
-            const matx_int64_t c_row = i * ldc;
+        for (matx_int_t i = 0; i < rows; ++i) {
+            const matx_int_t a_row = i * lda;
+            const matx_int_t b_row = i * ldb;
+            const matx_int_t c_row = i * ldc;
             #pragma omp simd
-            for (matx_int64_t j = 0; j < cols; ++j)
+            for (matx_int_t j = 0; j < cols; ++j)
                 C[c_row + j] = A[a_row + j] * B[b_row + j];
         }
     }
@@ -2217,14 +2217,14 @@ static matx_status_t ref_hadamard_d_i8(matx_layout_t layout,
 }
 
 static matx_status_t ref_hadamard_z_i8(matx_layout_t layout,
-                                       matx_int64_t rows,
-                                       matx_int64_t cols,
+                                       matx_int_t rows,
+                                       matx_int_t cols,
                                        const void* A,
-                                       matx_int64_t lda,
+                                       matx_int_t lda,
                                        const void* B,
-                                       matx_int64_t ldb,
+                                       matx_int_t ldb,
                                        void* C,
-                                       matx_int64_t ldc)
+                                       matx_int_t ldc)
 {
     if (!A || !B || !C) {
         MATX_ERROR("%s: invalid argument", __func__);
@@ -2234,12 +2234,12 @@ static matx_status_t ref_hadamard_z_i8(matx_layout_t layout,
     const matx_complex_d_t* b_data = (const matx_complex_d_t*) B;
     matx_complex_d_t* c_data = (matx_complex_d_t*) C;
     if (layout == MATX_COL_MAJOR) {
-        for (matx_int64_t j = 0; j < cols; ++j) {
-            const matx_int64_t a_col = j * lda;
-            const matx_int64_t b_col = j * ldb;
-            const matx_int64_t c_col = j * ldc;
+        for (matx_int_t j = 0; j < cols; ++j) {
+            const matx_int_t a_col = j * lda;
+            const matx_int_t b_col = j * ldb;
+            const matx_int_t c_col = j * ldc;
             #pragma omp simd
-            for (matx_int64_t i = 0; i < rows; ++i) {
+            for (matx_int_t i = 0; i < rows; ++i) {
                 const matx_complex_d_t x = a_data[a_col + i];
                 const matx_complex_d_t y = b_data[b_col + i];
                 c_data[c_col + i].real = x.real * y.real - x.imag * y.imag;
@@ -2247,12 +2247,12 @@ static matx_status_t ref_hadamard_z_i8(matx_layout_t layout,
             }
         }
     } else {
-        for (matx_int64_t i = 0; i < rows; ++i) {
-            const matx_int64_t a_row = i * lda;
-            const matx_int64_t b_row = i * ldb;
-            const matx_int64_t c_row = i * ldc;
+        for (matx_int_t i = 0; i < rows; ++i) {
+            const matx_int_t a_row = i * lda;
+            const matx_int_t b_row = i * ldb;
+            const matx_int_t c_row = i * ldc;
             #pragma omp simd
-            for (matx_int64_t j = 0; j < cols; ++j) {
+            for (matx_int_t j = 0; j < cols; ++j) {
                 const matx_complex_d_t x = a_data[a_row + j];
                 const matx_complex_d_t y = b_data[b_row + j];
                 c_data[c_row + j].real = x.real * y.real - x.imag * y.imag;
@@ -2267,10 +2267,10 @@ static matx_status_t ref_hadamard_z_i8(matx_layout_t layout,
 
 static matx_status_t ref_dgemmt(matx_layout_t layout, matx_uplo_t uplo,
                                 matx_trans_t transA, matx_trans_t transB,
-                                matx_int64_t n, matx_int64_t k, matx_double alpha,
-                                const matx_double* A, matx_int64_t lda,
-                                const matx_double* B, matx_int64_t ldb,
-                                matx_double beta, matx_double* C, matx_int64_t ldc)
+                                matx_int_t n, matx_int_t k, matx_double alpha,
+                                const matx_double* A, matx_int_t lda,
+                                const matx_double* B, matx_int_t ldb,
+                                matx_double beta, matx_double* C, matx_int_t ldc)
 {
     if (!A || !B || !C) {
         MATX_ERROR("%s: invalid argument", __func__);
@@ -2299,16 +2299,16 @@ static matx_status_t ref_dgemmt(matx_layout_t layout, matx_uplo_t uplo,
     if (!tmp) return MATX_ERR_OUT_OF_MEMORY;
     const int prefix = (layout == MATX_COL_MAJOR) == (uplo == MATX_UPPER);
     if (beta != 0) {
-        for (matx_int64_t j = 0; j < n; ++j) {
-            matx_int64_t start = prefix ? 0 : j;
+        for (matx_int_t j = 0; j < n; ++j) {
+            matx_int_t start = prefix ? 0 : j;
             memcpy(tmp+j*n+start, dst+j*ldc+start, (prefix ? j+1 : n-j)*sizeof(*tmp));
         }
     }
     matx_status_t status = ref_dgemm(layout, transA, transB, n, n, k, alpha,
         A, lda, B, ldb, beta, tmp, n);
     if (status == MATX_OK) {
-        for (matx_int64_t j = 0; j < n; ++j) {
-            matx_int64_t start = prefix ? 0 : j;
+        for (matx_int_t j = 0; j < n; ++j) {
+            matx_int_t start = prefix ? 0 : j;
             memcpy(dst+j*ldc+start, tmp+j*n+start, (prefix ? j+1 : n-j)*sizeof(*tmp));
         }
     }
@@ -2320,10 +2320,10 @@ static matx_status_t ref_dgemmt(matx_layout_t layout, matx_uplo_t uplo,
 
 static matx_status_t ref_zgemmt(matx_layout_t layout, matx_uplo_t uplo,
                                 matx_trans_t transA, matx_trans_t transB,
-                                matx_int64_t n, matx_int64_t k, const void* alpha,
-                                const void* A, matx_int64_t lda,
-                                const void* B, matx_int64_t ldb,
-                                const void* beta, void* C, matx_int64_t ldc)
+                                matx_int_t n, matx_int_t k, const void* alpha,
+                                const void* A, matx_int_t lda,
+                                const void* B, matx_int_t ldb,
+                                const void* beta, void* C, matx_int_t ldc)
 {
     if (!A || !B || !C || !alpha || !beta) {
         MATX_ERROR("%s: invalid argument", __func__);
@@ -2352,16 +2352,16 @@ static matx_status_t ref_zgemmt(matx_layout_t layout, matx_uplo_t uplo,
     if (!tmp) return MATX_ERR_OUT_OF_MEMORY;
     const int prefix = (layout == MATX_COL_MAJOR) == (uplo == MATX_UPPER);
     if (((const matx_complex_d_t*)beta)->real != 0 || ((const matx_complex_d_t*)beta)->imag != 0) {
-        for (matx_int64_t j = 0; j < n; ++j) {
-            matx_int64_t start = prefix ? 0 : j;
+        for (matx_int_t j = 0; j < n; ++j) {
+            matx_int_t start = prefix ? 0 : j;
             memcpy(tmp+j*n+start, dst+j*ldc+start, (prefix ? j+1 : n-j)*sizeof(*tmp));
         }
     }
     matx_status_t status = ref_zgemm(layout, transA, transB, n, n, k, alpha,
         A, lda, B, ldb, beta, tmp, n);
     if (status == MATX_OK) {
-        for (matx_int64_t j = 0; j < n; ++j) {
-            matx_int64_t start = prefix ? 0 : j;
+        for (matx_int_t j = 0; j < n; ++j) {
+            matx_int_t start = prefix ? 0 : j;
             memcpy(dst+j*ldc+start, tmp+j*n+start, (prefix ? j+1 : n-j)*sizeof(*tmp));
         }
     }

@@ -4,7 +4,7 @@
 #include "matx/matx_backend.h"
 #if MATX_BATCH_OPENMP
 #include <omp.h>
-static int batch_workers(matx_int64_t count, double work)
+static int batch_workers(matx_int_t count, double work)
 {
     bool enabled = false;
     if (count < 4 || work < 65536 || omp_in_parallel() ||
@@ -31,35 +31,35 @@ static int valid_triangle(matx_uplo_t uplo, matx_diag_t diag)
            (diag == MATX_UNIT_DIAG || diag == MATX_NON_UNIT_DIAG);
 }
 
-static int valid_batch_stride(matx_int64_t count, matx_int64_t step, matx_int64_t ld,
-                              matx_int64_t major, size_t bytes, int broadcast)
+static int valid_batch_stride(matx_int_t count, matx_int_t step, matx_int_t ld,
+                              matx_int_t major, size_t bytes, int broadcast)
 {
     if (count <= 0 || step < 0 || ld <= 0 || major <= 0 ||
-        (uint64_t)major > SIZE_MAX / bytes / ld) return 0;
+        (uint64_t)major > SIZE_MAX / bytes / ld || major > MATX_INT_MAX / ld) return 0;
     size_t extent = (size_t)major * ld;
     if (count == 1 || (!step && broadcast)) return 1;
     return (uint64_t)step >= extent && (uint64_t)(count-1) <= (SIZE_MAX/bytes-extent)/step;
 }
 
-matx_status_t matx_gemm_batch_d_i8(const matx_dense_backend_t* blas, matx_int64_t count,
+matx_status_t matx_gemm_batch_d_i8(const matx_dense_backend_t* blas, matx_int_t count,
     matx_trans_t ta, matx_trans_t tb, double alpha, const matx_dense_d_i8_t* A,
     const matx_dense_d_i8_t* B, double beta, const matx_dense_d_i8_t* C)
 {
     if (!blas || count <= 0 || !A || !B || !C || !valid_op(ta) || !valid_op(tb))
         return MATX_ERR_INVALID_ARG;
-    for (matx_int64_t i = 0; i < count; ++i) {
+    for (matx_int_t i = 0; i < count; ++i) {
         matx_status_t st = matx_gemm_d_i8(blas, ta, tb, alpha, A[i], B[i], beta, C[i]);
         if (st != MATX_OK) return st;
     }
     return MATX_OK;
 }
 
-matx_status_t matx_gemv_batch_d_i8(const matx_dense_backend_t* blas, matx_int64_t count,
+matx_status_t matx_gemv_batch_d_i8(const matx_dense_backend_t* blas, matx_int_t count,
     matx_trans_t op, double alpha, const matx_dense_d_i8_t* A, const matx_vec_d_i8_t* x,
     double beta, const matx_vec_d_i8_t* y)
 {
     if (!blas || count <= 0 || !A || !x || !y || !valid_op(op)) return MATX_ERR_INVALID_ARG;
-    for (matx_int64_t i = 0; i < count; ++i) {
+    for (matx_int_t i = 0; i < count; ++i) {
         matx_status_t st = matx_gemv_d_i8(blas, op, alpha, A[i], x[i], beta, y[i]);
         if (st != MATX_OK) return st;
     }
@@ -67,11 +67,11 @@ matx_status_t matx_gemv_batch_d_i8(const matx_dense_backend_t* blas, matx_int64_
 }
 
 matx_status_t matx_gemm_strided_batch_d_i8(const matx_dense_backend_t* blas,
-    matx_int64_t count, matx_layout_t layout, matx_trans_t ta, matx_trans_t tb,
-    matx_int64_t m, matx_int64_t n, matx_int64_t k, double alpha,
-    const double* A, matx_int64_t lda, matx_int64_t sa,
-    const double* B, matx_int64_t ldb, matx_int64_t sb,
-    double beta, double* C, matx_int64_t ldc, matx_int64_t sc)
+    matx_int_t count, matx_layout_t layout, matx_trans_t ta, matx_trans_t tb,
+    matx_int_t m, matx_int_t n, matx_int_t k, double alpha,
+    const double* A, matx_int_t lda, matx_int_t sa,
+    const double* B, matx_int_t ldb, matx_int_t sb,
+    double beta, double* C, matx_int_t ldc, matx_int_t sc)
 {
     int col = layout == MATX_COL_MAJOR;
     int ac = col == (ta == MATX_NO_TRANS), bc = col == (tb == MATX_NO_TRANS);
@@ -88,9 +88,9 @@ matx_status_t matx_gemm_strided_batch_d_i8(const matx_dense_backend_t* blas,
     int workers = batch_workers(count, (double)m * n * k * count);
     #pragma omp parallel for if(workers > 1) num_threads(workers) schedule(static) reduction(max:error)
 #endif
-    for (matx_int64_t i = 0; i < count; ++i) {
+    for (matx_int_t i = 0; i < count; ++i) {
         matx_status_t st = blas->vt.dgemm(layout, ta, tb, m, n, k, alpha,
-            A+i*sa, lda, B+i*sb, ldb, beta, C+i*sc, ldc);
+            A+(size_t)i*sa, lda, B+(size_t)i*sb, ldb, beta, C+(size_t)i*sc, ldc);
         if ((int)st > error) error = (int)st;
     }
     return (matx_status_t)error;
@@ -102,11 +102,11 @@ matx_status_t matx_omatcopy_d_i8(matx_trans_t op, double alpha, matx_dense_d_i8_
     if (!valid_op(op) || !A || !B || !A->data || !B->data || A->data == B->data ||
         B->nrows != (tr ? A->ncols : A->nrows) || B->ncols != (tr ? A->nrows : A->ncols))
         return MATX_ERR_INVALID_ARG;
-    for (matx_int64_t r = 0; r < B->nrows; ++r)
-        for (matx_int64_t c = 0; c < B->ncols; ++c) {
-            matx_int64_t i = tr ? c : r, j = tr ? r : c;
+    for (matx_int_t r = 0; r < B->nrows; ++r)
+        for (matx_int_t c = 0; c < B->ncols; ++c) {
+            matx_int_t i = tr ? c : r, j = tr ? r : c;
             double a = A->data[A->layout == MATX_COL_MAJOR ? i+j*A->stride : i*A->stride+j];
-            matx_int64_t dst = B->layout == MATX_COL_MAJOR ? r+c*B->stride : r*B->stride+c;
+            matx_int_t dst = B->layout == MATX_COL_MAJOR ? r+c*B->stride : r*B->stride+c;
             B->data[dst] = alpha*a;
         }
     return MATX_OK;
@@ -128,16 +128,16 @@ matx_status_t matx_imatcopy_d_i8(matx_trans_t op, double alpha, matx_dense_d_i8_
         if (A->nrows != tmp->nrows) A->stride = tmp->stride;
         A->nrows = tmp->nrows;
         A->ncols = tmp->ncols;
-        matx_int64_t major = A->layout == MATX_COL_MAJOR ? A->ncols : A->nrows;
-        for (matx_int64_t i = 0; i < major; ++i)
+        matx_int_t major = A->layout == MATX_COL_MAJOR ? A->ncols : A->nrows;
+        for (matx_int_t i = 0; i < major; ++i)
             memcpy(A->data+i*A->stride, tmp->data+i*tmp->stride, tmp->stride*sizeof(*A->data));
     }
     matx_dense_d_i8_destroy(&A->alloc, tmp);
     return st;
 }
 
-matx_status_t matx_gbmv_d_i8(matx_trans_t op, matx_int64_t m, matx_int64_t n,
-    matx_int64_t kl, matx_int64_t ku, double alpha, const double* ab, matx_int64_t ld,
+matx_status_t matx_gbmv_d_i8(matx_trans_t op, matx_int_t m, matx_int_t n,
+    matx_int_t kl, matx_int_t ku, double alpha, const double* ab, matx_int_t ld,
     matx_vec_d_i8_t x, double beta, matx_vec_d_i8_t y)
 {
     if (!valid_op(op) || !ab || !x || !y || !x->data || !y->data || x->data == y->data ||
@@ -150,7 +150,7 @@ matx_status_t matx_gbmv_d_i8(matx_trans_t op, matx_int64_t m, matx_int64_t n,
 }
 
 matx_status_t matx_tbmv_d_i8(matx_uplo_t uplo, matx_trans_t op, matx_diag_t diag,
-    const double* a, matx_int64_t k, matx_int64_t ld, matx_vec_d_i8_t x)
+    const double* a, matx_int_t k, matx_int_t ld, matx_vec_d_i8_t x)
 {
     if (!a || !x || !x->data || !valid_op(op) || !valid_triangle(uplo, diag) || k < 0 || k >= x->n || ld <= k)
         return MATX_ERR_INVALID_ARG;
@@ -159,7 +159,7 @@ matx_status_t matx_tbmv_d_i8(matx_uplo_t uplo, matx_trans_t op, matx_diag_t diag
 }
 
 matx_status_t matx_tbsv_d_i8(matx_uplo_t uplo, matx_trans_t op, matx_diag_t diag,
-    const double* a, matx_int64_t k, matx_int64_t ld, matx_vec_d_i8_t x)
+    const double* a, matx_int_t k, matx_int_t ld, matx_vec_d_i8_t x)
 {
     if (!a || !x || !x->data || !valid_op(op) || !valid_triangle(uplo, diag) || k < 0 || k >= x->n || ld <= k)
         return MATX_ERR_INVALID_ARG;
@@ -195,25 +195,25 @@ matx_status_t matx_spmv_packed_d_i8(matx_uplo_t uplo, double alpha,
     return MATX_OK;
 }
 
-matx_status_t matx_gemm_batch_z_i8(const matx_dense_backend_t* blas, matx_int64_t count,
+matx_status_t matx_gemm_batch_z_i8(const matx_dense_backend_t* blas, matx_int_t count,
     matx_trans_t ta, matx_trans_t tb, matx_complex_d_t alpha, const matx_dense_z_i8_t* A,
     const matx_dense_z_i8_t* B, matx_complex_d_t beta, const matx_dense_z_i8_t* C)
 {
     if (!blas || count <= 0 || !A || !B || !C || !valid_op(ta) || !valid_op(tb))
         return MATX_ERR_INVALID_ARG;
-    for (matx_int64_t i = 0; i < count; ++i) {
+    for (matx_int_t i = 0; i < count; ++i) {
         matx_status_t st = matx_gemm_z_i8(blas, ta, tb, alpha, A[i], B[i], beta, C[i]);
         if (st != MATX_OK) return st;
     }
     return MATX_OK;
 }
 
-matx_status_t matx_gemv_batch_z_i8(const matx_dense_backend_t* blas, matx_int64_t count,
+matx_status_t matx_gemv_batch_z_i8(const matx_dense_backend_t* blas, matx_int_t count,
     matx_trans_t op, matx_complex_d_t alpha, const matx_dense_z_i8_t* A, const matx_vec_z_i8_t* x,
     matx_complex_d_t beta, const matx_vec_z_i8_t* y)
 {
     if (!blas || count <= 0 || !A || !x || !y || !valid_op(op)) return MATX_ERR_INVALID_ARG;
-    for (matx_int64_t i = 0; i < count; ++i) {
+    for (matx_int_t i = 0; i < count; ++i) {
         matx_status_t st = matx_gemv_z_i8(blas, op, alpha, A[i], x[i], beta, y[i]);
         if (st != MATX_OK) return st;
     }
@@ -221,11 +221,11 @@ matx_status_t matx_gemv_batch_z_i8(const matx_dense_backend_t* blas, matx_int64_
 }
 
 matx_status_t matx_gemm_strided_batch_z_i8(const matx_dense_backend_t* blas,
-    matx_int64_t count, matx_layout_t layout, matx_trans_t ta, matx_trans_t tb,
-    matx_int64_t m, matx_int64_t n, matx_int64_t k, matx_complex_d_t alpha,
-    const matx_complex_d_t* A, matx_int64_t lda, matx_int64_t sa,
-    const matx_complex_d_t* B, matx_int64_t ldb, matx_int64_t sb,
-    matx_complex_d_t beta, matx_complex_d_t* C, matx_int64_t ldc, matx_int64_t sc)
+    matx_int_t count, matx_layout_t layout, matx_trans_t ta, matx_trans_t tb,
+    matx_int_t m, matx_int_t n, matx_int_t k, matx_complex_d_t alpha,
+    const matx_complex_d_t* A, matx_int_t lda, matx_int_t sa,
+    const matx_complex_d_t* B, matx_int_t ldb, matx_int_t sb,
+    matx_complex_d_t beta, matx_complex_d_t* C, matx_int_t ldc, matx_int_t sc)
 {
     int col = layout == MATX_COL_MAJOR;
     int ac = col == (ta == MATX_NO_TRANS), bc = col == (tb == MATX_NO_TRANS);
@@ -242,9 +242,9 @@ matx_status_t matx_gemm_strided_batch_z_i8(const matx_dense_backend_t* blas,
     int workers = batch_workers(count, (double)m * n * k * count);
     #pragma omp parallel for if(workers > 1) num_threads(workers) schedule(static) reduction(max:error)
 #endif
-    for (matx_int64_t i = 0; i < count; ++i) {
+    for (matx_int_t i = 0; i < count; ++i) {
         matx_status_t st = blas->vt.zgemm(layout, ta, tb, m, n, k, &alpha,
-            A+i*sa, lda, B+i*sb, ldb, &beta, C+i*sc, ldc);
+            A+(size_t)i*sa, lda, B+(size_t)i*sb, ldb, &beta, C+(size_t)i*sc, ldc);
         if ((int)st > error) error = (int)st;
     }
     return (matx_status_t)error;
@@ -256,11 +256,11 @@ matx_status_t matx_omatcopy_z_i8(matx_trans_t op, matx_complex_d_t alpha, matx_d
     if (!valid_op(op) || !A || !B || !A->data || !B->data || A->data == B->data ||
         B->nrows != (tr ? A->ncols : A->nrows) || B->ncols != (tr ? A->nrows : A->ncols))
         return MATX_ERR_INVALID_ARG;
-    for (matx_int64_t r = 0; r < B->nrows; ++r)
-        for (matx_int64_t c = 0; c < B->ncols; ++c) {
-            matx_int64_t i = tr ? c : r, j = tr ? r : c;
+    for (matx_int_t r = 0; r < B->nrows; ++r)
+        for (matx_int_t c = 0; c < B->ncols; ++c) {
+            matx_int_t i = tr ? c : r, j = tr ? r : c;
             matx_complex_d_t a = A->data[A->layout == MATX_COL_MAJOR ? i+j*A->stride : i*A->stride+j];
-            matx_int64_t dst = B->layout == MATX_COL_MAJOR ? r+c*B->stride : r*B->stride+c;
+            matx_int_t dst = B->layout == MATX_COL_MAJOR ? r+c*B->stride : r*B->stride+c;
             if (op == MATX_CONJ_TRANS) a.imag = -a.imag;
             B->data[dst] = (matx_complex_d_t){a.real*alpha.real-a.imag*alpha.imag,
                                                a.imag*alpha.real+a.real*alpha.imag};
@@ -284,16 +284,16 @@ matx_status_t matx_imatcopy_z_i8(matx_trans_t op, matx_complex_d_t alpha, matx_d
         if (A->nrows != tmp->nrows) A->stride = tmp->stride;
         A->nrows = tmp->nrows;
         A->ncols = tmp->ncols;
-        matx_int64_t major = A->layout == MATX_COL_MAJOR ? A->ncols : A->nrows;
-        for (matx_int64_t i = 0; i < major; ++i)
+        matx_int_t major = A->layout == MATX_COL_MAJOR ? A->ncols : A->nrows;
+        for (matx_int_t i = 0; i < major; ++i)
             memcpy(A->data+i*A->stride, tmp->data+i*tmp->stride, tmp->stride*sizeof(*A->data));
     }
     matx_dense_z_i8_destroy(&A->alloc, tmp);
     return st;
 }
 
-matx_status_t matx_gbmv_z_i8(matx_trans_t op, matx_int64_t m, matx_int64_t n,
-    matx_int64_t kl, matx_int64_t ku, matx_complex_d_t alpha, const matx_complex_d_t* ab, matx_int64_t ld,
+matx_status_t matx_gbmv_z_i8(matx_trans_t op, matx_int_t m, matx_int_t n,
+    matx_int_t kl, matx_int_t ku, matx_complex_d_t alpha, const matx_complex_d_t* ab, matx_int_t ld,
     matx_vec_z_i8_t x, matx_complex_d_t beta, matx_vec_z_i8_t y)
 {
     if (!valid_op(op) || !ab || !x || !y || !x->data || !y->data || x->data == y->data ||
@@ -306,7 +306,7 @@ matx_status_t matx_gbmv_z_i8(matx_trans_t op, matx_int64_t m, matx_int64_t n,
 }
 
 matx_status_t matx_tbmv_z_i8(matx_uplo_t uplo, matx_trans_t op, matx_diag_t diag,
-    const matx_complex_d_t* a, matx_int64_t k, matx_int64_t ld, matx_vec_z_i8_t x)
+    const matx_complex_d_t* a, matx_int_t k, matx_int_t ld, matx_vec_z_i8_t x)
 {
     if (!a || !x || !x->data || !valid_op(op) || !valid_triangle(uplo, diag) || k < 0 || k >= x->n || ld <= k)
         return MATX_ERR_INVALID_ARG;
@@ -315,7 +315,7 @@ matx_status_t matx_tbmv_z_i8(matx_uplo_t uplo, matx_trans_t op, matx_diag_t diag
 }
 
 matx_status_t matx_tbsv_z_i8(matx_uplo_t uplo, matx_trans_t op, matx_diag_t diag,
-    const matx_complex_d_t* a, matx_int64_t k, matx_int64_t ld, matx_vec_z_i8_t x)
+    const matx_complex_d_t* a, matx_int_t k, matx_int_t ld, matx_vec_z_i8_t x)
 {
     if (!a || !x || !x->data || !valid_op(op) || !valid_triangle(uplo, diag) || k < 0 || k >= x->n || ld <= k)
         return MATX_ERR_INVALID_ARG;
@@ -378,9 +378,9 @@ matx_status_t matx_symm_z_i8(matx_side_t side, matx_uplo_t uplo, matx_complex_d_
 }
 
 matx_status_t matx_gemm_s_i8(matx_layout_t layout, matx_trans_t ta, matx_trans_t tb,
-    matx_int64_t m, matx_int64_t n, matx_int64_t k, float alpha,
-    const float* A, matx_int64_t lda, const float* B, matx_int64_t ldb,
-    float beta, float* C, matx_int64_t ldc)
+    matx_int_t m, matx_int_t n, matx_int_t k, float alpha,
+    const float* A, matx_int_t lda, const float* B, matx_int_t ldb,
+    float beta, float* C, matx_int_t ldc)
 {
     int col = layout == MATX_COL_MAJOR;
     int ac = col == (ta == MATX_NO_TRANS), bc = col == (tb == MATX_NO_TRANS);
@@ -397,9 +397,9 @@ matx_status_t matx_gemm_s_i8(matx_layout_t layout, matx_trans_t ta, matx_trans_t
 }
 
 matx_status_t matx_gemm_c_i8(matx_layout_t layout, matx_trans_t ta, matx_trans_t tb,
-    matx_int64_t m, matx_int64_t n, matx_int64_t k, matx_complex_s_t alpha,
-    const matx_complex_s_t* A, matx_int64_t lda, const matx_complex_s_t* B, matx_int64_t ldb,
-    matx_complex_s_t beta, matx_complex_s_t* C, matx_int64_t ldc)
+    matx_int_t m, matx_int_t n, matx_int_t k, matx_complex_s_t alpha,
+    const matx_complex_s_t* A, matx_int_t lda, const matx_complex_s_t* B, matx_int_t ldb,
+    matx_complex_s_t beta, matx_complex_s_t* C, matx_int_t ldc)
 {
     int col = layout == MATX_COL_MAJOR;
     int ac = col == (ta == MATX_NO_TRANS), bc = col == (tb == MATX_NO_TRANS);

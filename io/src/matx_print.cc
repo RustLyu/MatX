@@ -14,8 +14,8 @@ void matx_print_dense_mtx_d_i8(const matx_dense_d_i8_t& mtx, const char* file)
     os << mtx->nrows << " " << mtx->ncols << " " << mtx->layout << std::endl;
     os << std::fixed << std::setprecision(15);
 
-    for (matx_int64_t i = 0; i < mtx->nrows; ++i) {
-        for (matx_int64_t j = 0; j < mtx->ncols; ++j) {
+    for (matx_int_t i = 0; i < mtx->nrows; ++i) {
+        for (matx_int_t j = 0; j < mtx->ncols; ++j) {
             auto idx = (mtx->layout == MATX_ROW_MAJOR) ? i * mtx->stride + j : j * mtx->stride + i;
             os << mtx->data[idx] << " ";
         }
@@ -33,8 +33,8 @@ void matx_print_dense_mtx_z_i8(const matx_dense_z_i8_t& mtx, const char* file)
     os << mtx->nrows << " " << mtx->ncols << " " << mtx->layout << std::endl;
     os << std::fixed << std::setprecision(15);
 
-    for (matx_int64_t i = 0; i < mtx->nrows; ++i) {
-        for (matx_int64_t j = 0; j < mtx->ncols; ++j) {
+    for (matx_int_t i = 0; i < mtx->nrows; ++i) {
+        for (matx_int_t j = 0; j < mtx->ncols; ++j) {
             auto idx = (mtx->layout == MATX_ROW_MAJOR) ? i * mtx->stride + j : j * mtx->stride + i;
             os << mtx->data[idx].real << " " << mtx->data[idx].imag << " ";
         }
@@ -52,7 +52,7 @@ void matx_print_sparse_mtx_d_i8(const matx_coo_d_i8_t& mtx, const char* file)
     os << mtx->nrows << " " << mtx->ncols << " " << mtx->nnz << std::endl;
     os << std::fixed << std::setprecision(15);
 
-    for (matx_int64_t i = 0; i < mtx->nnz; ++i) {
+    for (matx_int_t i = 0; i < mtx->nnz; ++i) {
         os << mtx->rows[i] << " " << mtx->columns[i] << " " << mtx->values[i] << std::endl;
     }
     os.close();
@@ -67,7 +67,7 @@ void matx_print_sparse_mtx_z_i8(const matx_coo_z_i8_t& mtx, const char* file)
     os << mtx->nrows << " " << mtx->ncols << " " << mtx->nnz << std::endl;
     os << std::fixed << std::setprecision(15);
 
-    for (matx_int64_t i = 0; i < mtx->nnz; ++i) {
+    for (matx_int_t i = 0; i < mtx->nnz; ++i) {
         os << mtx->rows[i] << " " << mtx->columns[i] << " " << mtx->values[i].real << " "
            << mtx->values[i].imag << std::endl;
     }
@@ -83,7 +83,7 @@ void matx_print_vec_d_i8(const matx_vec_d_i8_t& vec, const char* file)
     os << vec->n << std::endl;
     os << std::fixed << std::setprecision(15);
 
-    for (matx_int64_t i = 0; i < vec->n; ++i) {
+    for (matx_int_t i = 0; i < vec->n; ++i) {
         os << vec->data[i * vec->stride] << std::endl;
     }
     os.close();
@@ -97,7 +97,7 @@ void matx_print_vec_z_i8(const matx_vec_z_i8_t& vec, const char* file)
     auto os = std::ofstream(file, std::ios::trunc);
     os << vec->n << std::endl;
     os << std::fixed << std::setprecision(15);
-    for (matx_int64_t i = 0; i < vec->n; ++i) {
+    for (matx_int_t i = 0; i < vec->n; ++i) {
         os << vec->data[i * vec->stride].real << " " << vec->data[i * vec->stride].imag << std::endl;
     }
     os.close();
@@ -141,7 +141,7 @@ int matx_coo_d_i8_info(const matx_coo_d_i8_t mtx, char* buf, size_t bufsize)
 {
     if (!mtx || !buf || !bufsize)
         return -1;
-    size_t idx_bytes = (size_t) mtx->nnz * 2 * sizeof(matx_int64_t);
+    size_t idx_bytes = (size_t) mtx->nnz * 2 * sizeof(matx_int_t);
     size_t val_bytes = (size_t) mtx->nnz * sizeof(matx_double);
     double density = (double) mtx->nnz / (double) ((size_t) mtx->nrows * (size_t) mtx->ncols) * 100.0;
     int n = snprintf(buf, bufsize,
@@ -156,7 +156,7 @@ int matx_coo_z_i8_info(const matx_coo_z_i8_t mtx, char* buf, size_t bufsize)
 {
     if (!mtx || !buf || !bufsize)
         return -1;
-    size_t idx_bytes = (size_t) mtx->nnz * 2 * sizeof(matx_int64_t);
+    size_t idx_bytes = (size_t) mtx->nnz * 2 * sizeof(matx_int_t);
     size_t val_bytes = (size_t) mtx->nnz * sizeof(matx_complex_d_t);
     double density = (double) mtx->nnz / (double) ((size_t) mtx->nrows * (size_t) mtx->ncols) * 100.0;
     int n = snprintf(buf, bufsize,

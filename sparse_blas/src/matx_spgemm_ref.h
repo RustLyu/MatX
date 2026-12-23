@@ -7,14 +7,14 @@
 #include <stdlib.h>
 
 typedef struct {
-    matx_int64_t row, col;
+    matx_int_t row, col;
     double real, imag;
 } spgemm_entry;
 
 typedef struct {
     spgemm_entry* slots;
     size_t capacity, used;
-    matx_int64_t *start, *perm;
+    matx_int_t *start, *perm;
 } spgemm_work;
 
 static void spgemm_free(spgemm_work* w)
@@ -25,8 +25,8 @@ static void spgemm_free(spgemm_work* w)
 }
 
 /* Reverse scatter preserves input order and reuses the counts as row offsets. */
-static matx_status_t spgemm_index(spgemm_work* w, matx_int64_t rows,
-                                  matx_int64_t nnz, const matx_int64_t* indices)
+static matx_status_t spgemm_index(spgemm_work* w, matx_int_t rows,
+                                  matx_int_t nnz, const matx_int_t* indices)
 {
     if ((uint64_t)rows >= SIZE_MAX / sizeof(*w->start)
         || (uint64_t)nnz > SIZE_MAX / sizeof(*w->perm))
@@ -35,20 +35,20 @@ static matx_status_t spgemm_index(spgemm_work* w, matx_int64_t rows,
     w->perm = malloc((size_t)nnz * sizeof(*w->perm));
     if (!w->start || !w->perm)
         return MATX_ERR_OUT_OF_MEMORY;
-    for (matx_int64_t p = 0; p < nnz; ++p) {
+    for (matx_int_t p = 0; p < nnz; ++p) {
         if (indices[p] < 0 || indices[p] >= rows)
             return MATX_ERR_INVALID_ARG;
         ++w->start[indices[p]];
     }
-    for (matx_int64_t r = 1; r <= rows; ++r)
+    for (size_t r = 1; r <= (size_t) rows; ++r)
         w->start[r] += w->start[r - 1];
-    for (matx_int64_t p = nnz; p-- > 0;)
+    for (matx_int_t p = nnz; p-- > 0;)
         w->perm[--w->start[indices[p]]] = p;
     return MATX_OK;
 }
 
 static spgemm_entry* spgemm_find(spgemm_entry* slots, size_t cap,
-                                 matx_int64_t row, matx_int64_t col)
+                                 matx_int_t row, matx_int_t col)
 {
     size_t i = (row * 2654435761ULL + (uint64_t)col) & (cap - 1);
     while (slots[i].row != -1 && (slots[i].row != row || slots[i].col != col))
@@ -57,7 +57,7 @@ static spgemm_entry* spgemm_find(spgemm_entry* slots, size_t cap,
 }
 
 /* Fill-in can exceed both input sizes. Keep at least 25% of slots empty. */
-static spgemm_entry* spgemm_insert(spgemm_work* w, matx_int64_t row, matx_int64_t col)
+static spgemm_entry* spgemm_insert(spgemm_work* w, matx_int_t row, matx_int_t col)
 {
     spgemm_entry* e = NULL;
     if (w->capacity) {
@@ -106,15 +106,15 @@ static matx_status_t ref_spgemm_d_i8(matx_double alpha,
     matx_status_t status = spgemm_index(&w, B->nrows, B->nnz, B->rows);
     if (status != MATX_OK)
         goto done;
-    for (matx_int64_t a = 0; a < A->nnz; ++a) {
-        matx_int64_t k = A->columns[a];
+    for (matx_int_t a = 0; a < A->nnz; ++a) {
+        matx_int_t k = A->columns[a];
         if (k < 0 || k >= B->nrows) {
             status = MATX_ERR_INVALID_ARG;
             goto done;
         }
         double av = alpha * A->values[a];
-        for (matx_int64_t p = w.start[k]; p < w.start[k + 1]; ++p) {
-            matx_int64_t b = w.perm[p];
+        for (matx_int_t p = w.start[k]; p < w.start[k + 1]; ++p) {
+            matx_int_t b = w.perm[p];
             spgemm_entry* e = spgemm_insert(&w, A->rows[a], B->columns[b]);
             if (!e) {
                 status = MATX_ERR_OUT_OF_MEMORY;
@@ -140,7 +140,7 @@ static matx_status_t ref_spgemm_d_i8(matx_double alpha,
         out->columns[i] = w.slots[i].col;
         out->values[i] = w.slots[i].real;
     }
-    out->nnz = (matx_int64_t)count;
+    out->nnz = (matx_int_t)count;
 done:
     spgemm_free(&w);
     return status;
@@ -163,8 +163,8 @@ static matx_status_t ref_spgemm_z_i8(matx_complex_d_t alpha,
     matx_status_t status = spgemm_index(&w, B->nrows, B->nnz, B->rows);
     if (status != MATX_OK)
         goto done;
-    for (matx_int64_t a = 0; a < A->nnz; ++a) {
-        matx_int64_t k = A->columns[a];
+    for (matx_int_t a = 0; a < A->nnz; ++a) {
+        matx_int_t k = A->columns[a];
         if (k < 0 || k >= B->nrows) {
             status = MATX_ERR_INVALID_ARG;
             goto done;
@@ -172,8 +172,8 @@ static matx_status_t ref_spgemm_z_i8(matx_complex_d_t alpha,
         matx_complex_d_t av = A->values[a];
         double ar = alpha.real * av.real - alpha.imag * av.imag;
         double ai = alpha.real * av.imag + alpha.imag * av.real;
-        for (matx_int64_t p = w.start[k]; p < w.start[k + 1]; ++p) {
-            matx_int64_t b = w.perm[p];
+        for (matx_int_t p = w.start[k]; p < w.start[k + 1]; ++p) {
+            matx_int_t b = w.perm[p];
             spgemm_entry* e = spgemm_insert(&w, A->rows[a], B->columns[b]);
             if (!e) {
                 status = MATX_ERR_OUT_OF_MEMORY;
@@ -202,7 +202,7 @@ static matx_status_t ref_spgemm_z_i8(matx_complex_d_t alpha,
         out->values[i].real = w.slots[i].real;
         out->values[i].imag = w.slots[i].imag;
     }
-    out->nnz = (matx_int64_t)count;
+    out->nnz = (matx_int_t)count;
 done:
     spgemm_free(&w);
     return status;

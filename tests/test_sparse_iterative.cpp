@@ -50,10 +50,10 @@ matx_sparse_iterative_options_t options_for(
 
 void test_real_system(matx_sparse_iterative_backend_kind_t backend,
                       matx_sparse_iterative_method_t method,
-                      const matx_int64_t* rows,
-                      const matx_int64_t* columns,
+                      const matx_int_t* rows,
+                      const matx_int_t* columns,
                       const matx_double* values,
-                      matx_int64_t nnz,
+                      matx_int_t nnz,
                       const matx_double* rhs,
                       const matx_double* expected,
                       const char* label,
@@ -61,7 +61,7 @@ void test_real_system(matx_sparse_iterative_backend_kind_t backend,
                           MATX_ITERATIVE_PRECOND_JACOBI,
                       bool require_support = true)
 {
-    constexpr matx_int64_t n = 3;
+    constexpr matx_int_t n = 3;
     IterativeTestResources resources;
     const auto options = options_for(method, preconditioner);
     const auto create_status = matx_sparse_iterative_solver_create(
@@ -73,8 +73,8 @@ void test_real_system(matx_sparse_iterative_backend_kind_t backend,
     }
     ASSERT_EQ(create_status, MATX_OK);
     ASSERT_EQ(matx_coo_sparse_d_i8_create(&resources.alloc, &resources.real_matrix,
-        n, n, nnz, const_cast<matx_int64_t*>(rows),
-        const_cast<matx_int64_t*>(columns), const_cast<matx_double*>(values)), MATX_OK);
+        n, n, nnz, const_cast<matx_int_t*>(rows),
+        const_cast<matx_int_t*>(columns), const_cast<matx_double*>(values)), MATX_OK);
     const auto setup_status = matx_sparse_iterative_setup_d_i8(
         resources.solver, resources.real_matrix);
     if (setup_status == MATX_ERR_NOT_SUPPORTED) {
@@ -89,7 +89,7 @@ void test_real_system(matx_sparse_iterative_backend_kind_t backend,
     ASSERT_EQ(setup_status, MATX_OK);
     ASSERT_EQ(matx_vec_d_i8_create(&resources.alloc, &resources.real_b, nullptr, n), MATX_OK);
     ASSERT_EQ(matx_vec_d_i8_create(&resources.alloc, &resources.real_x, nullptr, n), MATX_OK);
-    for (matx_int64_t i = 0; i < n; ++i) {
+    for (matx_int_t i = 0; i < n; ++i) {
         resources.real_b->data[i] = rhs[i];
         resources.real_x->data[i] = 0.0;
     }
@@ -108,16 +108,16 @@ void test_real_system(matx_sparse_iterative_backend_kind_t backend,
     }
     EXPECT_EQ(result.reason, MATX_ITERATIVE_REASON_CONVERGED);
     EXPECT_TRUE(result.residual_norm <= 1e-9);
-    for (matx_int64_t i = 0; i < n; ++i) {
+    for (matx_int_t i = 0; i < n; ++i) {
         EXPECT_TRUE(std::abs(resources.real_x->data[i] - expected[i]) <= 1e-8);
     }
 }
 
 void test_complex_system(matx_sparse_iterative_backend_kind_t backend)
 {
-    constexpr matx_int64_t n = 2;
-    const matx_int64_t rows[] = {0, 0, 1, 1};
-    const matx_int64_t columns[] = {0, 1, 0, 1};
+    constexpr matx_int_t n = 2;
+    const matx_int_t rows[] = {0, 0, 1, 1};
+    const matx_int_t columns[] = {0, 1, 0, 1};
     const matx_complex_d_t values[] = {{4.0, 0.0}, {1.0, 1.0},
                                        {1.0, -1.0}, {3.0, 0.0}};
     const matx_complex_d_t rhs[] = {{2.5, 7.5}, {0.0, 2.5}};
@@ -134,8 +134,8 @@ void test_complex_system(matx_sparse_iterative_backend_kind_t backend)
     }
     ASSERT_EQ(create_status, MATX_OK);
     ASSERT_EQ(matx_coo_sparse_z_i8_create(&resources.alloc, &resources.complex_matrix,
-        n, n, 4, const_cast<matx_int64_t*>(rows),
-        const_cast<matx_int64_t*>(columns), const_cast<matx_complex_d_t*>(values)), MATX_OK);
+        n, n, 4, const_cast<matx_int_t*>(rows),
+        const_cast<matx_int_t*>(columns), const_cast<matx_complex_d_t*>(values)), MATX_OK);
     const auto setup_status = matx_sparse_iterative_setup_z_i8(
         resources.solver, resources.complex_matrix);
     if (setup_status == MATX_ERR_NOT_SUPPORTED) {
@@ -146,7 +146,7 @@ void test_complex_system(matx_sparse_iterative_backend_kind_t backend)
     ASSERT_EQ(setup_status, MATX_OK);
     ASSERT_EQ(matx_vec_z_i8_create(&resources.alloc, &resources.complex_b, nullptr, n), MATX_OK);
     ASSERT_EQ(matx_vec_z_i8_create(&resources.alloc, &resources.complex_x, nullptr, n), MATX_OK);
-    for (matx_int64_t i = 0; i < n; ++i) {
+    for (matx_int_t i = 0; i < n; ++i) {
         resources.complex_b->data[i] = rhs[i];
         resources.complex_x->data[i] = {0.0, 0.0};
     }
@@ -156,7 +156,7 @@ void test_complex_system(matx_sparse_iterative_backend_kind_t backend)
         resources.complex_b, resources.complex_x, &result), MATX_OK);
     EXPECT_EQ(result.reason, MATX_ITERATIVE_REASON_CONVERGED);
     EXPECT_TRUE(result.residual_norm <= 1e-9);
-    for (matx_int64_t i = 0; i < n; ++i) {
+    for (matx_int_t i = 0; i < n; ++i) {
         EXPECT_TRUE(std::hypot(resources.complex_x->data[i].real - expected[i].real,
                                resources.complex_x->data[i].imag - expected[i].imag) <= 1e-8);
     }
@@ -166,14 +166,14 @@ void test_complex_system(matx_sparse_iterative_backend_kind_t backend)
 
 TEST(sparse_iterative, real_spd_cg_and_nonsymmetric_gmres)
 {
-    const matx_int64_t spd_rows[] = {0, 0, 1, 1, 1, 2, 2};
-    const matx_int64_t spd_columns[] = {0, 1, 0, 1, 2, 1, 2};
+    const matx_int_t spd_rows[] = {0, 0, 1, 1, 1, 2, 2};
+    const matx_int_t spd_columns[] = {0, 1, 0, 1, 2, 1, 2};
     const matx_double spd_values[] = {4, -1, -1, 4, -1, -1, 3};
     const matx_double spd_rhs[] = {2, 8, -5};
     const matx_double spd_expected[] = {1, 2, -1};
 
-    const matx_int64_t nonsymmetric_rows[] = {0, 0, 1, 1, 1, 2, 2};
-    const matx_int64_t nonsymmetric_columns[] = {0, 1, 0, 1, 2, 1, 2};
+    const matx_int_t nonsymmetric_rows[] = {0, 0, 1, 1, 1, 2, 2};
+    const matx_int_t nonsymmetric_columns[] = {0, 1, 0, 1, 2, 1, 2};
     const matx_double nonsymmetric_values[] = {4, 1, -1, 3, 1, -1, 2};
     const matx_double nonsymmetric_rhs[] = {2, -4, 8};
     const matx_double nonsymmetric_expected[] = {1, -2, 3};

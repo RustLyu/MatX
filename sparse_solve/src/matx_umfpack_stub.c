@@ -1,4 +1,5 @@
-﻿#include "matx/matx_log.h"
+﻿#include "matx_ss_index.h"
+#include "matx/matx_log.h"
 #include "matx_refactor_internal.h"
 #include "matx/matx_sparse_solve.h"
 #include "matx/matx_types_internal.h"
@@ -20,12 +21,12 @@ typedef struct matx_factor_sparse_d_i8_umfpack
     matx_sparse_factor_stats_t stats;
     void* symbolic;
     void* numeric;
-    matx_int64_t n;
-    matx_int64_t nnz;
-    matx_int64_t* Ap;
-    matx_int64_t* Ai;
+    matx_int_t n;
+    matx_int_t nnz;
+    matx_int_t* Ap;
+    matx_int_t* Ai;
     matx_double* Ax;
-    matx_int64_t* solve_iwork;
+    matx_int_t* solve_iwork;
     matx_double* solve_work;
     atomic_bool solve_busy;
 } matx_factor_sparse_d_i8_umfpack_t;
@@ -41,13 +42,13 @@ typedef struct matx_factor_sparse_z_i8_umfpack
     matx_sparse_factor_stats_t stats;
     void* symbolic;
     void* numeric;
-    matx_int64_t n;
-    matx_int64_t nnz;
-    matx_int64_t* Ap;
-    matx_int64_t* Ai;
+    matx_int_t n;
+    matx_int_t nnz;
+    matx_int_t* Ap;
+    matx_int_t* Ai;
     matx_double* Ax;
     matx_double* Az;
-    matx_int64_t* solve_iwork;
+    matx_int_t* solve_iwork;
     matx_double* solve_work;
     matx_double* solve_vectors;
     atomic_bool solve_busy;
@@ -67,9 +68,9 @@ static void umf_factor_csc_d_i8_destroy(const matx_alloc_t* alloc, matx_factor_s
     F->reserved = NULL;
 #if MATX_HAVE_UMFPACK
     if (ptr->numeric)
-        umfpack_dl_free_numeric(&ptr->numeric);
+        MATX_UMF_D(free_numeric)(&ptr->numeric);
     if (ptr->symbolic)
-        umfpack_dl_free_symbolic(&ptr->symbolic);
+        MATX_UMF_D(free_symbolic)(&ptr->symbolic);
 #endif
     matx_pattern_free(alloc, &ptr->pattern);
     matx_free(alloc, ptr->Ax);
@@ -105,19 +106,19 @@ static matx_status_t umf_analyze_d(const matx_alloc_t* alloc, matx_coo_d_i8_t A,
     F->Ap = F->pattern.columns;
     F->Ai = F->pattern.rows;
     double control[UMFPACK_CONTROL];
-    umfpack_dl_defaults(control);
+    MATX_UMF_D(defaults)(control);
     control[UMFPACK_ORDERING] = UMFPACK_ORDERING_AMD;
     if (ordering == MATX_ORDER_COLAMD)
         control[UMFPACK_STRATEGY] = UMFPACK_STRATEGY_UNSYMMETRIC;
-    if (umfpack_dl_symbolic(F->n, F->n, F->Ap, F->Ai, NULL, &F->symbolic,
+    if (MATX_UMF_D(symbolic)(F->n, F->n, F->Ap, F->Ai, NULL, &F->symbolic,
                             control, NULL) != UMFPACK_OK) {
         umf_factor_csc_d_i8_destroy(alloc, out_F);
         return MATX_ERR_INTERNAL;
     }
     if ((uint64_t) F->n <= SIZE_MAX / (5 * sizeof(matx_double))
-        && (uint64_t) F->n <= SIZE_MAX / sizeof(matx_int64_t)) {
-        F->solve_iwork = (matx_int64_t*) matx_malloc(
-            alloc, (size_t) F->n * sizeof(matx_int64_t));
+        && (uint64_t) F->n <= SIZE_MAX / sizeof(matx_int_t)) {
+        F->solve_iwork = (matx_int_t*) matx_malloc(
+            alloc, (size_t) F->n * sizeof(matx_int_t));
         F->solve_work = (matx_double*) matx_malloc(
             alloc, (size_t) F->n * 5 * sizeof(matx_double));
         if (!F->solve_iwork || !F->solve_work) {
@@ -141,19 +142,19 @@ static matx_status_t umf_refactor_csc_d_i8(const matx_alloc_t* alloc, matx_coo_d
 
     double info[UMFPACK_INFO];
     void* next = NULL;
-    int status = umfpack_dl_numeric(p->Ap, p->Ai, p->pattern.work,
+    int status = MATX_UMF_D(numeric)(p->Ap, p->Ai, p->pattern.work,
                                     p->symbolic, &next, NULL, info);
     if (status != UMFPACK_OK) {
-        if (next) umfpack_dl_free_numeric(&next);
+        if (next) MATX_UMF_D(free_numeric)(&next);
         return MATX_ERR_INTERNAL;
     }
-    if (p->numeric) umfpack_dl_free_numeric(&p->numeric);
+    if (p->numeric) MATX_UMF_D(free_numeric)(&p->numeric);
     p->numeric = next;
     double* old = p->Ax;
     p->Ax = p->pattern.work;
     p->pattern.work = old;
-    p->stats = (matx_sparse_factor_stats_t){p->n, (matx_int64_t)info[UMFPACK_LNZ],
-        (matx_int64_t)info[UMFPACK_UNZ], info[UMFPACK_RCOND],
+    p->stats = (matx_sparse_factor_stats_t){p->n, (matx_int_t)info[UMFPACK_LNZ],
+        (matx_int_t)info[UMFPACK_UNZ], info[UMFPACK_RCOND],
         (size_t)(info[UMFPACK_NUMERIC_SIZE] * info[UMFPACK_SIZE_OF_UNIT])};
     return MATX_OK;
 }
@@ -215,22 +216,22 @@ static matx_status_t umf_system_d(int system, const matx_alloc_t* alloc,
     int status;
     if (ptr->solve_iwork && ptr->solve_work && x != b
         && !atomic_exchange_explicit(&ptr->solve_busy, 1, memory_order_acquire)) {
-        status = umfpack_dl_wsolve(system,
-                                   (const int64_t*) ptr->Ap,
-                                   (const int64_t*) ptr->Ai,
+        status = MATX_UMF_D(wsolve)(system,
+                                   (const matx_int_t*) ptr->Ap,
+                                   (const matx_int_t*) ptr->Ai,
                                    (const double*) ptr->Ax,
                                    (double*) x,
                                    (const double*) b,
                                    ptr->numeric,
                                    NULL,
                                    NULL,
-                                   (int64_t*) ptr->solve_iwork,
+                                   (matx_int_t*) ptr->solve_iwork,
                                    (double*) ptr->solve_work);
         atomic_store_explicit(&ptr->solve_busy, 0, memory_order_release);
     } else {
-        status = umfpack_dl_solve(system,
-                                  (const int64_t*) ptr->Ap,
-                                  (const int64_t*) ptr->Ai,
+        status = MATX_UMF_D(solve)(system,
+                                  (const matx_int_t*) ptr->Ap,
+                                  (const matx_int_t*) ptr->Ai,
                                   (const double*) ptr->Ax,
                                   (double*) x,
                                   (const double*) b,
@@ -255,14 +256,14 @@ static matx_status_t umf_solve_csc_d_i8(const matx_alloc_t* alloc,
 }
 
 #if MATX_HAVE_UMFPACK
-static matx_status_t umf_solve_ex_d(matx_factor_sparse_d_i8_t* F, matx_trans_t trans, matx_int64_t n,
-    matx_int64_t nrhs, const double* B, double* X)
+static matx_status_t umf_solve_ex_d(matx_factor_sparse_d_i8_t* F, matx_trans_t trans, matx_int_t n,
+    matx_int_t nrhs, const double* B, double* X)
 {
     matx_factor_sparse_d_i8_umfpack_t* p = F->reserved;
     if (!p->numeric || n != p->n) return MATX_ERR_INVALID_ARG;
     const int system = trans == MATX_NO_TRANS ? UMFPACK_A
                       : trans == MATX_TRANS ? UMFPACK_Aat : UMFPACK_At;
-    for (matx_int64_t j = 0; j < nrhs; ++j) {
+    for (matx_int_t j = 0; j < nrhs; ++j) {
         matx_status_t st = umf_system_d(system, &F->alloc, F, B + n*j, X + n*j);
         if (st != MATX_OK) return st;
     }
@@ -284,9 +285,9 @@ static void umf_factor_csc_z_i8_destroy(const matx_alloc_t* alloc, matx_factor_s
     F->reserved = NULL;
 #if MATX_HAVE_UMFPACK
     if (ptr->numeric)
-        umfpack_zl_free_numeric(&ptr->numeric);
+        MATX_UMF_Z(free_numeric)(&ptr->numeric);
     if (ptr->symbolic)
-        umfpack_zl_free_symbolic(&ptr->symbolic);
+        MATX_UMF_Z(free_symbolic)(&ptr->symbolic);
 #endif
     #if MATX_HAVE_UMFPACK
     matx_pattern_free(alloc, &ptr->pattern);
@@ -328,19 +329,19 @@ static matx_status_t umf_analyze_z(const matx_alloc_t* alloc, matx_coo_z_i8_t A,
     F->Ap = F->pattern.columns;
     F->Ai = F->pattern.rows;
     double control[UMFPACK_CONTROL];
-    umfpack_zl_defaults(control);
+    MATX_UMF_Z(defaults)(control);
     control[UMFPACK_ORDERING] = UMFPACK_ORDERING_AMD;
     if (ordering == MATX_ORDER_COLAMD)
         control[UMFPACK_STRATEGY] = UMFPACK_STRATEGY_UNSYMMETRIC;
-    if (umfpack_zl_symbolic(F->n, F->n, F->Ap, F->Ai, NULL, NULL, &F->symbolic,
+    if (MATX_UMF_Z(symbolic)(F->n, F->n, F->Ap, F->Ai, NULL, NULL, &F->symbolic,
                             control, NULL) != UMFPACK_OK) {
         umf_factor_csc_z_i8_destroy(alloc, out_F);
         return MATX_ERR_INTERNAL;
     }
     if ((uint64_t) F->n <= SIZE_MAX / (10 * sizeof(matx_double))
-        && (uint64_t) F->n <= SIZE_MAX / (4 * sizeof(matx_int64_t))) {
-        F->solve_iwork = (matx_int64_t*) matx_malloc(
-            alloc, (size_t) F->n * 4 * sizeof(matx_int64_t));
+        && (uint64_t) F->n <= SIZE_MAX / (4 * sizeof(matx_int_t))) {
+        F->solve_iwork = (matx_int_t*) matx_malloc(
+            alloc, (size_t) F->n * 4 * sizeof(matx_int_t));
         F->solve_work = (matx_double*) matx_malloc(
             alloc, (size_t) F->n * 10 * sizeof(matx_double));
         F->solve_vectors = (matx_double*) matx_malloc(
@@ -369,20 +370,20 @@ static matx_status_t umf_refactor_csc_z_i8(const matx_alloc_t* alloc, matx_coo_z
     if (!p->next_x) p->next_x = matx_malloc(&F->alloc, p->nnz * sizeof(double));
     if (!p->next_z) p->next_z = matx_malloc(&F->alloc, p->nnz * sizeof(double));
     if (!p->next_x || !p->next_z) return MATX_ERR_OUT_OF_MEMORY;
-    for (matx_int64_t k = 0; k < p->nnz; ++k) {
+    for (matx_int_t k = 0; k < p->nnz; ++k) {
         p->next_x[k] = p->pattern.zwork[k].real;
         p->next_z[k] = p->pattern.zwork[k].imag;
     }
 
     double info[UMFPACK_INFO];
     void* next = NULL;
-    int status = umfpack_zl_numeric(p->Ap, p->Ai, p->next_x, p->next_z,
+    int status = MATX_UMF_Z(numeric)(p->Ap, p->Ai, p->next_x, p->next_z,
                                     p->symbolic, &next, NULL, info);
     if (status != UMFPACK_OK) {
-        if (next) umfpack_zl_free_numeric(&next);
+        if (next) MATX_UMF_Z(free_numeric)(&next);
         return MATX_ERR_INTERNAL;
     }
-    if (p->numeric) umfpack_zl_free_numeric(&p->numeric);
+    if (p->numeric) MATX_UMF_Z(free_numeric)(&p->numeric);
     p->numeric = next;
     double* old = p->Ax;
     p->Ax = p->next_x;
@@ -390,8 +391,8 @@ static matx_status_t umf_refactor_csc_z_i8(const matx_alloc_t* alloc, matx_coo_z
     old = p->Az;
     p->Az = p->next_z;
     p->next_z = old;
-    p->stats = (matx_sparse_factor_stats_t){p->n, (matx_int64_t)info[UMFPACK_LNZ],
-        (matx_int64_t)info[UMFPACK_UNZ], info[UMFPACK_RCOND],
+    p->stats = (matx_sparse_factor_stats_t){p->n, (matx_int_t)info[UMFPACK_LNZ],
+        (matx_int_t)info[UMFPACK_UNZ], info[UMFPACK_RCOND],
         (size_t)(info[UMFPACK_NUMERIC_SIZE] * info[UMFPACK_SIZE_OF_UNIT])};
     return MATX_OK;
 }
@@ -472,7 +473,7 @@ static matx_status_t umf_system_z(int system, const matx_alloc_t* alloc,
     matx_double* x_umf_x = vectors + 2 * ptr->n;
     matx_double* x_umf_z = vectors + 3 * ptr->n;
 
-    for (matx_int64_t i = 0; i < ptr->n; ++i) {
+    for (matx_int_t i = 0; i < ptr->n; ++i) {
         const matx_complex_d_t value = b->data[i * b->stride];
         b_umf_x[i] = value.real;
         b_umf_z[i] = value.imag;
@@ -480,9 +481,9 @@ static matx_status_t umf_system_z(int system, const matx_alloc_t* alloc,
 
     int status;
     if (use_workspace) {
-        status = umfpack_zl_wsolve(system,
-                                   (const int64_t*) ptr->Ap,
-                                   (const int64_t*) ptr->Ai,
+        status = MATX_UMF_Z(wsolve)(system,
+                                   (const matx_int_t*) ptr->Ap,
+                                   (const matx_int_t*) ptr->Ai,
                                    (const double*) ptr->Ax,
                                    (const double*) ptr->Az,
                                    x_umf_x,
@@ -492,12 +493,12 @@ static matx_status_t umf_system_z(int system, const matx_alloc_t* alloc,
                                    ptr->numeric,
                                    NULL,
                                    NULL,
-                                   (int64_t*) ptr->solve_iwork,
+                                   (matx_int_t*) ptr->solve_iwork,
                                    (double*) ptr->solve_work);
     } else {
-        status = umfpack_zl_solve(system,
-                                  (const int64_t*) ptr->Ap,
-                                  (const int64_t*) ptr->Ai,
+        status = MATX_UMF_Z(solve)(system,
+                                  (const matx_int_t*) ptr->Ap,
+                                  (const matx_int_t*) ptr->Ai,
                                   (const double*) ptr->Ax,
                                   (const double*) ptr->Az,
                                   x_umf_x,
@@ -509,7 +510,7 @@ static matx_status_t umf_system_z(int system, const matx_alloc_t* alloc,
                                   NULL);
     }
     if (status == UMFPACK_OK) {
-        for (matx_int64_t i = 0; i < ptr->n; ++i) {
+        for (matx_int_t i = 0; i < ptr->n; ++i) {
             x->data[i * x->stride].real = x_umf_x[i];
             x->data[i * x->stride].imag = x_umf_z[i];
         }
@@ -537,14 +538,14 @@ static matx_status_t umf_solve_csc_z_i8(const matx_alloc_t* alloc,
 }
 
 #if MATX_HAVE_UMFPACK
-static matx_status_t umf_solve_ex_z(matx_factor_sparse_z_i8_t* F, matx_trans_t trans, matx_int64_t n,
-    matx_int64_t nrhs, const matx_complex_d_t* B, matx_complex_d_t* X)
+static matx_status_t umf_solve_ex_z(matx_factor_sparse_z_i8_t* F, matx_trans_t trans, matx_int_t n,
+    matx_int_t nrhs, const matx_complex_d_t* B, matx_complex_d_t* X)
 {
     matx_factor_sparse_z_i8_umfpack_t* p = F->reserved;
     if (!p->numeric || n != p->n) return MATX_ERR_INVALID_ARG;
     const int system = trans == MATX_NO_TRANS ? UMFPACK_A
                       : trans == MATX_TRANS ? UMFPACK_Aat : UMFPACK_At;
-    for (matx_int64_t j = 0; j < nrhs; ++j) {
+    for (matx_int_t j = 0; j < nrhs; ++j) {
         matx_vec_z_i8_opaque_t b = {.n = n, .stride = 1, .data = (matx_complex_d_t*)(B + n*j)};
         matx_vec_z_i8_opaque_t x = {.n = n, .stride = 1, .data = X + n*j};
         matx_status_t st = umf_system_z(system, &F->alloc, F, &b, &x);

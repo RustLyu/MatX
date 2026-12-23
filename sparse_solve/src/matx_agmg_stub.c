@@ -240,13 +240,13 @@ static matx_status_t coo_to_csr_d(matx_coo_d_i8_t A, agmg_csr_d_t* csr)
         MATX_ERROR("%s: AGMG requires square matrix", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-    if (A->nrows > (matx_int64_t) INT_MAX) {
+    if (A->nrows > (matx_int_t) INT_MAX) {
         MATX_ERROR("%s: matrix dimension > INT_MAX not supported by AGMG", __func__);
         return MATX_ERR_NOT_SUPPORTED;
     }
 
     const int n = (int) A->nrows;
-    const matx_int64_t nnz64 = A->nnz;
+    const matx_int_t nnz64 = A->nnz;
 
     memset(csr, 0, sizeof(*csr));
     csr->n = n;
@@ -266,7 +266,7 @@ static matx_status_t coo_to_csr_d(matx_coo_d_i8_t A, agmg_csr_d_t* csr)
     memset(csr->a,  0, (size_t) csr->nnz * sizeof(double));
 
     /* Count entries per row */
-    for (matx_int64_t k = 0; k < nnz64; ++k) {
+    for (matx_int_t k = 0; k < nnz64; ++k) {
         int r = (int) A->rows[k];
         csr->ia[r + 1]++;
     }
@@ -285,7 +285,7 @@ static matx_status_t coo_to_csr_d(matx_coo_d_i8_t A, agmg_csr_d_t* csr)
         return MATX_ERR_OUT_OF_MEMORY;
     }
     memset(w, 0, (size_t) n * sizeof(int));
-    for (matx_int64_t k = 0; k < nnz64; ++k) {
+    for (matx_int_t k = 0; k < nnz64; ++k) {
         int r = (int) A->rows[k];
         int c = (int) A->columns[k];
         int pos = csr->ia[r] + w[r];
@@ -340,13 +340,13 @@ static matx_status_t coo_to_csr_z(matx_coo_z_i8_t A, agmg_csr_z_t* csr)
         MATX_ERROR("%s: AGMG requires square matrix", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-    if (A->nrows > (matx_int64_t) INT_MAX) {
+    if (A->nrows > (matx_int_t) INT_MAX) {
         MATX_ERROR("%s: matrix dimension > INT_MAX not supported by AGMG", __func__);
         return MATX_ERR_NOT_SUPPORTED;
     }
 
     const int n = (int) A->nrows;
-    const matx_int64_t nnz64 = A->nnz;
+    const matx_int_t nnz64 = A->nnz;
 
     memset(csr, 0, sizeof(*csr));
     csr->n = n;
@@ -365,7 +365,7 @@ static matx_status_t coo_to_csr_z(matx_coo_z_i8_t A, agmg_csr_z_t* csr)
     memset(csr->ia, 0, ((size_t) n + 1) * sizeof(int));
     memset(csr->a,  0, (size_t) csr->nnz * 2 * sizeof(double));
 
-    for (matx_int64_t k = 0; k < nnz64; ++k) {
+    for (matx_int_t k = 0; k < nnz64; ++k) {
         int r = (int) A->rows[k];
         csr->ia[r + 1]++;
     }
@@ -381,7 +381,7 @@ static matx_status_t coo_to_csr_z(matx_coo_z_i8_t A, agmg_csr_z_t* csr)
         return MATX_ERR_OUT_OF_MEMORY;
     }
     memset(w, 0, (size_t) n * sizeof(int));
-    for (matx_int64_t k = 0; k < nnz64; ++k) {
+    for (matx_int_t k = 0; k < nnz64; ++k) {
         int r = (int) A->rows[k];
         int c = (int) A->columns[k];
         int pos = csr->ia[r] + w[r];

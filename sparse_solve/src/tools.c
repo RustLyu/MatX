@@ -15,8 +15,8 @@
 
 typedef struct
 {
-    matx_int64_t row;
-    matx_int64_t idx;
+    matx_int_t row;
+    matx_int_t idx;
 } Entry;
 
 static void swap_entries(Entry* a, Entry* b)
@@ -26,12 +26,12 @@ static void swap_entries(Entry* a, Entry* b)
     *b = tmp;
 }
 
-static void sift_entries_down(Entry* entries, matx_int64_t root, matx_int64_t end)
+static void sift_entries_down(Entry* entries, matx_int_t root, matx_int_t end)
 {
     for (;;) {
-        matx_int64_t child = root * 2 + 1;
-        if (child > end) return;
-        if (child + 1 <= end && entries[child].row < entries[child + 1].row) {
+        if (end <= 0 || root > (end - 1) / 2) return;
+        matx_int_t child = root * 2 + 1;
+        if (child < end && entries[child].row < entries[child + 1].row) {
             ++child;
         }
         if (entries[root].row >= entries[child].row) return;
@@ -40,25 +40,25 @@ static void sift_entries_down(Entry* entries, matx_int64_t root, matx_int64_t en
     }
 }
 
-static void heapsort_entries(Entry* entries, matx_int64_t len)
+static void heapsort_entries(Entry* entries, matx_int_t len)
 {
-    for (matx_int64_t start = len / 2; start > 0;) {
+    for (matx_int_t start = len / 2; start > 0;) {
         --start;
         sift_entries_down(entries, start, len - 1);
     }
-    for (matx_int64_t end = len - 1; end > 0; --end) {
+    for (matx_int_t end = len - 1; end > 0; --end) {
         swap_entries(&entries[0], &entries[end]);
         sift_entries_down(entries, 0, end - 1);
     }
 }
 
-static matx_int64_t median_row(matx_int64_t a, matx_int64_t b, matx_int64_t c)
+static matx_int_t median_row(matx_int_t a, matx_int_t b, matx_int_t c)
 {
     if (a < b) return (b < c) ? b : (a < c ? c : a);
     return (a < c) ? a : (b < c ? c : b);
 }
 
-static void introsort_entries(Entry* entries, matx_int64_t len, unsigned depth_limit)
+static void introsort_entries(Entry* entries, matx_int_t len, unsigned depth_limit)
 {
     while (len > 32) {
         if (depth_limit == 0) {
@@ -67,10 +67,10 @@ static void introsort_entries(Entry* entries, matx_int64_t len, unsigned depth_l
         }
         --depth_limit;
 
-        const matx_int64_t pivot
+        const matx_int_t pivot
             = median_row(entries[0].row, entries[len / 2].row, entries[len - 1].row);
-        matx_int64_t left = 0;
-        matx_int64_t right = len - 1;
+        matx_int_t left = 0;
+        matx_int_t right = len - 1;
         while (left <= right) {
             while (entries[left].row < pivot) ++left;
             while (entries[right].row > pivot) {
@@ -88,8 +88,8 @@ static void introsort_entries(Entry* entries, matx_int64_t len, unsigned depth_l
             }
         }
 
-        const matx_int64_t left_len = right + 1;
-        const matx_int64_t right_len = len - left;
+        const matx_int_t left_len = right + 1;
+        const matx_int_t right_len = len - left;
         if (left_len < right_len) {
             if (left_len > 1) introsort_entries(entries, left_len, depth_limit);
             entries += left;
@@ -101,9 +101,9 @@ static void introsort_entries(Entry* entries, matx_int64_t len, unsigned depth_l
         }
     }
 
-    for (matx_int64_t i = 1; i < len; ++i) {
+    for (matx_int_t i = 1; i < len; ++i) {
         const Entry value = entries[i];
-        matx_int64_t j = i;
+        matx_int_t j = i;
         while (j > 0 && entries[j - 1].row > value.row) {
             entries[j] = entries[j - 1];
             --j;
@@ -112,22 +112,22 @@ static void introsort_entries(Entry* entries, matx_int64_t len, unsigned depth_l
     }
 }
 
-static void sort_column_entries(Entry* entries, matx_int64_t len)
+static void sort_column_entries(Entry* entries, matx_int_t len)
 {
     if (len < 2) return;
     unsigned depth_limit = 0;
-    for (matx_int64_t size = len; size > 1; size >>= 1) {
+    for (matx_int_t size = len; size > 1; size >>= 1) {
         depth_limit += 2;
     }
     introsort_entries(entries, len, depth_limit);
 }
 
-static void radix_sort_column_indices(matx_int64_t* indices,
-                                      matx_int64_t* scratch,
-                                      const matx_int64_t* rows,
-                                      matx_int64_t begin,
-                                      matx_int64_t len,
-                                      matx_int64_t nrows)
+static void radix_sort_column_indices(matx_int_t* indices,
+                                      matx_int_t* scratch,
+                                      const matx_int_t* rows,
+                                      matx_int_t begin,
+                                      matx_int_t len,
+                                      matx_int_t nrows)
 {
     if (len < 2 || nrows <= 1) return;
 
@@ -138,12 +138,12 @@ static void radix_sort_column_indices(matx_int64_t* indices,
         max_row >>= 8;
     } while (max_row != 0);
 
-    matx_int64_t* src = indices + begin;
-    matx_int64_t* dst = scratch + begin;
+    matx_int_t* src = indices + begin;
+    matx_int_t* dst = scratch + begin;
     for (unsigned pass = 0; pass < passes; ++pass) {
         uint64_t counts[256] = {0};
         const unsigned shift = pass * 8;
-        for (matx_int64_t i = 0; i < len; ++i) {
+        for (matx_int_t i = 0; i < len; ++i) {
             const uint64_t row = (uint64_t) rows[src[i]];
             ++counts[(row >> shift) & UINT64_C(0xff)];
         }
@@ -154,14 +154,14 @@ static void radix_sort_column_indices(matx_int64_t* indices,
             counts[bucket] = offset;
             offset += count;
         }
-        for (matx_int64_t i = 0; i < len; ++i) {
-            const matx_int64_t index = src[i];
+        for (matx_int_t i = 0; i < len; ++i) {
+            const matx_int_t index = src[i];
             const uint64_t row = (uint64_t) rows[index];
             dst[counts[(row >> shift) & UINT64_C(0xff)]++ - (uint64_t) begin]
                 = index;
         }
 
-        matx_int64_t* tmp = src;
+        matx_int_t* tmp = src;
         src = dst;
         dst = tmp;
     }
@@ -180,51 +180,51 @@ static matx_status_t coo2csc_status(int status)
     return MATX_ERR_INTERNAL;
 }
 
-static int coo_2_csc_from_entries(const matx_int64_t* columns,
-                                  const matx_int64_t* rows,
-                                  const matx_int64_t ncols,
-                                  const matx_int64_t nnz,
-                                  matx_int64_t* Ap,
-                                  matx_int64_t* Ai,
-                                  matx_int64_t* coo2csc,
-                                  matx_int64_t* out_nnz,
+static int coo_2_csc_from_entries(const matx_int_t* columns,
+                                  const matx_int_t* rows,
+                                  const matx_int_t ncols,
+                                  const matx_int_t nnz,
+                                  matx_int_t* Ap,
+                                  matx_int_t* Ai,
+                                  matx_int_t* coo2csc,
+                                  matx_int_t* out_nnz,
                                   const matx_alloc_t* alloc)
 {
     if ((uint64_t) nnz > SIZE_MAX / sizeof(Entry)) {
         MATX_ERROR("%s: temporary entry array size overflow", __func__);
-        memset(Ap, 0, ((size_t) ncols + 1) * sizeof(matx_int64_t));
+        memset(Ap, 0, ((size_t) ncols + 1) * sizeof(matx_int_t));
         return COO2CSC_ERR_OUT_OF_RANGE;
     }
     Entry* entries = (Entry*) matx_malloc(alloc, (size_t) nnz * sizeof(*entries));
     if (entries == NULL) {
         MATX_ERROR("%s: out of memory", __func__);
-        memset(Ap, 0, ((size_t) ncols + 1) * sizeof(matx_int64_t));
+        memset(Ap, 0, ((size_t) ncols + 1) * sizeof(matx_int_t));
         return COO2CSC_ERR_MEMORY;
     }
 
     /* Reverse scatter preserves source order within each column bucket. */
-    for (matx_int64_t k = nnz; k-- > 0;) {
-        const matx_int64_t col = columns[k];
-        const matx_int64_t dst = --Ap[col + 1];
+    for (matx_int_t k = nnz; k-- > 0;) {
+        const matx_int_t col = columns[k];
+        const matx_int_t dst = --Ap[col + 1];
         entries[dst].row = rows[k];
         entries[dst].idx = k;
     }
-    for (matx_int64_t col = 0; col < ncols; ++col) {
+    for (matx_int_t col = 0; col < ncols; ++col) {
         Ap[col] = Ap[col + 1];
     }
     Ap[ncols] = nnz;
 
-    matx_int64_t unique_nnz = 0;
-    matx_int64_t src_begin = 0;
-    matx_int64_t src_end = Ap[1];
-    for (matx_int64_t col = 0; col < ncols; ++col) {
-        const matx_int64_t next_end = (col + 1 < ncols) ? Ap[col + 2] : nnz;
-        const matx_int64_t len = src_end - src_begin;
+    matx_int_t unique_nnz = 0;
+    matx_int_t src_begin = 0;
+    matx_int_t src_end = Ap[1];
+    for (matx_int_t col = 0; col < ncols; ++col) {
+        const matx_int_t next_end = (col + 1 < ncols) ? Ap[col + 2] : nnz;
+        const matx_int_t len = src_end - src_begin;
         sort_column_entries(entries + src_begin, len);
         Ap[col] = unique_nnz;
 
-        matx_int64_t previous_row = -1;
-        for (matx_int64_t i = 0; i < len; ++i) {
+        matx_int_t previous_row = -1;
+        for (matx_int_t i = 0; i < len; ++i) {
             const Entry entry = entries[src_begin + i];
             if (i == 0 || entry.row != previous_row) {
                 Ai[unique_nnz] = entry.row;
@@ -243,19 +243,19 @@ static int coo_2_csc_from_entries(const matx_int64_t* columns,
     return COO2CSC_SUCCESS;
 }
 
-static int coo_2_csc_from_counts(const matx_int64_t* columns,
-                                 const matx_int64_t* rows,
-                                 const matx_int64_t nrows,
-                                 const matx_int64_t ncols,
-                                 const matx_int64_t nnz,
-                                 matx_int64_t* Ap,
-                                 matx_int64_t* Ai,
-                                 matx_int64_t* coo2csc,
-                                 matx_int64_t* out_nnz,
+static int coo_2_csc_from_counts(const matx_int_t* columns,
+                                 const matx_int_t* rows,
+                                 const matx_int_t nrows,
+                                 const matx_int_t ncols,
+                                 const matx_int_t nnz,
+                                 matx_int_t* Ap,
+                                 matx_int_t* Ai,
+                                 matx_int_t* coo2csc,
+                                 matx_int_t* out_nnz,
                                  const matx_alloc_t* alloc)
 {
     int has_radix_columns = 0;
-    for (matx_int64_t col = 0; col < ncols; ++col) {
+    for (matx_int_t col = 0; col < ncols; ++col) {
         has_radix_columns |= (Ap[col + 1] >= COO2CSC_RADIX_THRESHOLD);
         Ap[col + 1] += Ap[col];
     }
@@ -264,30 +264,30 @@ static int coo_2_csc_from_counts(const matx_int64_t* columns,
         return coo_2_csc_from_entries(columns, rows, ncols, nnz, Ap, Ai,
                                       coo2csc, out_nnz, alloc);
 
-    matx_int64_t* indices
-        = (matx_int64_t*) matx_malloc(alloc, (size_t) nnz * sizeof(*indices));
+    matx_int_t* indices
+        = (matx_int_t*) matx_malloc(alloc, (size_t) nnz * sizeof(*indices));
     if (indices == NULL) {
         MATX_ERROR("%s: out of memory", __func__);
-        memset(Ap, 0, ((size_t) ncols + 1) * sizeof(matx_int64_t));
+        memset(Ap, 0, ((size_t) ncols + 1) * sizeof(matx_int_t));
         return COO2CSC_ERR_MEMORY;
     }
 
     /* Use the column ends as reverse-scatter cursors, then turn them into starts. */
-    for (matx_int64_t k = nnz; k-- > 0;) {
-        const matx_int64_t col = columns[k];
-        const matx_int64_t dst = --Ap[col + 1];
+    for (matx_int_t k = nnz; k-- > 0;) {
+        const matx_int_t col = columns[k];
+        const matx_int_t dst = --Ap[col + 1];
         indices[dst] = k;
     }
-    for (matx_int64_t col = 0; col < ncols; ++col) {
+    for (matx_int_t col = 0; col < ncols; ++col) {
         Ap[col] = Ap[col + 1];
     }
     Ap[ncols] = nnz;
 
-    matx_int64_t radix_begin = 0;
-    matx_int64_t radix_end = Ap[1];
-    for (matx_int64_t col = 0; col < ncols; ++col) {
-        const matx_int64_t next_end = (col + 1 < ncols) ? Ap[col + 2] : nnz;
-        const matx_int64_t len = radix_end - radix_begin;
+    matx_int_t radix_begin = 0;
+    matx_int_t radix_end = Ap[1];
+    for (matx_int_t col = 0; col < ncols; ++col) {
+        const matx_int_t next_end = (col + 1 < ncols) ? Ap[col + 2] : nnz;
+        const matx_int_t len = radix_end - radix_begin;
         if (len >= COO2CSC_RADIX_THRESHOLD) {
             radix_sort_column_indices(indices, coo2csc, rows, radix_begin,
                                       len, nrows);
@@ -296,17 +296,17 @@ static int coo_2_csc_from_counts(const matx_int64_t* columns,
         radix_end = next_end;
     }
 
-    matx_int64_t unique_nnz = 0;
-    matx_int64_t src_begin = 0;
-    matx_int64_t src_end = Ap[1];
+    matx_int_t unique_nnz = 0;
+    matx_int_t src_begin = 0;
+    matx_int_t src_end = Ap[1];
     Entry small_entries[COO2CSC_RADIX_THRESHOLD];
-    for (matx_int64_t col = 0; col < ncols; ++col) {
-        const matx_int64_t next_end = (col + 1 < ncols) ? Ap[col + 2] : nnz;
-        const matx_int64_t len = src_end - src_begin;
+    for (matx_int_t col = 0; col < ncols; ++col) {
+        const matx_int_t next_end = (col + 1 < ncols) ? Ap[col + 2] : nnz;
+        const matx_int_t len = src_end - src_begin;
         const int use_small_sort = len < COO2CSC_RADIX_THRESHOLD;
         if (use_small_sort) {
-            for (matx_int64_t i = 0; i < len; ++i) {
-                const matx_int64_t index = indices[src_begin + i];
+            for (matx_int_t i = 0; i < len; ++i) {
+                const matx_int_t index = indices[src_begin + i];
                 small_entries[i].row = rows[index];
                 small_entries[i].idx = index;
             }
@@ -314,11 +314,11 @@ static int coo_2_csc_from_counts(const matx_int64_t* columns,
         }
 
         Ap[col] = unique_nnz;
-        matx_int64_t previous_row = -1;
-        for (matx_int64_t i = 0; i < len; ++i) {
-            const matx_int64_t index
+        matx_int_t previous_row = -1;
+        for (matx_int_t i = 0; i < len; ++i) {
+            const matx_int_t index
                 = use_small_sort ? small_entries[i].idx : indices[src_begin + i];
-            const matx_int64_t row = use_small_sort ? small_entries[i].row : rows[index];
+            const matx_int_t row = use_small_sort ? small_entries[i].row : rows[index];
             if (i == 0 || row != previous_row) {
                 Ai[unique_nnz] = row;
                 ++unique_nnz;
@@ -337,31 +337,31 @@ static int coo_2_csc_from_counts(const matx_int64_t* columns,
     return COO2CSC_SUCCESS;
 }
 
-int coo_2_csc(matx_int64_t* columns,
-              matx_int64_t* rows,
-              const matx_int64_t nrows,
-              const matx_int64_t ncols,
-              matx_int64_t nnz,
-              matx_int64_t* Ap,
-              matx_int64_t* Ai,
-              matx_int64_t* coo2csc,
-              matx_int64_t* out_nnz,
+int coo_2_csc(matx_int_t* columns,
+              matx_int_t* rows,
+              const matx_int_t nrows,
+              const matx_int_t ncols,
+              matx_int_t nnz,
+              matx_int_t* Ap,
+              matx_int_t* Ai,
+              matx_int_t* coo2csc,
+              matx_int_t* out_nnz,
               const matx_alloc_t* alloc)
 {
     if (!columns || !rows || !Ap || !Ai || !coo2csc || !out_nnz) {
         MATX_ERROR("%s: invalid argument", __func__);
         return COO2CSC_ERR_NULL_PTR;
     }
-    if (nrows <= 0 || ncols <= 0 || nnz <= 0 || ncols == INT64_MAX
-        || (uint64_t) nnz > SIZE_MAX / sizeof(matx_int64_t)
-        || (uint64_t) ncols + 1 > SIZE_MAX / sizeof(matx_int64_t)) {
+    if (nrows <= 0 || ncols <= 0 || nnz <= 0 || ncols == MATX_INT_MAX
+        || (uint64_t) nnz > SIZE_MAX / sizeof(matx_int_t)
+        || (uint64_t) ncols + 1 > SIZE_MAX / sizeof(matx_int_t)) {
         MATX_ERROR("%s: invalid dimensions or size overflow", __func__);
         return COO2CSC_ERR_OUT_OF_RANGE;
     }
 
     int sampled_unsorted = 0;
-    const matx_int64_t sample_end = nnz < 33 ? nnz : 33;
-    for (matx_int64_t k = 1; k < sample_end; ++k) {
+    const matx_int_t sample_end = nnz < 33 ? nnz : 33;
+    for (matx_int_t k = 1; k < sample_end; ++k) {
         if (columns[k] < columns[k - 1]
             || (columns[k] == columns[k - 1] && rows[k] < rows[k - 1])) {
             sampled_unsorted = 1;
@@ -370,12 +370,12 @@ int coo_2_csc(matx_int64_t* columns,
     }
 
     if (sampled_unsorted) {
-        memset(Ap, 0, ((size_t) ncols + 1) * sizeof(matx_int64_t));
-        for (matx_int64_t k = 0; k < nnz; ++k) {
+        memset(Ap, 0, ((size_t) ncols + 1) * sizeof(matx_int_t));
+        for (matx_int_t k = 0; k < nnz; ++k) {
             if (columns[k] < 0 || columns[k] >= ncols
                 || rows[k] < 0 || rows[k] >= nrows) {
                 MATX_ERROR("COO index out of range at position %lld", (long long) k);
-                memset(Ap, 0, ((size_t) ncols + 1) * sizeof(matx_int64_t));
+                memset(Ap, 0, ((size_t) ncols + 1) * sizeof(matx_int_t));
                 return COO2CSC_ERR_OUT_OF_RANGE;
             }
             ++Ap[columns[k] + 1];
@@ -387,8 +387,8 @@ int coo_2_csc(matx_int64_t* columns,
     /* Merge validation, sort detection, and dedup-count into a single pass.
        memset before the loop is safe — on error we return immediately. */
     int is_sorted = 1;
-    memset(Ap, 0, ((size_t) ncols + 1) * sizeof(matx_int64_t));
-    for (matx_int64_t k = 0; k < nnz; ++k) {
+    memset(Ap, 0, ((size_t) ncols + 1) * sizeof(matx_int_t));
+    for (matx_int_t k = 0; k < nnz; ++k) {
         if (columns[k] < 0 || columns[k] >= ncols
             || rows[k] < 0 || rows[k] >= nrows) {
             MATX_ERROR("COO index out of range at position %lld", (long long) k);
@@ -403,17 +403,17 @@ int coo_2_csc(matx_int64_t* columns,
 
     if (is_sorted) {
         /* Dedup-count pass — only safe because input is sorted. */
-        for (matx_int64_t k = 0; k < nnz; ++k) {
+        for (matx_int_t k = 0; k < nnz; ++k) {
             if (k == 0 || columns[k] != columns[k - 1] || rows[k] != rows[k - 1]) {
                 ++Ap[columns[k] + 1];
             }
         }
-        for (matx_int64_t col = 0; col < ncols; ++col) {
+        for (matx_int_t col = 0; col < ncols; ++col) {
             Ap[col + 1] += Ap[col];
         }
 
-        matx_int64_t unique_nnz = 0;
-        for (matx_int64_t k = 0; k < nnz; ++k) {
+        matx_int_t unique_nnz = 0;
+        for (matx_int_t k = 0; k < nnz; ++k) {
             if (k == 0 || columns[k] != columns[k - 1] || rows[k] != rows[k - 1]) {
                 Ai[unique_nnz++] = rows[k];
             }
@@ -425,16 +425,16 @@ int coo_2_csc(matx_int64_t* columns,
     }
 
     /* !is_sorted: recount all entries for coo_2_csc_from_counts */
-    for (matx_int64_t k = 0; k < nnz; ++k) {
+    for (matx_int_t k = 0; k < nnz; ++k) {
         ++Ap[columns[k] + 1];
     }
     return coo_2_csc_from_counts(columns, rows, nrows, ncols, nnz, Ap, Ai,
                                 coo2csc, out_nnz, alloc);
 }
 
-int build_Ax_from_coo_z_i8(const matx_int64_t* coo2csc,
-                           matx_int64_t coo2csc_len,
-                           matx_int64_t csc_nnz,
+int build_Ax_from_coo_z_i8(const matx_int_t* coo2csc,
+                           matx_int_t coo2csc_len,
+                           matx_int_t csc_nnz,
                            const matx_complex_d_t* values,
                            matx_complex_d_t* Ax)
 {
@@ -449,8 +449,8 @@ int build_Ax_from_coo_z_i8(const matx_int64_t* coo2csc,
     }
 
     memset(Ax, 0, (size_t) csc_nnz * sizeof(matx_complex_d_t));
-    for (matx_int64_t i = 0; i < coo2csc_len; ++i) {
-        const matx_int64_t idx = coo2csc[i];
+    for (matx_int_t i = 0; i < coo2csc_len; ++i) {
+        const matx_int_t idx = coo2csc[i];
         if (idx < 0 || idx >= csc_nnz) {
             MATX_ERROR("%s: invalid COO to CSC map", __func__);
             return COO2CSC_ERR_OUT_OF_RANGE;
@@ -462,9 +462,9 @@ int build_Ax_from_coo_z_i8(const matx_int64_t* coo2csc,
     return COO2CSC_SUCCESS;
 }
 
-int build_Ax_from_coo_d_i8(const matx_int64_t* coo2csc,
-                           matx_int64_t coo2csc_len,
-                           matx_int64_t csc_nnz,
+int build_Ax_from_coo_d_i8(const matx_int_t* coo2csc,
+                           matx_int_t coo2csc_len,
+                           matx_int_t csc_nnz,
                            const matx_double* values,
                            matx_double* Ax)
 {
@@ -479,8 +479,8 @@ int build_Ax_from_coo_d_i8(const matx_int64_t* coo2csc,
     }
 
     memset(Ax, 0, (size_t) csc_nnz * sizeof(matx_double));
-    for (matx_int64_t k = 0; k < coo2csc_len; ++k) {
-        const matx_int64_t idx = coo2csc[k];
+    for (matx_int_t k = 0; k < coo2csc_len; ++k) {
+        const matx_int_t idx = coo2csc[k];
         if (idx < 0 || idx >= csc_nnz) {
             MATX_ERROR("%s: invalid COO to CSC map", __func__);
             return COO2CSC_ERR_OUT_OF_RANGE;
@@ -537,7 +537,7 @@ matx_status_t coo_to_csc_d_i8(matx_coo_d_i8_t coo)
 {
     matx_status_t st = ensure_csc_d_i8(coo);
     if (st != MATX_OK) return st;
-    matx_int64_t final_nnz = 0;
+    matx_int_t final_nnz = 0;
     int s = coo_2_csc(coo->columns, coo->rows, coo->nrows, coo->ncols,
                       coo->nnz, coo->handle_csc->col_ptr,
                       coo->handle_csc->row_ind,
@@ -556,7 +556,7 @@ matx_status_t coo_to_csc_z_i8(matx_coo_z_i8_t coo)
 {
     matx_status_t st = ensure_csc_z_i8(coo);
     if (st != MATX_OK) return st;
-    matx_int64_t final_nnz = 0;
+    matx_int_t final_nnz = 0;
     int s = coo_2_csc(coo->columns, coo->rows, coo->nrows, coo->ncols,
                       coo->nnz, coo->handle_csc->col_ptr,
                       coo->handle_csc->row_ind,

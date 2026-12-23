@@ -13,7 +13,7 @@
 matx_status_t matx_vec_##PREFIX##_create(const matx_alloc_t* alloc,             \
                                          matx_vec_##PREFIX##_t* out,            \
                                          SCA_TYPE* data,                        \
-                                         matx_int64_t n)                        \
+                                         matx_int_t n)                        \
 {                                                                               \
     if (!out || !alloc || !alloc->malloc_fn || !alloc->free_fn || n <= 0) {     \
         MATX_ERROR("%s: invalid argument", __func__);                           \
@@ -65,7 +65,7 @@ matx_status_t matx_vec_##PREFIX##_dup(const matx_alloc_t* alloc,                
     if (in->stride == 1) {                                                       \
         memcpy(copy->data, in->data, (size_t) in->n * sizeof(SCA_TYPE));        \
     } else {                                                                     \
-        for (matx_int64_t i = 0; i < in->n; ++i)                                 \
+        for (matx_int_t i = 0; i < in->n; ++i)                                 \
             copy->data[i] = in->data[i * in->stride];                            \
     }                                                                            \
     if (*out != NULL) matx_vec_##PREFIX##_destroy(alloc, *out);                 \
@@ -76,12 +76,12 @@ matx_status_t matx_vec_##PREFIX##_dup(const matx_alloc_t* alloc,                
 #define MATX_DEF_VEC_WRAP(PREFIX, OPAQUE, SCA_TYPE)                  \
 matx_status_t matx_vec_##PREFIX##_wrap(const matx_alloc_t* alloc,               \
                                         matx_vec_##PREFIX##_t* out,              \
-                                        matx_int64_t n,                          \
-                                        matx_int64_t stride,                     \
+                                        matx_int_t n,                          \
+                                        matx_int_t stride,                     \
                                         SCA_TYPE* data)                          \
 {                                                                               \
     if (!out || !alloc || !alloc->malloc_fn || !alloc->free_fn || !data         \
-        || n <= 0 || stride <= 0                                                \
+        || n <= 0 || stride <= 0 || (n - 1) > (MATX_INT_MAX - 1) / stride                                                \
         || (uint64_t) n > SIZE_MAX / sizeof(SCA_TYPE)                           \
         || (n > 1 && (uint64_t) stride                                          \
                         > (SIZE_MAX / sizeof(SCA_TYPE) - 1) / (uint64_t) (n - 1))) { \
@@ -127,7 +127,7 @@ matx_status_t matx_vec_##PREFIX##_fill(matx_vec_##PREFIX##_t v, SCA_TYPE val)   
         MATX_ERROR("%s: invalid argument", __func__);                           \
         return MATX_ERR_INVALID_ARG;                                            \
     }                                                                           \
-    for (matx_int64_t i = 0; i < v->n; ++i)                                     \
+    for (matx_int_t i = 0; i < v->n; ++i)                                     \
         v->data[i * v->stride] = val;                                           \
     return MATX_OK;                                                             \
 }
@@ -142,7 +142,7 @@ matx_status_t matx_vec_##PREFIX##_zeros(matx_vec_##PREFIX##_t v)            \
     if (v->stride == 1)                                                     \
         memset(v->data, 0, v->n * sizeof(SCA_TYPE));                        \
     else                                                                    \
-        for (matx_int64_t i = 0; i < v->n; ++i)                             \
+        for (matx_int_t i = 0; i < v->n; ++i)                             \
             v->data[i * v->stride] = (SCA_TYPE){0};                         \
     return MATX_OK;                                                         \
 }
@@ -189,7 +189,7 @@ matx_status_t matx_vec_d_i8_exp(const matx_alloc_t* alloc,
     matx_status_t st = matx_vec_d_i8_create(alloc, out, NULL, v->n);
     if (st != MATX_OK)
         return st;
-    for (matx_int64_t i = 0; i < v->n; ++i)
+    for (matx_int_t i = 0; i < v->n; ++i)
         (*out)->data[i] = exp(v->data[i * v->stride]);
     return MATX_OK;
 }
@@ -205,7 +205,7 @@ matx_status_t matx_vec_z_i8_exp(const matx_alloc_t* alloc,
     matx_status_t st = matx_vec_z_i8_create(alloc, out, NULL, v->n);
     if (st != MATX_OK)
         return st;
-    for (matx_int64_t i = 0; i < v->n; ++i) {
+    for (matx_int_t i = 0; i < v->n; ++i) {
         matx_double a = v->data[i * v->stride].real;
         matx_double b = v->data[i * v->stride].imag;
         matx_double e = exp(a);
@@ -226,7 +226,7 @@ matx_status_t matx_vec_d_i8_log(const matx_alloc_t* alloc,
     matx_status_t st = matx_vec_d_i8_create(alloc, out, NULL, v->n);
     if (st != MATX_OK)
         return st;
-    for (matx_int64_t i = 0; i < v->n; ++i) {
+    for (matx_int_t i = 0; i < v->n; ++i) {
         matx_double x = v->data[i * v->stride];
         if (x <= 0.0) {
             matx_vec_d_i8_destroy(alloc, *out);
@@ -249,7 +249,7 @@ matx_status_t matx_vec_z_i8_log(const matx_alloc_t* alloc,
     matx_status_t st = matx_vec_z_i8_create(alloc, out, NULL, v->n);
     if (st != MATX_OK)
         return st;
-    for (matx_int64_t i = 0; i < v->n; ++i) {
+    for (matx_int_t i = 0; i < v->n; ++i) {
         matx_double a = v->data[i * v->stride].real;
         matx_double b = v->data[i * v->stride].imag;
         (*out)->data[i].real = 0.5 * log(a * a + b * b);
@@ -269,7 +269,7 @@ matx_status_t matx_vec_d_i8_sqrt(const matx_alloc_t* alloc,
     matx_status_t st = matx_vec_d_i8_create(alloc, out, NULL, v->n);
     if (st != MATX_OK)
         return st;
-    for (matx_int64_t i = 0; i < v->n; ++i) {
+    for (matx_int_t i = 0; i < v->n; ++i) {
         matx_double x = v->data[i * v->stride];
         if (x < 0.0) {
             matx_vec_d_i8_destroy(alloc, *out);
@@ -292,7 +292,7 @@ matx_status_t matx_vec_z_i8_sqrt(const matx_alloc_t* alloc,
     matx_status_t st = matx_vec_z_i8_create(alloc, out, NULL, v->n);
     if (st != MATX_OK)
         return st;
-    for (matx_int64_t i = 0; i < v->n; ++i) {
+    for (matx_int_t i = 0; i < v->n; ++i) {
         matx_double a = v->data[i * v->stride].real;
         matx_double b = v->data[i * v->stride].imag;
         matx_double mag = sqrt(a * a + b * b);
@@ -317,7 +317,7 @@ matx_status_t matx_vec_d_i8_sin(const matx_alloc_t* alloc,
     matx_status_t st = matx_vec_d_i8_create(alloc, out, NULL, v->n);
     if (st != MATX_OK)
         return st;
-    for (matx_int64_t i = 0; i < v->n; ++i)
+    for (matx_int_t i = 0; i < v->n; ++i)
         (*out)->data[i] = sin(v->data[i * v->stride]);
     return MATX_OK;
 }
@@ -333,7 +333,7 @@ matx_status_t matx_vec_z_i8_sin(const matx_alloc_t* alloc,
     matx_status_t st = matx_vec_z_i8_create(alloc, out, NULL, v->n);
     if (st != MATX_OK)
         return st;
-    for (matx_int64_t i = 0; i < v->n; ++i) {
+    for (matx_int_t i = 0; i < v->n; ++i) {
         matx_double a = v->data[i * v->stride].real;
         matx_double b = v->data[i * v->stride].imag;
         (*out)->data[i].real = sin(a) * cosh(b);
@@ -353,7 +353,7 @@ matx_status_t matx_vec_d_i8_cos(const matx_alloc_t* alloc,
     matx_status_t st = matx_vec_d_i8_create(alloc, out, NULL, v->n);
     if (st != MATX_OK)
         return st;
-    for (matx_int64_t i = 0; i < v->n; ++i)
+    for (matx_int_t i = 0; i < v->n; ++i)
         (*out)->data[i] = cos(v->data[i * v->stride]);
     return MATX_OK;
 }
@@ -369,7 +369,7 @@ matx_status_t matx_vec_z_i8_cos(const matx_alloc_t* alloc,
     matx_status_t st = matx_vec_z_i8_create(alloc, out, NULL, v->n);
     if (st != MATX_OK)
         return st;
-    for (matx_int64_t i = 0; i < v->n; ++i) {
+    for (matx_int_t i = 0; i < v->n; ++i) {
         matx_double a = v->data[i * v->stride].real;
         matx_double b = v->data[i * v->stride].imag;
         (*out)->data[i].real = cos(a) * cosh(b);
@@ -389,7 +389,7 @@ matx_status_t matx_vec_d_i8_tan(const matx_alloc_t* alloc,
     matx_status_t st = matx_vec_d_i8_create(alloc, out, NULL, v->n);
     if (st != MATX_OK)
         return st;
-    for (matx_int64_t i = 0; i < v->n; ++i)
+    for (matx_int_t i = 0; i < v->n; ++i)
         (*out)->data[i] = tan(v->data[i * v->stride]);
     return MATX_OK;
 }
@@ -405,7 +405,7 @@ matx_status_t matx_vec_z_i8_tan(const matx_alloc_t* alloc,
     matx_status_t st = matx_vec_z_i8_create(alloc, out, NULL, v->n);
     if (st != MATX_OK)
         return st;
-    for (matx_int64_t i = 0; i < v->n; ++i) {
+    for (matx_int_t i = 0; i < v->n; ++i) {
         matx_double a = v->data[i * v->stride].real;
         matx_double b = v->data[i * v->stride].imag;
         matx_double A = sin(a) * cosh(b);
@@ -430,7 +430,7 @@ matx_status_t matx_vec_d_i8_asin(const matx_alloc_t* alloc,
     matx_status_t st = matx_vec_d_i8_create(alloc, out, NULL, v->n);
     if (st != MATX_OK)
         return st;
-    for (matx_int64_t i = 0; i < v->n; ++i) {
+    for (matx_int_t i = 0; i < v->n; ++i) {
         matx_double x = v->data[i * v->stride];
         if (x < -1.0 || x > 1.0) {
             matx_vec_d_i8_destroy(alloc, *out);
@@ -453,7 +453,7 @@ matx_status_t matx_vec_z_i8_asin(const matx_alloc_t* alloc,
     matx_status_t st = matx_vec_z_i8_create(alloc, out, NULL, v->n);
     if (st != MATX_OK)
         return st;
-    for (matx_int64_t i = 0; i < v->n; ++i) {
+    for (matx_int_t i = 0; i < v->n; ++i) {
         matx_double a = v->data[i * v->stride].real;
         matx_double b = v->data[i * v->stride].imag;
         matx_double p = 1.0 - a * a + b * b;
@@ -480,7 +480,7 @@ matx_status_t matx_vec_d_i8_acos(const matx_alloc_t* alloc,
     matx_status_t st = matx_vec_d_i8_create(alloc, out, NULL, v->n);
     if (st != MATX_OK)
         return st;
-    for (matx_int64_t i = 0; i < v->n; ++i) {
+    for (matx_int_t i = 0; i < v->n; ++i) {
         matx_double x = v->data[i * v->stride];
         if (x < -1.0 || x > 1.0) {
             matx_vec_d_i8_destroy(alloc, *out);
@@ -503,7 +503,7 @@ matx_status_t matx_vec_z_i8_acos(const matx_alloc_t* alloc,
     matx_status_t st = matx_vec_z_i8_create(alloc, out, NULL, v->n);
     if (st != MATX_OK)
         return st;
-    for (matx_int64_t i = 0; i < v->n; ++i) {
+    for (matx_int_t i = 0; i < v->n; ++i) {
         matx_double a = v->data[i * v->stride].real;
         matx_double b = v->data[i * v->stride].imag;
         matx_double p = 1.0 - a * a + b * b;
@@ -530,7 +530,7 @@ matx_status_t matx_vec_d_i8_atan(const matx_alloc_t* alloc,
     matx_status_t st = matx_vec_d_i8_create(alloc, out, NULL, v->n);
     if (st != MATX_OK)
         return st;
-    for (matx_int64_t i = 0; i < v->n; ++i)
+    for (matx_int_t i = 0; i < v->n; ++i)
         (*out)->data[i] = atan(v->data[i * v->stride]);
     return MATX_OK;
 }
@@ -546,7 +546,7 @@ matx_status_t matx_vec_z_i8_atan(const matx_alloc_t* alloc,
     matx_status_t st = matx_vec_z_i8_create(alloc, out, NULL, v->n);
     if (st != MATX_OK)
         return st;
-    for (matx_int64_t i = 0; i < v->n; ++i) {
+    for (matx_int_t i = 0; i < v->n; ++i) {
         matx_double a = v->data[i * v->stride].real;
         matx_double b = v->data[i * v->stride].imag;
         matx_double den = a * a + (1.0 - b) * (1.0 - b);
@@ -569,7 +569,7 @@ matx_status_t matx_vec_d_i8_sinh(const matx_alloc_t* alloc,
     matx_status_t st = matx_vec_d_i8_create(alloc, out, NULL, v->n);
     if (st != MATX_OK)
         return st;
-    for (matx_int64_t i = 0; i < v->n; ++i)
+    for (matx_int_t i = 0; i < v->n; ++i)
         (*out)->data[i] = sinh(v->data[i * v->stride]);
     return MATX_OK;
 }
@@ -585,7 +585,7 @@ matx_status_t matx_vec_z_i8_sinh(const matx_alloc_t* alloc,
     matx_status_t st = matx_vec_z_i8_create(alloc, out, NULL, v->n);
     if (st != MATX_OK)
         return st;
-    for (matx_int64_t i = 0; i < v->n; ++i) {
+    for (matx_int_t i = 0; i < v->n; ++i) {
         matx_double a = v->data[i * v->stride].real;
         matx_double b = v->data[i * v->stride].imag;
         (*out)->data[i].real = sinh(a) * cos(b);
@@ -605,7 +605,7 @@ matx_status_t matx_vec_d_i8_cosh(const matx_alloc_t* alloc,
     matx_status_t st = matx_vec_d_i8_create(alloc, out, NULL, v->n);
     if (st != MATX_OK)
         return st;
-    for (matx_int64_t i = 0; i < v->n; ++i)
+    for (matx_int_t i = 0; i < v->n; ++i)
         (*out)->data[i] = cosh(v->data[i * v->stride]);
     return MATX_OK;
 }
@@ -621,7 +621,7 @@ matx_status_t matx_vec_z_i8_cosh(const matx_alloc_t* alloc,
     matx_status_t st = matx_vec_z_i8_create(alloc, out, NULL, v->n);
     if (st != MATX_OK)
         return st;
-    for (matx_int64_t i = 0; i < v->n; ++i) {
+    for (matx_int_t i = 0; i < v->n; ++i) {
         matx_double a = v->data[i * v->stride].real;
         matx_double b = v->data[i * v->stride].imag;
         (*out)->data[i].real = cosh(a) * cos(b);
@@ -641,7 +641,7 @@ matx_status_t matx_vec_d_i8_tanh(const matx_alloc_t* alloc,
     matx_status_t st = matx_vec_d_i8_create(alloc, out, NULL, v->n);
     if (st != MATX_OK)
         return st;
-    for (matx_int64_t i = 0; i < v->n; ++i)
+    for (matx_int_t i = 0; i < v->n; ++i)
         (*out)->data[i] = tanh(v->data[i * v->stride]);
     return MATX_OK;
 }
@@ -657,7 +657,7 @@ matx_status_t matx_vec_z_i8_tanh(const matx_alloc_t* alloc,
     matx_status_t st = matx_vec_z_i8_create(alloc, out, NULL, v->n);
     if (st != MATX_OK)
         return st;
-    for (matx_int64_t i = 0; i < v->n; ++i) {
+    for (matx_int_t i = 0; i < v->n; ++i) {
         matx_double a = v->data[i * v->stride].real;
         matx_double b = v->data[i * v->stride].imag;
         matx_double A = sinh(a) * cos(b);
@@ -682,7 +682,7 @@ matx_status_t matx_vec_d_i8_abs(const matx_alloc_t* alloc,
     matx_status_t st = matx_vec_d_i8_create(alloc, out, NULL, v->n);
     if (st != MATX_OK)
         return st;
-    for (matx_int64_t i = 0; i < v->n; ++i)
+    for (matx_int_t i = 0; i < v->n; ++i)
         (*out)->data[i] = fabs(v->data[i * v->stride]);
     return MATX_OK;
 }
@@ -698,7 +698,7 @@ matx_status_t matx_vec_z_i8_abs(const matx_alloc_t* alloc,
     matx_status_t st = matx_vec_d_i8_create(alloc, out, NULL, v->n);
     if (st != MATX_OK)
         return st;
-    for (matx_int64_t i = 0; i < v->n; ++i) {
+    for (matx_int_t i = 0; i < v->n; ++i) {
         matx_double a = v->data[i * v->stride].real;
         matx_double b = v->data[i * v->stride].imag;
         (*out)->data[i] = sqrt(a * a + b * b);
@@ -718,7 +718,7 @@ matx_status_t matx_vec_d_i8_pow(const matx_alloc_t* alloc,
     matx_status_t st = matx_vec_d_i8_create(alloc, out, NULL, v->n);
     if (st != MATX_OK)
         return st;
-    for (matx_int64_t i = 0; i < v->n; ++i)
+    for (matx_int_t i = 0; i < v->n; ++i)
         (*out)->data[i] = pow(v->data[i * v->stride], exp_val);
     return MATX_OK;
 }
@@ -735,7 +735,7 @@ matx_status_t matx_vec_z_i8_pow(const matx_alloc_t* alloc,
     matx_status_t st = matx_vec_z_i8_create(alloc, out, NULL, v->n);
     if (st != MATX_OK)
         return st;
-    for (matx_int64_t i = 0; i < v->n; ++i) {
+    for (matx_int_t i = 0; i < v->n; ++i) {
         matx_double a = v->data[i * v->stride].real;
         matx_double b = v->data[i * v->stride].imag;
         matx_double r = sqrt(a * a + b * b);
@@ -768,7 +768,7 @@ matx_status_t matx_vec_d_i8_add(const matx_alloc_t* alloc,
     matx_status_t st = matx_vec_d_i8_create(alloc, out, NULL, a->n);
     if (st != MATX_OK)
         return st;
-    for (matx_int64_t i = 0; i < a->n; ++i)
+    for (matx_int_t i = 0; i < a->n; ++i)
         (*out)->data[i] = a->data[i * a->stride] + b->data[i * b->stride];
     return MATX_OK;
 }
@@ -789,7 +789,7 @@ matx_status_t matx_vec_z_i8_add(const matx_alloc_t* alloc,
     matx_status_t st = matx_vec_z_i8_create(alloc, out, NULL, a->n);
     if (st != MATX_OK)
         return st;
-    for (matx_int64_t i = 0; i < a->n; ++i) {
+    for (matx_int_t i = 0; i < a->n; ++i) {
         (*out)->data[i].real = a->data[i * a->stride].real + b->data[i * b->stride].real;
         (*out)->data[i].imag = a->data[i * a->stride].imag + b->data[i * b->stride].imag;
     }
@@ -812,7 +812,7 @@ matx_status_t matx_vec_d_i8_sub(const matx_alloc_t* alloc,
     matx_status_t st = matx_vec_d_i8_create(alloc, out, NULL, a->n);
     if (st != MATX_OK)
         return st;
-    for (matx_int64_t i = 0; i < a->n; ++i)
+    for (matx_int_t i = 0; i < a->n; ++i)
         (*out)->data[i] = a->data[i * a->stride] - b->data[i * b->stride];
     return MATX_OK;
 }
@@ -833,7 +833,7 @@ matx_status_t matx_vec_z_i8_sub(const matx_alloc_t* alloc,
     matx_status_t st = matx_vec_z_i8_create(alloc, out, NULL, a->n);
     if (st != MATX_OK)
         return st;
-    for (matx_int64_t i = 0; i < a->n; ++i) {
+    for (matx_int_t i = 0; i < a->n; ++i) {
         (*out)->data[i].real = a->data[i * a->stride].real - b->data[i * b->stride].real;
         (*out)->data[i].imag = a->data[i * a->stride].imag - b->data[i * b->stride].imag;
     }
@@ -856,7 +856,7 @@ matx_status_t matx_vec_d_i8_mul(const matx_alloc_t* alloc,
     matx_status_t st = matx_vec_d_i8_create(alloc, out, NULL, a->n);
     if (st != MATX_OK)
         return st;
-    for (matx_int64_t i = 0; i < a->n; ++i)
+    for (matx_int_t i = 0; i < a->n; ++i)
         (*out)->data[i] = a->data[i * a->stride] * b->data[i * b->stride];
     return MATX_OK;
 }
@@ -877,7 +877,7 @@ matx_status_t matx_vec_z_i8_mul(const matx_alloc_t* alloc,
     matx_status_t st = matx_vec_z_i8_create(alloc, out, NULL, a->n);
     if (st != MATX_OK)
         return st;
-    for (matx_int64_t i = 0; i < a->n; ++i) {
+    for (matx_int_t i = 0; i < a->n; ++i) {
         matx_double ar = a->data[i * a->stride].real, ai = a->data[i * a->stride].imag;
         matx_double br = b->data[i * b->stride].real, bi = b->data[i * b->stride].imag;
         (*out)->data[i].real = ar * br - ai * bi;
@@ -902,7 +902,7 @@ matx_status_t matx_vec_d_i8_div(const matx_alloc_t* alloc,
     matx_status_t st = matx_vec_d_i8_create(alloc, out, NULL, a->n);
     if (st != MATX_OK)
         return st;
-    for (matx_int64_t i = 0; i < a->n; ++i) {
+    for (matx_int_t i = 0; i < a->n; ++i) {
         if (b->data[i * b->stride] == 0.0) {
             matx_vec_d_i8_destroy(alloc, *out);
             *out = NULL;
@@ -929,7 +929,7 @@ matx_status_t matx_vec_z_i8_div(const matx_alloc_t* alloc,
     matx_status_t st = matx_vec_z_i8_create(alloc, out, NULL, a->n);
     if (st != MATX_OK)
         return st;
-    for (matx_int64_t i = 0; i < a->n; ++i) {
+    for (matx_int_t i = 0; i < a->n; ++i) {
         matx_double ar = a->data[i * a->stride].real, ai = a->data[i * a->stride].imag;
         matx_double br = b->data[i * b->stride].real, bi = b->data[i * b->stride].imag;
         matx_double den = br * br + bi * bi;
@@ -952,7 +952,7 @@ matx_status_t matx_vec_d_i8_add_scalar(matx_vec_d_i8_t v, matx_double val)
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-    for (matx_int64_t i = 0; i < v->n; ++i)
+    for (matx_int_t i = 0; i < v->n; ++i)
         v->data[i * v->stride] += val;
     return MATX_OK;
 }
@@ -963,7 +963,7 @@ matx_status_t matx_vec_z_i8_add_scalar(matx_vec_z_i8_t v, matx_complex_d_t val)
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-    for (matx_int64_t i = 0; i < v->n; ++i) {
+    for (matx_int_t i = 0; i < v->n; ++i) {
         v->data[i * v->stride].real += val.real;
         v->data[i * v->stride].imag += val.imag;
     }
@@ -976,7 +976,7 @@ matx_status_t matx_vec_d_i8_mul_scalar(matx_vec_d_i8_t v, matx_double val)
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-    for (matx_int64_t i = 0; i < v->n; ++i)
+    for (matx_int_t i = 0; i < v->n; ++i)
         v->data[i * v->stride] *= val;
     return MATX_OK;
 }
@@ -987,7 +987,7 @@ matx_status_t matx_vec_z_i8_mul_scalar(matx_vec_z_i8_t v, matx_complex_d_t val)
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-    for (matx_int64_t i = 0; i < v->n; ++i) {
+    for (matx_int_t i = 0; i < v->n; ++i) {
         matx_double re = v->data[i * v->stride].real;
         matx_double im = v->data[i * v->stride].imag;
         v->data[i * v->stride].real = re * val.real - im * val.imag;
@@ -1010,7 +1010,7 @@ matx_status_t matx_vec_d_i8_cumsum(const matx_alloc_t* alloc,
     if (st != MATX_OK)
         return st;
     matx_double acc = 0.0;
-    for (matx_int64_t i = 0; i < v->n; ++i) {
+    for (matx_int_t i = 0; i < v->n; ++i) {
         acc += v->data[i * v->stride];
         (*out)->data[i] = acc;
     }
@@ -1032,7 +1032,7 @@ matx_status_t matx_vec_z_i8_cumsum(const matx_alloc_t* alloc,
         return st;
     matx_double acc_re = 0.0;
     matx_double acc_im = 0.0;
-    for (matx_int64_t i = 0; i < v->n; ++i) {
+    for (matx_int_t i = 0; i < v->n; ++i) {
         acc_re += v->data[i * v->stride].real;
         acc_im += v->data[i * v->stride].imag;
         (*out)->data[i].real = acc_re;
@@ -1059,7 +1059,7 @@ matx_status_t matx_vec_d_i8_min(const matx_alloc_t* alloc,
     matx_status_t st = matx_vec_d_i8_create(alloc, out, NULL, a->n);
     if (st != MATX_OK)
         return st;
-    for (matx_int64_t i = 0; i < a->n; ++i) {
+    for (matx_int_t i = 0; i < a->n; ++i) {
         matx_double va = a->data[i * a->stride];
         matx_double vb = b->data[i * b->stride];
         (*out)->data[i] = va < vb ? va : vb;
@@ -1083,7 +1083,7 @@ matx_status_t matx_vec_z_i8_min(const matx_alloc_t* alloc,
     matx_status_t st = matx_vec_z_i8_create(alloc, out, NULL, a->n);
     if (st != MATX_OK)
         return st;
-    for (matx_int64_t i = 0; i < a->n; ++i) {
+    for (matx_int_t i = 0; i < a->n; ++i) {
         matx_double ar = a->data[i * a->stride].real;
         matx_double ai = a->data[i * a->stride].imag;
         matx_double br = b->data[i * b->stride].real;
@@ -1119,7 +1119,7 @@ matx_status_t matx_vec_d_i8_max(const matx_alloc_t* alloc,
     matx_status_t st = matx_vec_d_i8_create(alloc, out, NULL, a->n);
     if (st != MATX_OK)
         return st;
-    for (matx_int64_t i = 0; i < a->n; ++i) {
+    for (matx_int_t i = 0; i < a->n; ++i) {
         matx_double va = a->data[i * a->stride];
         matx_double vb = b->data[i * b->stride];
         (*out)->data[i] = va > vb ? va : vb;
@@ -1143,7 +1143,7 @@ matx_status_t matx_vec_z_i8_max(const matx_alloc_t* alloc,
     matx_status_t st = matx_vec_z_i8_create(alloc, out, NULL, a->n);
     if (st != MATX_OK)
         return st;
-    for (matx_int64_t i = 0; i < a->n; ++i) {
+    for (matx_int_t i = 0; i < a->n; ++i) {
         matx_double ar = a->data[i * a->stride].real;
         matx_double ai = a->data[i * a->stride].imag;
         matx_double br = b->data[i * b->stride].real;
@@ -1176,7 +1176,7 @@ matx_status_t matx_vec_d_i8_clip(const matx_alloc_t* alloc,
     matx_status_t st = matx_vec_d_i8_create(alloc, out, NULL, v->n);
     if (st != MATX_OK)
         return st;
-    for (matx_int64_t i = 0; i < v->n; ++i) {
+    for (matx_int_t i = 0; i < v->n; ++i) {
         matx_double x = v->data[i * v->stride];
         if (x < lo) x = lo;
         if (x > hi) x = hi;
@@ -1200,7 +1200,7 @@ matx_status_t matx_vec_z_i8_clip(const matx_alloc_t* alloc,
         return st;
     matx_double lo_mag = lo.real * lo.real + lo.imag * lo.imag;
     matx_double hi_mag = hi.real * hi.real + hi.imag * hi.imag;
-    for (matx_int64_t i = 0; i < v->n; ++i) {
+    for (matx_int_t i = 0; i < v->n; ++i) {
         matx_double re = v->data[i * v->stride].real;
         matx_double im = v->data[i * v->stride].imag;
         matx_double mag = re * re + im * im;
@@ -1225,7 +1225,7 @@ matx_status_t matx_vec_z_i8_conj(const matx_alloc_t* alloc,
     matx_status_t st = matx_vec_z_i8_create(alloc, out, NULL, v->n);
     if (st != MATX_OK)
         return st;
-    for (matx_int64_t i = 0; i < v->n; ++i) {
+    for (matx_int_t i = 0; i < v->n; ++i) {
         (*out)->data[i].real =  v->data[i * v->stride].real;
         (*out)->data[i].imag = -v->data[i * v->stride].imag;
     }
@@ -1238,7 +1238,7 @@ matx_status_t matx_vec_z_i8_conj_inplace(matx_vec_z_i8_t v)
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-    for (matx_int64_t i = 0; i < v->n; ++i)
+    for (matx_int_t i = 0; i < v->n; ++i)
         v->data[i * v->stride].imag = -v->data[i * v->stride].imag;
     return MATX_OK;
 }
@@ -1256,7 +1256,7 @@ matx_status_t matx_vec_z_i8_real(const matx_alloc_t* alloc,
     matx_status_t st = matx_vec_d_i8_create(alloc, out, NULL, v->n);
     if (st != MATX_OK)
         return st;
-    for (matx_int64_t i = 0; i < v->n; ++i)
+    for (matx_int_t i = 0; i < v->n; ++i)
         (*out)->data[i] = v->data[i * v->stride].real;
     return MATX_OK;
 }
@@ -1272,7 +1272,7 @@ matx_status_t matx_vec_z_i8_imag(const matx_alloc_t* alloc,
     matx_status_t st = matx_vec_d_i8_create(alloc, out, NULL, v->n);
     if (st != MATX_OK)
         return st;
-    for (matx_int64_t i = 0; i < v->n; ++i)
+    for (matx_int_t i = 0; i < v->n; ++i)
         (*out)->data[i] = v->data[i * v->stride].imag;
     return MATX_OK;
 }
@@ -1282,7 +1282,7 @@ matx_status_t matx_vec_z_i8_imag(const matx_alloc_t* alloc,
 matx_status_t matx_vec_d_i8_linspace(const matx_alloc_t* alloc,
                                      matx_double start,
                                      matx_double end,
-                                     matx_int64_t n,
+                                     matx_int_t n,
                                      matx_vec_d_i8_t* out)
 {
     if (!alloc || !out || n <= 0) {
@@ -1297,7 +1297,7 @@ matx_status_t matx_vec_d_i8_linspace(const matx_alloc_t* alloc,
         return MATX_OK;
     }
     matx_double step = (end - start) / (matx_double)(n - 1);
-    for (matx_int64_t i = 0; i < n; ++i)
+    for (matx_int_t i = 0; i < n; ++i)
         (*out)->data[i] = start + step * (matx_double) i;
     return MATX_OK;
 }
@@ -1305,7 +1305,7 @@ matx_status_t matx_vec_d_i8_linspace(const matx_alloc_t* alloc,
 matx_status_t matx_vec_d_i8_logspace(const matx_alloc_t* alloc,
                                      matx_double start,
                                      matx_double end,
-                                     matx_int64_t n,
+                                     matx_int_t n,
                                      matx_vec_d_i8_t* out)
 {
     if (!alloc || !out || n <= 0) {
@@ -1315,7 +1315,7 @@ matx_status_t matx_vec_d_i8_logspace(const matx_alloc_t* alloc,
     matx_status_t st = matx_vec_d_i8_linspace(alloc, start, end, n, out);
     if (st != MATX_OK)
         return st;
-    for (matx_int64_t i = 0; i < n; ++i)
+    for (matx_int_t i = 0; i < n; ++i)
         (*out)->data[i] = pow(10.0, (*out)->data[i]);
     return MATX_OK;
 }
@@ -1339,7 +1339,7 @@ matx_status_t matx_vec_d_i8_##NAME(const matx_alloc_t* alloc,                \
     matx_status_t st = matx_vec_d_i8_create(alloc, out, NULL, a->n);         \
     if (st != MATX_OK)                                                       \
         return st;                                                           \
-    for (matx_int64_t i = 0; i < a->n; ++i)                                  \
+    for (matx_int_t i = 0; i < a->n; ++i)                                  \
         (*out)->data[i] = (a->data[i * a->stride] OP                        \
                            b->data[i * b->stride]) ? 1.0 : 0.0;             \
     return MATX_OK;                                                          \
@@ -1361,7 +1361,7 @@ matx_status_t matx_vec_z_i8_##NAME(const matx_alloc_t* alloc,                \
     matx_status_t st = matx_vec_d_i8_create(alloc, out, NULL, a->n);         \
     if (st != MATX_OK)                                                       \
         return st;                                                           \
-    for (matx_int64_t i = 0; i < a->n; ++i) {                                \
+    for (matx_int_t i = 0; i < a->n; ++i) {                                \
         matx_double mag_a = a->data[i * a->stride].real                      \
                           * a->data[i * a->stride].real                      \
                           + a->data[i * a->stride].imag                      \

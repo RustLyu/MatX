@@ -89,11 +89,11 @@ static double dense_backward_error(const matx_dense_d_i8_t A, const double* b,
                                    const double* x, double* residual)
 {
     long double worst = 0;
-    for (matx_int64_t i = 0; i < A->nrows; ++i) {
+    for (matx_int_t i = 0; i < A->nrows; ++i) {
         long double r = b[i], scale = fabsl(r);
-        const matx_int64_t step = A->layout == MATX_COL_MAJOR ? A->stride : 1;
+        const matx_int_t step = A->layout == MATX_COL_MAJOR ? A->stride : 1;
         const double* row = A->data + (A->layout == MATX_COL_MAJOR ? i : i * A->stride);
-        for (matx_int64_t j = 0; j < A->ncols; ++j) {
+        for (matx_int_t j = 0; j < A->ncols; ++j) {
             long double term = (long double)row[j * step] * x[j];
             r -= term;
             scale += fabsl(term);
@@ -768,7 +768,7 @@ matx_status_t matx_pinv_dense_z_i8(const matx_dense_linsolve_t* ls,
 matx_status_t matx_rank_dense_d_i8(const matx_dense_linsolve_t* ls,
                                     const matx_dense_d_i8_t A,
                                     matx_double tol,
-                                    matx_int64_t* rank)
+                                    matx_int_t* rank)
 {
     if (!ls || !A || !rank) {
         MATX_ERROR("%s: invalid argument", __func__);
@@ -784,7 +784,7 @@ matx_status_t matx_rank_dense_d_i8(const matx_dense_linsolve_t* ls,
 matx_status_t matx_rank_dense_z_i8(const matx_dense_linsolve_t* ls,
                                     const matx_dense_z_i8_t A,
                                     matx_double tol,
-                                    matx_int64_t* rank)
+                                    matx_int_t* rank)
 {
     if (!ls || !A || !rank) {
         MATX_ERROR("%s: invalid argument", __func__);

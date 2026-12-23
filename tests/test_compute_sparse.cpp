@@ -13,9 +13,9 @@ extern "C" {
 }
 
 static size_t spmm_test_offset(matx_layout_t layout,
-                               matx_int64_t stride,
-                               matx_int64_t row,
-                               matx_int64_t col)
+                               matx_int_t stride,
+                               matx_int_t row,
+                               matx_int_t col)
 {
     return layout == MATX_COL_MAJOR
                ? (size_t) row + (size_t) col * (size_t) stride
@@ -26,12 +26,12 @@ static size_t spmm_test_offset(matx_layout_t layout,
 TEST(compute_sparse, spmv_csc_d_i8_4x4)
 {
     matx_alloc_t a = matx_alloc_default();
-    matx_int64_t I[16] = {0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3}; // 行索引
-    matx_int64_t J[16] = {0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3}; // 列索引
+    matx_int_t I[16] = {0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3}; // 行索引
+    matx_int_t J[16] = {0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3}; // 列索引
     matx_double values[16];
-    for (matx_int64_t i = 0; i < 16; ++i)
+    for (matx_int_t i = 0; i < 16; ++i)
         values[i] = (i % 4 == i / 4) ? 2.0 : 0.5;
-    matx_int64_t nnz = 16;
+    matx_int_t nnz = 16;
     // 构造 COO 矩阵
     matx_coo_d_i8_t A = NULL;
     matx_coo_sparse_d_i8_create(&a, &A, 4, 4, nnz, I, J, values);
@@ -66,11 +66,11 @@ TEST(compute_sparse, spmv_csc_d_i8_4x4)
 //    size_t nrows, ncols;
 //    infile >> nrows >> ncols;
 //
-//    std::vector<matx_int64_t> rows;
-//    std::vector<matx_int64_t> cols;
+//    std::vector<matx_int_t> rows;
+//    std::vector<matx_int_t> cols;
 //    std::vector<matx_double> vals;
 //
-//    matx_int64_t r, c;
+//    matx_int_t r, c;
 //    double v;
 //    while (infile >> r >> c >> v) {
 //        rows.push_back(r);
@@ -86,7 +86,7 @@ TEST(compute_sparse, spmv_csc_d_i8_4x4)
 //    matx_coo_d_i8_t A = {
 //        .nrows = 12,
 //        .ncols = 12,
-//        .nnz = (matx_int64_t)vals.size(),
+//        .nnz = (matx_int_t)vals.size(),
 //        .rows = rows.data(),
 //        .columns = cols.data(),
 //        .values = vals.data(),
@@ -129,13 +129,13 @@ TEST(compute_sparse, spmv_csc_z_i8_4x4)
     const int rows = 4, cols = 4;
     const int nnz = 16;
 
-    matx_int64_t coo_rows[16];
-    matx_int64_t coo_cols[16];
+    matx_int_t coo_rows[16];
+    matx_int_t coo_cols[16];
     matx_complex_d_t coo_values[16];
 
-    for (matx_int64_t i = 0; i < nnz; ++i) {
-        matx_int64_t row = i % 4;
-        matx_int64_t col = i / 4;
+    for (matx_int_t i = 0; i < nnz; ++i) {
+        matx_int_t row = i % 4;
+        matx_int_t col = i / 4;
 
         coo_rows[i] = row;
         coo_cols[i] = col;
@@ -182,13 +182,13 @@ TEST(compute_sparse, spmv_csc_z_i8_4x4)
 TEST(compute_sparse, spmm_csc_d_i8_4x4)
 {
     matx_alloc_t a = matx_alloc_default();
-    matx_int64_t I[16] = {0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3};
-    matx_int64_t J[16] = {0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3};
+    matx_int_t I[16] = {0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3};
+    matx_int_t J[16] = {0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3};
     matx_double values[16];
     for (int i = 0; i < 16; ++i)
         values[i] = (i % 4 == i / 4) ? 1.0 : 0.0;
     //matx_csc_d_i8_t A = {4, 4, 16, col_ptr, row_ind, values};
-    matx_int64_t nnz = 16;
+    matx_int_t nnz = 16;
     matx_coo_d_i8_t A = NULL;
     matx_coo_sparse_d_i8_create(&a, &A, 4, 4, nnz, I, J, values);
     matx_dense_d_i8_t B = NULL, C = NULL;
@@ -213,10 +213,10 @@ TEST(compute_sparse, spmm_csc_d_i8_4x4)
 TEST(compute_sparse, spmm_csc_z_i8_4x4)
 {
     matx_alloc_t a = matx_alloc_default();
-    matx_int64_t nnz = 4;
+    matx_int_t nnz = 4;
 
-    matx_int64_t rows[16] = {0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3};
-    matx_int64_t cols[16] = {0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3};
+    matx_int_t rows[16] = {0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3};
+    matx_int_t cols[16] = {0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3};
 
     matx_complex_d_t values[16];
     for (int i = 0; i < 16; ++i) {
@@ -251,13 +251,13 @@ TEST(compute_sparse, spmm_csc_z_i8_4x4)
 
 TEST(compute_sparse, spmm_coo_d_i8_multi_rhs_layouts)
 {
-    matx_int64_t rows[] = {0, 0, 1, 1, 2, 2};
-    matx_int64_t cols[] = {0, 2, 1, 3, 0, 3};
+    matx_int_t rows[] = {0, 0, 1, 1, 2, 2};
+    matx_int_t cols[] = {0, 2, 1, 3, 0, 3};
     matx_double values[] = {1.5, -0.5, 2.0, 0.25, -1.0, 0.75};
-    constexpr matx_int64_t m = 3;
-    constexpr matx_int64_t k = 4;
-    constexpr matx_int64_t rhs = 7;
-    constexpr matx_int64_t nnz = 6;
+    constexpr matx_int_t m = 3;
+    constexpr matx_int_t k = 4;
+    constexpr matx_int_t rhs = 7;
+    constexpr matx_int_t nnz = 6;
     const matx_layout_t layouts[] = {MATX_COL_MAJOR, MATX_ROW_MAJOR};
     const matx_double alpha = 1.25;
     const matx_double beta = -0.5;
@@ -273,14 +273,14 @@ TEST(compute_sparse, spmm_coo_d_i8_multi_rhs_layouts)
         ASSERT_EQ(matx_dense_d_i8_create(&alloc, &C, layout, m, rhs, NULL), MATX_OK);
         std::vector<matx_double> initial_c((size_t) m * (size_t) rhs);
         std::vector<matx_double> expected((size_t) m * (size_t) rhs);
-        for (matx_int64_t row = 0; row < k; ++row) {
-            for (matx_int64_t col = 0; col < rhs; ++col) {
+        for (matx_int_t row = 0; row < k; ++row) {
+            for (matx_int_t col = 0; col < rhs; ++col) {
                 B->data[spmm_test_offset(layout, B->stride, row, col)]
                     = 0.5 * (double) (row + 1) - 0.125 * (double) col;
             }
         }
-        for (matx_int64_t row = 0; row < m; ++row) {
-            for (matx_int64_t col = 0; col < rhs; ++col) {
+        for (matx_int_t row = 0; row < m; ++row) {
+            for (matx_int_t col = 0; col < rhs; ++col) {
                 const size_t flat = (size_t) row * (size_t) rhs + (size_t) col;
                 const matx_double value = 0.15 * (double) (row + 1) + 0.03 * (double) col;
                 initial_c[flat] = value;
@@ -288,10 +288,10 @@ TEST(compute_sparse, spmm_coo_d_i8_multi_rhs_layouts)
             }
         }
 
-        for (matx_int64_t row = 0; row < m; ++row) {
-            for (matx_int64_t col = 0; col < rhs; ++col) {
+        for (matx_int_t row = 0; row < m; ++row) {
+            for (matx_int_t col = 0; col < rhs; ++col) {
                 matx_double sum = 0.0;
-                for (matx_int64_t entry = 0; entry < nnz; ++entry) {
+                for (matx_int_t entry = 0; entry < nnz; ++entry) {
                     if (rows[entry] == row) {
                         sum += values[entry]
                                * B->data[spmm_test_offset(layout, B->stride, cols[entry], col)];
@@ -303,8 +303,8 @@ TEST(compute_sparse, spmm_coo_d_i8_multi_rhs_layouts)
         }
 
         ASSERT_EQ(matx_spmm_coo_d_i8(&backend, alpha, A, B, beta, C), MATX_OK);
-        for (matx_int64_t row = 0; row < m; ++row) {
-            for (matx_int64_t col = 0; col < rhs; ++col) {
+        for (matx_int_t row = 0; row < m; ++row) {
+            for (matx_int_t col = 0; col < rhs; ++col) {
                 const size_t flat = (size_t) row * (size_t) rhs + (size_t) col;
                 EXPECT_NEAR(C->data[spmm_test_offset(layout, C->stride, row, col)],
                             expected[flat], 1e-12);
@@ -320,14 +320,14 @@ TEST(compute_sparse, spmm_coo_d_i8_multi_rhs_layouts)
 
 TEST(compute_sparse, spmm_coo_z_i8_multi_rhs_layouts)
 {
-    matx_int64_t rows[] = {0, 0, 1, 1, 2, 2};
-    matx_int64_t cols[] = {0, 2, 1, 3, 0, 3};
+    matx_int_t rows[] = {0, 0, 1, 1, 2, 2};
+    matx_int_t cols[] = {0, 2, 1, 3, 0, 3};
     matx_complex_d_t values[] = {
         {1.0, 0.5}, {-0.5, 1.25}, {2.0, -0.25}, {0.25, 0.75}, {-1.0, 0.2}, {0.75, -0.5}};
-    constexpr matx_int64_t m = 3;
-    constexpr matx_int64_t k = 4;
-    constexpr matx_int64_t rhs = 7;
-    constexpr matx_int64_t nnz = 6;
+    constexpr matx_int_t m = 3;
+    constexpr matx_int_t k = 4;
+    constexpr matx_int_t rhs = 7;
+    constexpr matx_int_t nnz = 6;
     const matx_layout_t layouts[] = {MATX_COL_MAJOR, MATX_ROW_MAJOR};
     const std::complex<double> alpha(0.75, -0.25);
     const std::complex<double> beta(-0.5, 0.3);
@@ -343,8 +343,8 @@ TEST(compute_sparse, spmm_coo_z_i8_multi_rhs_layouts)
         ASSERT_EQ(matx_dense_z_i8_create(&alloc, &C, layout, m, rhs, NULL), MATX_OK);
         std::vector<std::complex<double>> initial_c((size_t) m * (size_t) rhs);
         std::vector<std::complex<double>> expected((size_t) m * (size_t) rhs);
-        for (matx_int64_t row = 0; row < k; ++row) {
-            for (matx_int64_t col = 0; col < rhs; ++col) {
+        for (matx_int_t row = 0; row < k; ++row) {
+            for (matx_int_t col = 0; col < rhs; ++col) {
                 const std::complex<double> value(0.2 * (double) (row + 1),
                                                  -0.15 * (double) (col + 1));
                 auto& target = B->data[spmm_test_offset(layout, B->stride, row, col)];
@@ -352,8 +352,8 @@ TEST(compute_sparse, spmm_coo_z_i8_multi_rhs_layouts)
                 target.imag = value.imag();
             }
         }
-        for (matx_int64_t row = 0; row < m; ++row) {
-            for (matx_int64_t col = 0; col < rhs; ++col) {
+        for (matx_int_t row = 0; row < m; ++row) {
+            for (matx_int_t col = 0; col < rhs; ++col) {
                 const size_t flat = (size_t) row * (size_t) rhs + (size_t) col;
                 const std::complex<double> value(0.1 * (double) (row + col + 1),
                                                  -0.05 * (double) (2 * row + col));
@@ -364,10 +364,10 @@ TEST(compute_sparse, spmm_coo_z_i8_multi_rhs_layouts)
             }
         }
 
-        for (matx_int64_t row = 0; row < m; ++row) {
-            for (matx_int64_t col = 0; col < rhs; ++col) {
+        for (matx_int_t row = 0; row < m; ++row) {
+            for (matx_int_t col = 0; col < rhs; ++col) {
                 std::complex<double> sum(0.0, 0.0);
-                for (matx_int64_t entry = 0; entry < nnz; ++entry) {
+                for (matx_int_t entry = 0; entry < nnz; ++entry) {
                     if (rows[entry] == row) {
                         const auto& a_value = values[entry];
                         const auto& b_value
@@ -384,8 +384,8 @@ TEST(compute_sparse, spmm_coo_z_i8_multi_rhs_layouts)
         const matx_complex_d_t matx_alpha = {alpha.real(), alpha.imag()};
         const matx_complex_d_t matx_beta = {beta.real(), beta.imag()};
         ASSERT_EQ(matx_spmm_coo_z_i8(&backend, matx_alpha, A, B, matx_beta, C), MATX_OK);
-        for (matx_int64_t row = 0; row < m; ++row) {
-            for (matx_int64_t col = 0; col < rhs; ++col) {
+        for (matx_int_t row = 0; row < m; ++row) {
+            for (matx_int_t col = 0; col < rhs; ++col) {
                 const size_t flat = (size_t) row * (size_t) rhs + (size_t) col;
                 const auto& actual = C->data[spmm_test_offset(layout, C->stride, row, col)];
                 EXPECT_NEAR(actual.real, expected[flat].real(), 1e-12);
@@ -402,12 +402,12 @@ TEST(compute_sparse, spmm_coo_z_i8_multi_rhs_layouts)
 
 TEST(compute_sparse, spmm_coo_d_i8_column_major_alias_multi_rhs)
 {
-    matx_int64_t rows[] = {0, 1, 2, 0};
-    matx_int64_t cols[] = {0, 1, 2, 2};
+    matx_int_t rows[] = {0, 1, 2, 0};
+    matx_int_t cols[] = {0, 1, 2, 2};
     matx_double values[] = {1.5, 2.0, -0.5, 0.25};
-    constexpr matx_int64_t n = 3;
-    constexpr matx_int64_t rhs = 7;
-    constexpr matx_int64_t nnz = 4;
+    constexpr matx_int_t n = 3;
+    constexpr matx_int_t rhs = 7;
+    constexpr matx_int_t nnz = 4;
     const matx_double alpha = 1.5;
     const matx_double beta = -0.25;
 
@@ -418,18 +418,18 @@ TEST(compute_sparse, spmm_coo_d_i8_column_major_alias_multi_rhs)
     ASSERT_EQ(matx_dense_d_i8_create(&alloc, &B, MATX_COL_MAJOR, n, rhs, NULL), MATX_OK);
     std::vector<matx_double> original((size_t) n * (size_t) rhs);
     std::vector<matx_double> expected((size_t) n * (size_t) rhs);
-    for (matx_int64_t row = 0; row < n; ++row) {
-        for (matx_int64_t col = 0; col < rhs; ++col) {
+    for (matx_int_t row = 0; row < n; ++row) {
+        for (matx_int_t col = 0; col < rhs; ++col) {
             const size_t flat = (size_t) row * (size_t) rhs + (size_t) col;
             const matx_double value = 0.2 * (double) (row + 1) + 0.05 * (double) col;
             original[flat] = value;
             B->data[spmm_test_offset(MATX_COL_MAJOR, B->stride, row, col)] = value;
         }
     }
-    for (matx_int64_t row = 0; row < n; ++row) {
-        for (matx_int64_t col = 0; col < rhs; ++col) {
+    for (matx_int_t row = 0; row < n; ++row) {
+        for (matx_int_t col = 0; col < rhs; ++col) {
             matx_double sum = 0.0;
-            for (matx_int64_t entry = 0; entry < nnz; ++entry) {
+            for (matx_int_t entry = 0; entry < nnz; ++entry) {
                 if (rows[entry] == row) {
                     sum += values[entry]
                            * original[(size_t) cols[entry] * (size_t) rhs + (size_t) col];
@@ -442,8 +442,8 @@ TEST(compute_sparse, spmm_coo_d_i8_column_major_alias_multi_rhs)
 
     auto backend = matx_sparse_default();
     ASSERT_EQ(matx_spmm_coo_d_i8(&backend, alpha, A, B, beta, B), MATX_OK);
-    for (matx_int64_t row = 0; row < n; ++row) {
-        for (matx_int64_t col = 0; col < rhs; ++col) {
+    for (matx_int_t row = 0; row < n; ++row) {
+        for (matx_int_t col = 0; col < rhs; ++col) {
             const size_t flat = (size_t) row * (size_t) rhs + (size_t) col;
             EXPECT_NEAR(B->data[spmm_test_offset(MATX_COL_MAJOR, B->stride, row, col)],
                         expected[flat], 1e-12);
@@ -458,18 +458,18 @@ TEST(compute_sparse, dsp2md_coo_d_i8_4x4)
 {
     matx_alloc_t a = matx_alloc_default();
 
-    matx_int64_t I_A[16] = {0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3};
-    matx_int64_t J_A[16] = {0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3};
+    matx_int_t I_A[16] = {0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3};
+    matx_int_t J_A[16] = {0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3};
     matx_double values_A[16];
     for (int i = 0; i < 16; ++i) {
         values_A[i] = (i % 4 == i / 4) ? 1.0 : 0.0;
     }
-    matx_int64_t nnz = 16;
+    matx_int_t nnz = 16;
     matx_coo_d_i8_t A = NULL;
     matx_coo_sparse_d_i8_create(&a, &A, 4, 4, nnz, I_A, J_A, values_A);
 
-    matx_int64_t I_B[16] = {0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3};
-    matx_int64_t J_B[16] = {0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3};
+    matx_int_t I_B[16] = {0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3};
+    matx_int_t J_B[16] = {0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3};
     matx_double values_B[16];
     for (int i = 0; i < 16; ++i) {
         values_B[i] = (i % 4 == i / 4) ? 2.0 : 0.5;
@@ -499,14 +499,14 @@ TEST(compute_sparse, dsp2md_coo_d_i8_4x4)
 TEST(compute_sparse, transpose_coo_d_i8_2x2)
 {
     matx_alloc_t a = matx_alloc_default();
-    matx_int64_t I_A[16] = {0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3};
-    matx_int64_t J_A[16] = {0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3};
+    matx_int_t I_A[16] = {0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3};
+    matx_int_t J_A[16] = {0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3};
     matx_double values_A[16];
     for (int i = 0; i < 16; ++i) {
         values_A[i] = i;
     }
     matx_coo_d_i8_t A = NULL;
-    matx_int64_t nnz = 16;
+    matx_int_t nnz = 16;
     matx_coo_sparse_d_i8_create(&a, &A, 4, 4, nnz, I_A, J_A, values_A);
     matx_coo_d_i8_t B = NULL;
     matx_coo_sparse_d_i8_create(&a, &B, 4, 4, 16, NULL, NULL, NULL);
@@ -520,10 +520,10 @@ TEST(compute_sparse, transpose_coo_d_i8_2x2)
 TEST(compute_sparse, conj_z_i8_4x4)
 {
     matx_alloc_t a = matx_alloc_default();
-    matx_int64_t nnz = 16;
+    matx_int_t nnz = 16;
 
-    matx_int64_t rows[16] = {0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3};
-    matx_int64_t cols[16] = {0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3};
+    matx_int_t rows[16] = {0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3};
+    matx_int_t cols[16] = {0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3};
 
     matx_complex_d_t values[16];
     for (int i = 0; i < 16; ++i) {
@@ -555,7 +555,7 @@ TEST(compute_sparse, norm1_mat_coo_d_i8)
 {
     // A = [[1, 2], [3, 4]] => max column sum = 6, max row sum = 7.
     matx_alloc_t a = matx_alloc_default();
-    matx_int64_t rows[4] = {0, 0, 1, 1}, cols[4] = {0, 1, 0, 1};
+    matx_int_t rows[4] = {0, 0, 1, 1}, cols[4] = {0, 1, 0, 1};
     matx_double vals[4] = {1.0, 2.0, 3.0, 4.0};
     matx_coo_d_i8_t A = NULL;
     ASSERT_EQ(matx_coo_sparse_d_i8_create(&a, &A, 2, 2, 4, rows, cols, vals), MATX_OK);
@@ -576,7 +576,7 @@ TEST(compute_sparse, norminf_mat_coo_d_i8)
 {
     // A = [[1, 2], [3, 4]] => max row sum = 7.
     matx_alloc_t a = matx_alloc_default();
-    matx_int64_t rows[4] = {0, 0, 1, 1}, cols[4] = {0, 1, 0, 1};
+    matx_int_t rows[4] = {0, 0, 1, 1}, cols[4] = {0, 1, 0, 1};
     matx_double vals[4] = {1.0, 2.0, 3.0, 4.0};
     matx_coo_d_i8_t A = NULL;
     ASSERT_EQ(matx_coo_sparse_d_i8_create(&a, &A, 2, 2, 4, rows, cols, vals), MATX_OK);
@@ -597,7 +597,7 @@ TEST(compute_sparse, normfro_mat_coo_d_i8)
 {
     // A = diag(3, 4) => Frobenius = sqrt(9+16) = 5
     matx_alloc_t a = matx_alloc_default();
-    matx_int64_t rows[2] = {0, 1}, cols[2] = {0, 1};
+    matx_int_t rows[2] = {0, 1}, cols[2] = {0, 1};
     matx_double vals[2] = {3.0, 4.0};
     matx_coo_d_i8_t A = NULL;
     ASSERT_EQ(matx_coo_sparse_d_i8_create(&a, &A, 2, 2, 2, rows, cols, vals), MATX_OK);
@@ -618,7 +618,7 @@ TEST(compute_sparse, spadd_coo_d_i8)
 {
     // A = diag(1,2), B = diag(3,4), C = 2*A + 1*B = diag(5,8)
     matx_alloc_t a = matx_alloc_default();
-    matx_int64_t rows[2] = {0, 1}, cols[2] = {0, 1};
+    matx_int_t rows[2] = {0, 1}, cols[2] = {0, 1};
     matx_double valsA[2] = {1.0, 2.0}, valsB[2] = {3.0, 4.0};
     matx_coo_d_i8_t A = NULL, B = NULL, C = NULL;
     ASSERT_EQ(matx_coo_sparse_d_i8_create(&a, &A, 2, 2, 2, rows, cols, valsA), MATX_OK);
@@ -658,8 +658,8 @@ TEST(compute_sparse, spadd_coo_d_i8)
 TEST(compute_sparse, spnnz_rows_cols_coo_d_i8)
 {
     matx_alloc_t a = matx_alloc_default();
-    matx_int64_t rows[6] = {0, 0, 1, 1, 2, 2};
-    matx_int64_t cols[6] = {0, 1, 1, 2, 0, 2};
+    matx_int_t rows[6] = {0, 0, 1, 1, 2, 2};
+    matx_int_t cols[6] = {0, 1, 1, 2, 0, 2};
     matx_double vals[6] = {1, 2, 3, 4, 5, 6};
     matx_coo_d_i8_t A = NULL;
     ASSERT_EQ(matx_coo_sparse_d_i8_create(&a, &A, 3, 3, 6, rows, cols, vals), MATX_OK);
@@ -701,8 +701,8 @@ TEST(compute_sparse, spnnz_rows_cols_coo_d_i8)
 TEST(compute_sparse, spnnz_rows_cols_coo_z_i8)
 {
     matx_alloc_t a = matx_alloc_default();
-    matx_int64_t r[4] = {0, 0, 1, 2};
-    matx_int64_t c[4] = {0, 1, 1, 2};
+    matx_int_t r[4] = {0, 0, 1, 2};
+    matx_int_t c[4] = {0, 1, 1, 2};
     matx_complex_d_t v[4] = {{1, 0}, {2, 0}, {3, 0}, {4, 0}};
     matx_coo_z_i8_t A = NULL;
     ASSERT_EQ(matx_coo_sparse_z_i8_create(&a, &A, 3, 3, 4, r, c, v), MATX_OK);
@@ -738,7 +738,7 @@ TEST(compute_sparse, spnnz_rows_cols_coo_z_i8)
 TEST(compute_sparse, sprowsums_spcolsums_coo_d_i8)
 {
     matx_alloc_t a = matx_alloc_default();
-    matx_int64_t rows[2] = {0, 1}, cols[2] = {0, 1};
+    matx_int_t rows[2] = {0, 1}, cols[2] = {0, 1};
     matx_double vals[2] = {3.0, 4.0};
     matx_coo_d_i8_t A = NULL;
     ASSERT_EQ(matx_coo_sparse_d_i8_create(&a, &A, 2, 2, 2, rows, cols, vals), MATX_OK);
@@ -770,7 +770,7 @@ TEST(compute_sparse, sprowsums_spcolsums_coo_d_i8)
 TEST(compute_sparse, sprowsums_spcolsums_coo_z_i8)
 {
     matx_alloc_t a = matx_alloc_default();
-    matx_int64_t r[2] = {0, 1}, c[2] = {0, 1};
+    matx_int_t r[2] = {0, 1}, c[2] = {0, 1};
     matx_complex_d_t v[2] = {{3, 4}, {5, 6}};
     matx_coo_z_i8_t A = NULL;
     ASSERT_EQ(matx_coo_sparse_z_i8_create(&a, &A, 2, 2, 2, r, c, v), MATX_OK);
@@ -806,7 +806,7 @@ TEST(compute_sparse, sprowsums_spcolsums_coo_z_i8)
 TEST(compute_sparse, spdiag_coo_d_i8_main_diag)
 {
     matx_alloc_t a = matx_alloc_default();
-    matx_int64_t rows[3] = {0, 1, 2}, cols[3] = {0, 1, 2};
+    matx_int_t rows[3] = {0, 1, 2}, cols[3] = {0, 1, 2};
     matx_double vals[3] = {10.0, 20.0, 30.0};
     matx_coo_d_i8_t A = NULL;
     ASSERT_EQ(matx_coo_sparse_d_i8_create(&a, &A, 3, 3, 3, rows, cols, vals), MATX_OK);
@@ -833,7 +833,7 @@ TEST(compute_sparse, spdiag_coo_d_i8_off_diag)
     // offset=-1: need row-col=-1, i.e. (0,1),(1,2) for 3x3
     // matrix with entries at (0,1)=100, (1,2)=200
     matx_alloc_t a = matx_alloc_default();
-    matx_int64_t rows[2] = {0, 1}, cols[2] = {1, 2};
+    matx_int_t rows[2] = {0, 1}, cols[2] = {1, 2};
     matx_double vals[2] = {100.0, 200.0};
     matx_coo_d_i8_t A = NULL;
     ASSERT_EQ(matx_coo_sparse_d_i8_create(&a, &A, 3, 3, 2, rows, cols, vals), MATX_OK);
@@ -858,8 +858,8 @@ TEST(compute_sparse, spdiag_coo_z_i8_main_diag)
 {
     matx_alloc_t a = matx_alloc_default();
 
-    matx_int64_t rows[3] = {0, 1, 2};
-    matx_int64_t cols[3] = {0, 1, 2};
+    matx_int_t rows[3] = {0, 1, 2};
+    matx_int_t cols[3] = {0, 1, 2};
 
     matx_complex_d_t vals[3] = {{10.0, 1.0}, {20.0, 2.0}, {30.0, 3.0}};
 
@@ -902,8 +902,8 @@ TEST(compute_sparse, spdiag_coo_z_i8_off_diag)
 
     matx_alloc_t a = matx_alloc_default();
 
-    matx_int64_t rows[2] = {0, 1};
-    matx_int64_t cols[2] = {1, 2};
+    matx_int_t rows[2] = {0, 1};
+    matx_int_t cols[2] = {1, 2};
 
     matx_complex_d_t vals[2] = {{100.0, 10.0}, {200.0, 20.0}};
 
@@ -937,7 +937,7 @@ TEST(compute_sparse, spdiag_coo_z_i8_off_diag)
 TEST(compute_sparse, scale_rows_coo_d_i8)
 {
     matx_alloc_t a = matx_alloc_default();
-    matx_int64_t rows[2] = {0, 1}, cols[2] = {0, 1};
+    matx_int_t rows[2] = {0, 1}, cols[2] = {0, 1};
     matx_double vals[2] = {1.0, 2.0};
     matx_coo_d_i8_t A = NULL;
     ASSERT_EQ(matx_coo_sparse_d_i8_create(&a, &A, 2, 2, 2, rows, cols, vals), MATX_OK);
@@ -961,7 +961,7 @@ TEST(compute_sparse, scale_rows_coo_d_i8)
 TEST(compute_sparse, scale_cols_coo_d_i8)
 {
     matx_alloc_t a = matx_alloc_default();
-    matx_int64_t rows[2] = {0, 1}, cols[2] = {0, 1};
+    matx_int_t rows[2] = {0, 1}, cols[2] = {0, 1};
     matx_double vals[2] = {1.0, 2.0};
     matx_coo_d_i8_t A = NULL;
     ASSERT_EQ(matx_coo_sparse_d_i8_create(&a, &A, 2, 2, 2, rows, cols, vals), MATX_OK);
@@ -985,7 +985,7 @@ TEST(compute_sparse, scale_cols_coo_d_i8)
 TEST(compute_sparse, scale_rows_coo_z_i8)
 {
     matx_alloc_t a = matx_alloc_default();
-    matx_int64_t r[2] = {0, 1}, c[2] = {0, 1};
+    matx_int_t r[2] = {0, 1}, c[2] = {0, 1};
     matx_complex_d_t v[2] = {{1, 0}, {2, 0}};
     matx_coo_z_i8_t A = NULL;
     ASSERT_EQ(matx_coo_sparse_z_i8_create(&a, &A, 2, 2, 2, r, c, v), MATX_OK);
@@ -1013,7 +1013,7 @@ TEST(compute_sparse, scale_rows_coo_z_i8)
 TEST(compute_sparse, scale_cols_coo_z_i8)
 {
     matx_alloc_t a = matx_alloc_default();
-    matx_int64_t r[2] = {0, 1}, c[2] = {0, 1};
+    matx_int_t r[2] = {0, 1}, c[2] = {0, 1};
     matx_complex_d_t v[2] = {{1, 0}, {2, 0}};
     matx_coo_z_i8_t A = NULL;
     ASSERT_EQ(matx_coo_sparse_z_i8_create(&a, &A, 2, 2, 2, r, c, v), MATX_OK);
@@ -1041,8 +1041,8 @@ TEST(compute_sparse, scale_cols_coo_z_i8)
 TEST(compute_sparse, zsp2md_coo_z_i8_4x4)
 {
     matx_alloc_t a = matx_alloc_default();
-    matx_int64_t I_A[16] = {0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3};
-    matx_int64_t J_A[16] = {0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3};
+    matx_int_t I_A[16] = {0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3};
+    matx_int_t J_A[16] = {0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3};
     matx_complex_d_t values_A[16];
     for (int i = 0; i < 16; ++i) {
         values_A[i].real = (i % 4 == i / 4) ? 1.0 : 0.0;
@@ -1051,8 +1051,8 @@ TEST(compute_sparse, zsp2md_coo_z_i8_4x4)
     matx_coo_z_i8_t A = NULL;
     matx_coo_sparse_z_i8_create(&a, &A, 4, 4, 16, I_A, J_A, values_A);
 
-    matx_int64_t I_B[16] = {0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3};
-    matx_int64_t J_B[16] = {0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3};
+    matx_int_t I_B[16] = {0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3};
+    matx_int_t J_B[16] = {0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3};
     matx_complex_d_t values_B[16];
     for (int i = 0; i < 16; ++i) {
         values_B[i].real = (i % 4 == i / 4) ? 2.0 : 0.5;
@@ -1092,13 +1092,13 @@ TEST(compute_sparse, zsp2md_coo_z_i8_4x4)
 TEST(compute_sparse, transpose_coo_z_i8_4x4)
 {
     matx_alloc_t a = matx_alloc_default();
-    constexpr matx_int64_t n = 5;
-    constexpr matx_int64_t nnz = n * n;
-    matx_int64_t I_A[nnz], J_A[nnz];
+    constexpr matx_int_t n = 5;
+    constexpr matx_int_t nnz = n * n;
+    matx_int_t I_A[nnz], J_A[nnz];
     matx_complex_d_t values_A[nnz];
-    for (matx_int64_t col = 0; col < n; ++col) {
-        for (matx_int64_t row = 0; row < n; ++row) {
-            const matx_int64_t i = row + col * n;
+    for (matx_int_t col = 0; col < n; ++col) {
+        for (matx_int_t row = 0; row < n; ++row) {
+            const matx_int_t i = row + col * n;
             I_A[i] = row;
             J_A[i] = col;
             values_A[i].real = (double) i;
@@ -1113,7 +1113,7 @@ TEST(compute_sparse, transpose_coo_z_i8_4x4)
     matx_status_t st = matx_transpose_coo_z_i8(&backend, A, B);
     ASSERT_EQ(st, MATX_OK);
     ASSERT_EQ(B->nnz, nnz);
-    for (matx_int64_t i = 0; i < B->nnz; ++i) {
+    for (matx_int_t i = 0; i < B->nnz; ++i) {
         ASSERT_TRUE(B->rows[i] >= 0 && B->rows[i] < n);
         ASSERT_TRUE(B->columns[i] >= 0 && B->columns[i] < n);
         const matx_complex_d_t expected
@@ -1129,7 +1129,7 @@ TEST(compute_sparse, transpose_coo_z_i8_4x4)
 TEST(compute_sparse, norm1_mat_coo_z_i8)
 {
     matx_alloc_t a = matx_alloc_default();
-    matx_int64_t rows[4] = {0, 0, 1, 1}, cols[4] = {0, 1, 0, 1};
+    matx_int_t rows[4] = {0, 0, 1, 1}, cols[4] = {0, 1, 0, 1};
     matx_complex_d_t vals[4] = {{3.0, 4.0}, {2.0, 0.0}, {1.0, 0.0}, {4.0, 0.0}};
     matx_coo_z_i8_t A = NULL;
     ASSERT_EQ(matx_coo_sparse_z_i8_create(&a, &A, 2, 2, 4, rows, cols, vals), MATX_OK);
@@ -1150,8 +1150,8 @@ TEST(compute_sparse, norms_mat_coo_d_i8_merge_duplicates)
 {
     // COO duplicates are summed before absolute values and norm reductions.
     matx_alloc_t a = matx_alloc_default();
-    matx_int64_t rows[5] = {0, 0, 0, 1, 1};
-    matx_int64_t cols[5] = {0, 0, 1, 0, 2};
+    matx_int_t rows[5] = {0, 0, 0, 1, 1};
+    matx_int_t cols[5] = {0, 0, 1, 0, 2};
     matx_double vals[5] = {3.0, -2.0, 4.0, -1.0, 5.0};
     matx_coo_d_i8_t A = NULL;
     ASSERT_EQ(matx_coo_sparse_d_i8_create(&a, &A, 2, 3, 5, rows, cols, vals), MATX_OK);
@@ -1170,7 +1170,7 @@ TEST(compute_sparse, norms_mat_coo_d_i8_merge_duplicates)
 TEST(compute_sparse, norminf_mat_coo_z_i8)
 {
     matx_alloc_t a = matx_alloc_default();
-    matx_int64_t rows[4] = {0, 0, 1, 1}, cols[4] = {0, 1, 0, 1};
+    matx_int_t rows[4] = {0, 0, 1, 1}, cols[4] = {0, 1, 0, 1};
     matx_complex_d_t vals[4] = {{3.0, 4.0}, {2.0, 0.0}, {1.0, 0.0}, {4.0, 0.0}};
     matx_coo_z_i8_t A = NULL;
     ASSERT_EQ(matx_coo_sparse_z_i8_create(&a, &A, 2, 2, 4, rows, cols, vals), MATX_OK);
@@ -1190,7 +1190,7 @@ TEST(compute_sparse, norminf_mat_coo_z_i8)
 TEST(compute_sparse, normfro_mat_coo_z_i8)
 {
     matx_alloc_t a = matx_alloc_default();
-    matx_int64_t rows[1] = {0}, cols[1] = {0};
+    matx_int_t rows[1] = {0}, cols[1] = {0};
     matx_complex_d_t vals[1] = {{3.0, 4.0}};
     matx_coo_z_i8_t A = NULL;
     ASSERT_EQ(matx_coo_sparse_z_i8_create(&a, &A, 2, 2, 1, rows, cols, vals), MATX_OK);
@@ -1210,8 +1210,8 @@ TEST(compute_sparse, normfro_mat_coo_z_i8)
 TEST(compute_sparse, norms_mat_coo_z_i8_merge_duplicates)
 {
     matx_alloc_t a = matx_alloc_default();
-    matx_int64_t rows[5] = {0, 0, 0, 1, 1};
-    matx_int64_t cols[5] = {0, 0, 1, 0, 2};
+    matx_int_t rows[5] = {0, 0, 0, 1, 1};
+    matx_int_t cols[5] = {0, 0, 1, 0, 2};
     matx_complex_d_t vals[5] = {
         {3.0, 4.0}, {-2.0, -3.0}, {4.0, 0.0}, {-1.0, 0.0}, {0.0, 5.0}};
     matx_coo_z_i8_t A = NULL;
@@ -1231,7 +1231,7 @@ TEST(compute_sparse, norms_mat_coo_z_i8_merge_duplicates)
 TEST(compute_sparse, spadd_coo_z_i8)
 {
     matx_alloc_t a = matx_alloc_default();
-    matx_int64_t rows[2] = {0, 1}, cols[2] = {0, 1};
+    matx_int_t rows[2] = {0, 1}, cols[2] = {0, 1};
     matx_complex_d_t valsA[2] = {{1.0, 2.0}, {2.0, 0.0}};
     matx_complex_d_t valsB[2] = {{3.0, 0.0}, {4.0, 0.0}};
     matx_coo_z_i8_t A = NULL, B = NULL, C = NULL;
@@ -1276,8 +1276,8 @@ TEST(compute_sparse, spadd_coo_z_i8)
 TEST(compute_sparse, spgemm_d_outer_product_fill_in)
 {
     auto alloc = matx_alloc_default();
-    matx_int64_t indices[9] = {0, 1, 2, 3, 4, 5, 6, 7, 8};
-    matx_int64_t zeros[9] = {};
+    matx_int_t indices[9] = {0, 1, 2, 3, 4, 5, 6, 7, 8};
+    matx_int_t zeros[9] = {};
     matx_double values[9];
     for (auto& v : values)
         v = 2.0;
@@ -1313,8 +1313,8 @@ TEST(compute_sparse, spgemm_d_outer_product_fill_in)
 TEST(compute_sparse, spgemm_z_outer_product_fill_in)
 {
     auto alloc = matx_alloc_default();
-    matx_int64_t indices[9] = {0, 1, 2, 3, 4, 5, 6, 7, 8};
-    matx_int64_t zeros[9] = {};
+    matx_int_t indices[9] = {0, 1, 2, 3, 4, 5, 6, 7, 8};
+    matx_int_t zeros[9] = {};
     matx_complex_d_t values[9];
     for (auto& v : values)
         v = matx_complex_d_t{1.0, 1.0};
@@ -1352,7 +1352,7 @@ TEST(compute_sparse, spgemm_cancellation_fits_one_slot)
 {
     auto alloc = matx_alloc_default();
     auto backend = matx_sparse_default();
-    matx_int64_t zeros[] = {0, 0, 0}, rows[] = {2, 0, 2}, cols[] = {1, 0, 1};
+    matx_int_t zeros[] = {0, 0, 0}, rows[] = {2, 0, 2}, cols[] = {1, 0, 1};
     matx_double av[] = {1, 3}, bv[] = {2, 4, -2};
     matx_coo_d_i8_t A = nullptr, B = nullptr, C = nullptr;
     ASSERT_EQ(matx_coo_sparse_d_i8_create(&alloc, &A, 1, 3, 2, zeros, rows, av), MATX_OK);
@@ -1372,15 +1372,15 @@ TEST(compute_sparse, spgemm_coo_d_i8_2x2)
 {
     matx_alloc_t a = matx_alloc_default();
     // A = [[2, 0], [0, 3]] — diagonal
-    matx_int64_t rowsA[2] = {0, 1};
-    matx_int64_t colsA[2] = {0, 1};
+    matx_int_t rowsA[2] = {0, 1};
+    matx_int_t colsA[2] = {0, 1};
     matx_double valsA[2] = {2.0, 3.0};
     matx_coo_d_i8_t A = NULL;
     matx_coo_sparse_d_i8_create(&a, &A, 2, 2, 2, rowsA, colsA, valsA);
 
     // B = [[1, 0], [0, 4]] — diagonal
-    matx_int64_t rowsB[2] = {0, 1};
-    matx_int64_t colsB[2] = {0, 1};
+    matx_int_t rowsB[2] = {0, 1};
+    matx_int_t colsB[2] = {0, 1};
     matx_double valsB[2] = {1.0, 4.0};
     matx_coo_d_i8_t B = NULL;
     matx_coo_sparse_d_i8_create(&a, &B, 2, 2, 2, rowsB, colsB, valsB);
@@ -1401,7 +1401,7 @@ TEST(compute_sparse, spgemm_coo_d_i8_2x2)
     ASSERT_EQ(st, MATX_OK);
     EXPECT_EQ(C->nnz, 2);
     bool found2 = false, found12 = false;
-    for (matx_int64_t i = 0; i < C->nnz; ++i) {
+    for (matx_int_t i = 0; i < C->nnz; ++i) {
         if (C->rows[i] == 0 && C->columns[i] == 0) {
             EXPECT_NEAR(C->values[i], 2.0, 1e-12);
             found2 = true;
@@ -1424,15 +1424,15 @@ TEST(compute_sparse, spgemm_coo_z_i8_2x2)
 {
     matx_alloc_t a = matx_alloc_default();
     // A = [[1+i, 0], [0, 2]] — diagonal complex
-    matx_int64_t rowsA[2] = {0, 1};
-    matx_int64_t colsA[2] = {0, 1};
+    matx_int_t rowsA[2] = {0, 1};
+    matx_int_t colsA[2] = {0, 1};
     matx_complex_d_t valsA[2] = {{1.0, 1.0}, {2.0, 0.0}};
     matx_coo_z_i8_t A = NULL;
     matx_coo_sparse_z_i8_create(&a, &A, 2, 2, 2, rowsA, colsA, valsA);
 
     // B = [[3, 0], [0, 1-i]] — diagonal complex
-    matx_int64_t rowsB[2] = {0, 1};
-    matx_int64_t colsB[2] = {0, 1};
+    matx_int_t rowsB[2] = {0, 1};
+    matx_int_t colsB[2] = {0, 1};
     matx_complex_d_t valsB[2] = {{3.0, 0.0}, {1.0, -1.0}};
     matx_coo_z_i8_t B = NULL;
     matx_coo_sparse_z_i8_create(&a, &B, 2, 2, 2, rowsB, colsB, valsB);
@@ -1454,7 +1454,7 @@ TEST(compute_sparse, spgemm_coo_z_i8_2x2)
     ASSERT_EQ(st, MATX_OK);
     EXPECT_EQ(C->nnz, 2);
     bool foundC00 = false, foundC11 = false;
-    for (matx_int64_t i = 0; i < C->nnz; ++i) {
+    for (matx_int_t i = 0; i < C->nnz; ++i) {
         if (C->rows[i] == 0 && C->columns[i] == 0) {
             EXPECT_NEAR(C->values[i].real, 3.0, 1e-12);
             EXPECT_NEAR(C->values[i].imag, 3.0, 1e-12);
@@ -1481,8 +1481,8 @@ TEST(compute_sparse, sptrsv_coo_d_i8_lower)
 {
     matx_alloc_t a = matx_alloc_default();
     // Lower triangular: L = [[2, 0], [1, 3]]
-    matx_int64_t rows[3] = {0, 1, 1};
-    matx_int64_t cols[3] = {0, 0, 1};
+    matx_int_t rows[3] = {0, 1, 1};
+    matx_int_t cols[3] = {0, 0, 1};
     matx_double vals[3] = {2.0, 1.0, 3.0};
     matx_coo_d_i8_t L = NULL;
     matx_coo_sparse_d_i8_create(&a, &L, 2, 2, 3, rows, cols, vals);
@@ -1517,8 +1517,8 @@ TEST(compute_sparse, sptrsv_coo_z_i8_lower)
 {
     matx_alloc_t a = matx_alloc_default();
     // Lower triangular: L = [[1+i, 0], [i, 2]]
-    matx_int64_t rows[3] = {0, 1, 1};
-    matx_int64_t cols[3] = {0, 0, 1};
+    matx_int_t rows[3] = {0, 1, 1};
+    matx_int_t cols[3] = {0, 0, 1};
     matx_complex_d_t vals[3] = {{1.0, 1.0}, {0.0, 1.0}, {2.0, 0.0}};
     matx_coo_z_i8_t L = NULL;
     matx_coo_sparse_z_i8_create(&a, &L, 2, 2, 3, rows, cols, vals);

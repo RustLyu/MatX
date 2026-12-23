@@ -10,11 +10,11 @@
 #define MATX_DEF_COO_CREATE(PREFIX, OPAQUE, SCA_TYPE)               \
 matx_status_t matx_coo_sparse_##PREFIX##_create(const matx_alloc_t* alloc,      \
                                                  matx_coo_##PREFIX##_t* out,     \
-                                                 matx_int64_t nrows,             \
-                                                 matx_int64_t ncols,             \
-                                                 matx_int64_t nnz,               \
-                                                 matx_int64_t* ap,               \
-                                                 matx_int64_t* ai,               \
+                                                 matx_int_t nrows,             \
+                                                 matx_int_t ncols,             \
+                                                 matx_int_t nnz,               \
+                                                 matx_int_t* ap,               \
+                                                 matx_int_t* ai,               \
                                                  SCA_TYPE* ax)                   \
 {                                                                               \
     if (!out || !alloc || !alloc->malloc_fn || !alloc->free_fn                 \
@@ -22,16 +22,16 @@ matx_status_t matx_coo_sparse_##PREFIX##_create(const matx_alloc_t* alloc,      
         MATX_ERROR("%s: invalid argument", __func__);                           \
         return MATX_ERR_INVALID_ARG;                                            \
     }                                                                           \
-    if ((uint64_t) nnz > SIZE_MAX / sizeof(matx_int64_t)                       \
+    if ((uint64_t) nnz > SIZE_MAX / sizeof(matx_int_t)                       \
         || (uint64_t) nnz > SIZE_MAX / sizeof(SCA_TYPE)) {                     \
         MATX_ERROR("%s: sparse size overflow", __func__);                      \
         return MATX_ERR_INVALID_ARG;                                            \
     }                                                                           \
-    const size_t index_bytes = (size_t) nnz * sizeof(matx_int64_t);             \
+    const size_t index_bytes = (size_t) nnz * sizeof(matx_int_t);             \
     const size_t value_bytes = (size_t) nnz * sizeof(SCA_TYPE);                 \
-    matx_int64_t* rows = (matx_int64_t*) matx_malloc(alloc,                      \
+    matx_int_t* rows = (matx_int_t*) matx_malloc(alloc,                      \
                                                       index_bytes);             \
-    matx_int64_t* cols = (matx_int64_t*) matx_malloc(alloc,                      \
+    matx_int_t* cols = (matx_int_t*) matx_malloc(alloc,                      \
                                                       index_bytes);             \
     SCA_TYPE* values_buf = (SCA_TYPE*) matx_malloc(alloc,                        \
                                                     value_bytes);               \
@@ -52,7 +52,7 @@ matx_status_t matx_coo_sparse_##PREFIX##_create(const matx_alloc_t* alloc,      
     if (ax != NULL) memcpy(values_buf, ax, value_bytes);                        \
     else memset(values_buf, 0, value_bytes);                                     \
     if (ap != NULL) {                                                           \
-        for (matx_int64_t i = 0; i < nnz; ++i) {                                \
+        for (matx_int_t i = 0; i < nnz; ++i) {                                \
             if (rows[i] < 0 || rows[i] >= nrows) {                              \
                 matx_free(alloc, rows);                                         \
                 matx_free(alloc, cols);                                         \
@@ -63,7 +63,7 @@ matx_status_t matx_coo_sparse_##PREFIX##_create(const matx_alloc_t* alloc,      
         }                                                                       \
     }                                                                           \
     if (ai != NULL) {                                                           \
-        for (matx_int64_t i = 0; i < nnz; ++i) {                                \
+        for (matx_int_t i = 0; i < nnz; ++i) {                                \
             if (cols[i] < 0 || cols[i] >= ncols) {                              \
                 matx_free(alloc, rows);                                         \
                 matx_free(alloc, cols);                                         \
@@ -115,32 +115,32 @@ matx_status_t matx_coo_##PREFIX##_dup(const matx_alloc_t* alloc,                
 #define MATX_DEF_CSC_CREATE(PREFIX, OPAQUE, SCA_TYPE)               \
 matx_status_t matx_csc_sparse_##PREFIX##_create(const matx_alloc_t* alloc,      \
                                                  matx_csc_##PREFIX##_t* out,     \
-                                                 matx_int64_t nrows,             \
-                                                 matx_int64_t ncols,             \
-                                                 matx_int64_t nnz)               \
+                                                 matx_int_t nrows,             \
+                                                 matx_int_t ncols,             \
+                                                 matx_int_t nnz)               \
 {                                                                               \
     if (!out || !alloc || !alloc->malloc_fn || !alloc->free_fn                 \
         || nrows <= 0 || ncols <= 0 || nnz <= 0                                \
-        || ncols == INT64_MAX) {                                                \
+        || ncols == MATX_INT_MAX) {                                                \
         MATX_ERROR("%s: invalid argument", __func__);                           \
         return MATX_ERR_INVALID_ARG;                                            \
     }                                                                           \
-    if ((uint64_t) ncols + 1 > SIZE_MAX / sizeof(matx_int64_t)                 \
-        || (uint64_t) nnz > SIZE_MAX / sizeof(matx_int64_t)                    \
+    if ((uint64_t) ncols + 1 > SIZE_MAX / sizeof(matx_int_t)                 \
+        || (uint64_t) nnz > SIZE_MAX / sizeof(matx_int_t)                    \
         || (uint64_t) nnz > SIZE_MAX / sizeof(SCA_TYPE)) {                     \
         MATX_ERROR("%s: sparse size overflow", __func__);                      \
         return MATX_ERR_INVALID_ARG;                                            \
     }                                                                           \
-    const size_t col_ptr_bytes = ((size_t) ncols + 1) * sizeof(matx_int64_t);   \
-    const size_t index_bytes = (size_t) nnz * sizeof(matx_int64_t);             \
+    const size_t col_ptr_bytes = ((size_t) ncols + 1) * sizeof(matx_int_t);   \
+    const size_t index_bytes = (size_t) nnz * sizeof(matx_int_t);             \
     const size_t value_bytes = (size_t) nnz * sizeof(SCA_TYPE);                 \
-    matx_int64_t* col_ptr_buf = (matx_int64_t*) matx_malloc(alloc,               \
+    matx_int_t* col_ptr_buf = (matx_int_t*) matx_malloc(alloc,               \
                                                           col_ptr_bytes);       \
-    matx_int64_t* row_ind_buf = (matx_int64_t*) matx_malloc(alloc,               \
+    matx_int_t* row_ind_buf = (matx_int_t*) matx_malloc(alloc,               \
                                                           index_bytes);         \
     SCA_TYPE* values_buf = (SCA_TYPE*) matx_malloc(alloc,                        \
                                                     value_bytes);               \
-    matx_int64_t* coo_2_csc_id_map = (matx_int64_t*) matx_malloc(alloc,          \
+    matx_int_t* coo_2_csc_id_map = (matx_int_t*) matx_malloc(alloc,          \
                                                           index_bytes);         \
     if (!col_ptr_buf || !row_ind_buf || !values_buf || !coo_2_csc_id_map) {      \
         if (col_ptr_buf)                                                        \
@@ -213,9 +213,9 @@ void matx_coo_sparse_##PREFIX##_destroy(const matx_alloc_t* alloc,              
     }                                                                           \
     const matx_alloc_t* object_alloc = m->alloc.free_fn ? &m->alloc : alloc;     \
     if ((m->flags & 1u) != 0u) {                                                \
-        matx_free(object_alloc, (matx_int64_t*) m->rows);                      \
+        matx_free(object_alloc, (matx_int_t*) m->rows);                      \
         m->rows = NULL;                                                         \
-        matx_free(object_alloc, (matx_int64_t*) m->columns);                   \
+        matx_free(object_alloc, (matx_int_t*) m->columns);                   \
         m->columns = NULL;                                                      \
         matx_free(object_alloc, (SCA_TYPE*) m->values);                        \
         m->values = NULL;                                                       \
@@ -253,18 +253,18 @@ MATX_DEF_COO_DESTROY(z_i8, matx_coo_z_i8_opaque_t, matx_complex_d_t)
 
 matx_status_t matx_csc_sparse_d_i8_wrap(const matx_alloc_t* alloc,
                                         matx_csc_d_i8_t* out,
-                                        matx_int64_t nrows,
-                                        matx_int64_t ncols,
-                                        matx_int64_t nnz,
-                                        const matx_int64_t* col_ptr,
-                                        const matx_int64_t* row_ind,
+                                        matx_int_t nrows,
+                                        matx_int_t ncols,
+                                        matx_int_t nnz,
+                                        const matx_int_t* col_ptr,
+                                        const matx_int_t* row_ind,
                                         const matx_double* values)
 {
     if (!out || !alloc || !alloc->malloc_fn || !alloc->free_fn
         || !col_ptr || !row_ind || !values || nrows <= 0 || ncols <= 0
-        || nnz <= 0 || ncols == INT64_MAX
-        || (uint64_t) ncols + 1 > SIZE_MAX / sizeof(matx_int64_t)
-        || (uint64_t) nnz > SIZE_MAX / sizeof(matx_int64_t)
+        || nnz <= 0 || ncols == MATX_INT_MAX
+        || (uint64_t) ncols + 1 > SIZE_MAX / sizeof(matx_int_t)
+        || (uint64_t) nnz > SIZE_MAX / sizeof(matx_int_t)
         || (uint64_t) nnz > SIZE_MAX / sizeof(matx_double)) {
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
@@ -273,14 +273,14 @@ matx_status_t matx_csc_sparse_d_i8_wrap(const matx_alloc_t* alloc,
         MATX_ERROR("%s: invalid CSC column pointers", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-    for (matx_int64_t col = 0; col < ncols; ++col) {
+    for (matx_int_t col = 0; col < ncols; ++col) {
         if (col_ptr[col] < 0 || col_ptr[col] > col_ptr[col + 1]
             || col_ptr[col + 1] > nnz) {
             MATX_ERROR("%s: invalid CSC column pointers", __func__);
             return MATX_ERR_INVALID_ARG;
         }
     }
-    for (matx_int64_t k = 0; k < nnz; ++k) {
+    for (matx_int_t k = 0; k < nnz; ++k) {
         if (row_ind[k] < 0 || row_ind[k] >= nrows) {
             MATX_ERROR("%s: CSC row index out of bounds", __func__);
             return MATX_ERR_INVALID_ARG;
@@ -298,8 +298,8 @@ matx_status_t matx_csc_sparse_d_i8_wrap(const matx_alloc_t* alloc,
     out_value->ncols = ncols;
     out_value->nnz = nnz;
     out_value->nnz_capacity = nnz;
-    out_value->col_ptr = (matx_int64_t*) col_ptr;
-    out_value->row_ind = (matx_int64_t*) row_ind;
+    out_value->col_ptr = (matx_int_t*) col_ptr;
+    out_value->row_ind = (matx_int_t*) row_ind;
     out_value->values = (matx_double*) values;
     out_value->flags = 0u;
     out_value->alloc = *alloc;
@@ -316,21 +316,21 @@ matx_status_t matx_csc_sparse_d_i8_wrap(const matx_alloc_t* alloc,
 
 matx_status_t matx_coo_sparse_z_i8_wrap(const matx_alloc_t* alloc,
                                         matx_coo_z_i8_t* out,
-                                        matx_int64_t nrows,
-                                        matx_int64_t ncols,
-                                        matx_int64_t nnz,
-                                        const matx_int64_t* rows,
-                                        const matx_int64_t* cols,
+                                        matx_int_t nrows,
+                                        matx_int_t ncols,
+                                        matx_int_t nnz,
+                                        const matx_int_t* rows,
+                                        const matx_int_t* cols,
                                         const matx_complex_d_t* values)
 {
     if (!out || !alloc || !alloc->malloc_fn || !alloc->free_fn
         || !rows || !cols || !values || nrows <= 0 || ncols <= 0 || nnz <= 0
-        || (uint64_t) nnz > SIZE_MAX / sizeof(matx_int64_t)
+        || (uint64_t) nnz > SIZE_MAX / sizeof(matx_int_t)
         || (uint64_t) nnz > SIZE_MAX / sizeof(matx_complex_d_t)) {
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-    for (matx_int64_t k = 0; k < nnz; ++k) {
+    for (matx_int_t k = 0; k < nnz; ++k) {
         if (rows[k] < 0 || rows[k] >= nrows || cols[k] < 0 || cols[k] >= ncols) {
             MATX_ERROR("%s: COO index out of bounds", __func__);
             return MATX_ERR_INVALID_ARG;
@@ -347,8 +347,8 @@ matx_status_t matx_coo_sparse_z_i8_wrap(const matx_alloc_t* alloc,
     out_value->nrows = nrows;
     out_value->ncols = ncols;
     out_value->nnz = nnz;
-    out_value->rows = (matx_int64_t*) rows;
-    out_value->columns = (matx_int64_t*) cols;
+    out_value->rows = (matx_int_t*) rows;
+    out_value->columns = (matx_int_t*) cols;
     out_value->values = (matx_complex_d_t*) values;
     out_value->flags = 0u;
     out_value->alloc = *alloc;

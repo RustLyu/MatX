@@ -19,7 +19,7 @@ MATX_CORE_API void matx_free(const matx_alloc_t* a, void* ptr);
 MATX_CORE_API matx_status_t matx_vec_d_i8_create(const matx_alloc_t* alloc,
                                             matx_vec_d_i8_t* out,
                                             matx_double* data,
-                                            matx_int64_t n);
+                                            matx_int_t n);
 
 /**
 	 * @brief Duplicate a real vector
@@ -31,8 +31,8 @@ MATX_CORE_API matx_status_t matx_vec_d_i8_dup(const matx_alloc_t* alloc,
 
 MATX_CORE_API matx_status_t matx_vec_d_i8_wrap(const matx_alloc_t* alloc,
                                           matx_vec_d_i8_t* out,
-                                          matx_int64_t n,
-                                          matx_int64_t stride,
+                                          matx_int_t n,
+                                          matx_int_t stride,
                                           matx_double* data);
 
 MATX_CORE_API void matx_vec_d_i8_destroy(const matx_alloc_t* alloc, matx_vec_d_i8_t v);
@@ -40,8 +40,8 @@ MATX_CORE_API void matx_vec_d_i8_destroy(const matx_alloc_t* alloc, matx_vec_d_i
 MATX_CORE_API matx_status_t matx_dense_d_i8_create(const matx_alloc_t* alloc,
                                               matx_dense_d_i8_t* out,
                                               matx_layout_t layout,
-                                              matx_int64_t rows,
-                                              matx_int64_t cols,
+                                              matx_int_t rows,
+                                              matx_int_t cols,
                                               matx_double* data);
 
 /**
@@ -54,9 +54,9 @@ MATX_CORE_API matx_status_t matx_dense_d_i8_dup(const matx_alloc_t* alloc,
 
 MATX_CORE_API matx_status_t matx_dense_d_i8_wrap(const matx_alloc_t* alloc,
                                             matx_dense_d_i8_t* out,
-                                            matx_int64_t rows,
-                                            matx_int64_t cols,
-                                            matx_int64_t stride,
+                                            matx_int_t rows,
+                                            matx_int_t cols,
+                                            matx_int_t stride,
                                             matx_layout_t layout,
                                             matx_double* data);
 
@@ -65,7 +65,7 @@ MATX_CORE_API void matx_dense_d_i8_destroy(const matx_alloc_t* alloc, matx_dense
 MATX_CORE_API matx_status_t matx_vec_z_i8_create(const matx_alloc_t* alloc,
                                             matx_vec_z_i8_t* out,
                                             matx_complex_d_t* data,
-                                            matx_int64_t n);
+                                            matx_int_t n);
 
 /**
 	 * @brief Duplicate a complex vector
@@ -77,8 +77,8 @@ MATX_CORE_API matx_status_t matx_vec_z_i8_dup(const matx_alloc_t* alloc,
 
 MATX_CORE_API matx_status_t matx_vec_z_i8_wrap(const matx_alloc_t* alloc,
                                           matx_vec_z_i8_t* out,
-                                          matx_int64_t n,
-                                          matx_int64_t stride,
+                                          matx_int_t n,
+                                          matx_int_t stride,
                                           matx_complex_d_t* data);
 
 MATX_CORE_API void matx_vec_z_i8_destroy(const matx_alloc_t* alloc, matx_vec_z_i8_t v);
@@ -86,8 +86,8 @@ MATX_CORE_API void matx_vec_z_i8_destroy(const matx_alloc_t* alloc, matx_vec_z_i
 MATX_CORE_API matx_status_t matx_dense_z_i8_create(const matx_alloc_t* alloc,
                                               matx_dense_z_i8_t* out,
                                               matx_layout_t layout,
-                                              matx_int64_t rows,
-                                              matx_int64_t cols,
+                                              matx_int_t rows,
+                                              matx_int_t cols,
                                               matx_complex_d_t* data);
 
 /**
@@ -100,9 +100,9 @@ MATX_CORE_API matx_status_t matx_dense_z_i8_dup(const matx_alloc_t* alloc,
 
 MATX_CORE_API matx_status_t matx_dense_z_i8_wrap(const matx_alloc_t* alloc,
                                             matx_dense_z_i8_t* out,
-                                            matx_int64_t rows,
-                                            matx_int64_t cols,
-                                            matx_int64_t stride,
+                                            matx_int_t rows,
+                                            matx_int_t cols,
+                                            matx_int_t stride,
                                             matx_layout_t layout,
                                             matx_complex_d_t* data);
 
@@ -110,11 +110,11 @@ MATX_CORE_API void matx_dense_z_i8_destroy(const matx_alloc_t* alloc, matx_dense
 
 MATX_CORE_API matx_status_t matx_coo_sparse_d_i8_create(const matx_alloc_t* alloc,
                                                    matx_coo_d_i8_t* out,
-                                                   matx_int64_t nrows,
-                                                   matx_int64_t ncols,
-                                                   matx_int64_t nnz,
-                                                   matx_int64_t* ap,
-                                                   matx_int64_t* ai,
+                                                   matx_int_t nrows,
+                                                   matx_int_t ncols,
+                                                   matx_int_t nnz,
+                                                   matx_int_t* ap,
+                                                   matx_int_t* ai,
                                                    matx_double* ax);
 
 /**
@@ -127,28 +127,28 @@ MATX_CORE_API matx_status_t matx_coo_d_i8_dup(const matx_alloc_t* alloc,
 
 MATX_CORE_API matx_status_t matx_csc_sparse_d_i8_create(const matx_alloc_t* alloc,
                                                    matx_csc_d_i8_t* out,
-                                                   matx_int64_t nrows,
-                                                   matx_int64_t ncols,
-                                                   matx_int64_t nnz);
+                                                   matx_int_t nrows,
+                                                   matx_int_t ncols,
+                                                   matx_int_t nnz);
 
 MATX_CORE_API matx_status_t matx_csc_sparse_d_i8_wrap(const matx_alloc_t* alloc,
                                                  matx_csc_d_i8_t* out,
-                                                 matx_int64_t nrows,
-                                                 matx_int64_t ncols,
-                                                 matx_int64_t nnz,
-                                                 const matx_int64_t* col_ptr,
-                                                 const matx_int64_t* row_ind,
+                                                 matx_int_t nrows,
+                                                 matx_int_t ncols,
+                                                 matx_int_t nnz,
+                                                 const matx_int_t* col_ptr,
+                                                 const matx_int_t* row_ind,
                                                  const matx_double* values);
 
 MATX_CORE_API void matx_coo_sparse_d_i8_destroy(const matx_alloc_t* alloc, matx_coo_d_i8_t m);
 
 MATX_CORE_API matx_status_t matx_coo_sparse_z_i8_create(const matx_alloc_t* alloc,
                                                    matx_coo_z_i8_t* out,
-                                                   matx_int64_t nrows,
-                                                   matx_int64_t ncols,
-                                                   matx_int64_t nnz,
-                                                   matx_int64_t* ap,
-                                                   matx_int64_t* ai,
+                                                   matx_int_t nrows,
+                                                   matx_int_t ncols,
+                                                   matx_int_t nnz,
+                                                   matx_int_t* ap,
+                                                   matx_int_t* ai,
                                                    matx_complex_d_t* ax);
 
 /**
@@ -161,20 +161,20 @@ MATX_CORE_API matx_status_t matx_coo_z_i8_dup(const matx_alloc_t* alloc,
 
 MATX_CORE_API matx_status_t matx_coo_sparse_z_i8_wrap(const matx_alloc_t* alloc,
                                                  matx_coo_z_i8_t* out,
-                                                 matx_int64_t nrows,
-                                                 matx_int64_t ncols,
-                                                 matx_int64_t nnz,
-                                                 const matx_int64_t* rows,
-                                                 const matx_int64_t* cols,
+                                                 matx_int_t nrows,
+                                                 matx_int_t ncols,
+                                                 matx_int_t nnz,
+                                                 const matx_int_t* rows,
+                                                 const matx_int_t* cols,
                                                  const matx_complex_d_t* values);
 
 MATX_CORE_API void matx_coo_sparse_z_i8_destroy(const matx_alloc_t* alloc, matx_coo_z_i8_t m);
 
 MATX_CORE_API matx_status_t matx_csc_sparse_z_i8_create(const matx_alloc_t* alloc,
                                                    matx_csc_z_i8_t* out,
-                                                   matx_int64_t nrows,
-                                                   matx_int64_t ncols,
-                                                   matx_int64_t nnz);
+                                                   matx_int_t nrows,
+                                                   matx_int_t ncols,
+                                                   matx_int_t nnz);
 MATX_CORE_API void matx_csc_sparse_z_i8_destroy(const matx_alloc_t* alloc, matx_csc_z_i8_t m);
 MATX_CORE_API void matx_csc_sparse_d_i8_destroy(const matx_alloc_t* alloc, matx_csc_d_i8_t m);
 
@@ -429,8 +429,8 @@ MATX_CORE_API matx_status_t matx_dense_z_i8_get_diag(const matx_alloc_t* alloc,
  */
 MATX_CORE_API matx_status_t matx_dense_d_i8_get_block(const matx_alloc_t* alloc,
                                                   const matx_dense_d_i8_t A,
-                                                  matx_int64_t rs, matx_int64_t re,
-                                                  matx_int64_t cs, matx_int64_t ce,
+                                                  matx_int_t rs, matx_int_t re,
+                                                  matx_int_t cs, matx_int_t ce,
                                                   matx_dense_d_i8_t* out);
 
 /**
@@ -439,8 +439,8 @@ MATX_CORE_API matx_status_t matx_dense_d_i8_get_block(const matx_alloc_t* alloc,
  */
 MATX_CORE_API matx_status_t matx_dense_z_i8_get_block(const matx_alloc_t* alloc,
                                                   const matx_dense_z_i8_t A,
-                                                  matx_int64_t rs, matx_int64_t re,
-                                                  matx_int64_t cs, matx_int64_t ce,
+                                                  matx_int_t rs, matx_int_t re,
+                                                  matx_int_t cs, matx_int_t ce,
                                                   matx_dense_z_i8_t* out);
 
 /**
@@ -449,10 +449,10 @@ MATX_CORE_API matx_status_t matx_dense_z_i8_get_block(const matx_alloc_t* alloc,
  */
 MATX_CORE_API matx_status_t matx_dense_d_i8_set_block(
     const matx_dense_d_i8_t A,
-    matx_int64_t rs, matx_int64_t re,
-    matx_int64_t cs, matx_int64_t ce,
+    matx_int_t rs, matx_int_t re,
+    matx_int_t cs, matx_int_t ce,
     matx_dense_d_i8_t B,
-    matx_int64_t dr, matx_int64_t dc);
+    matx_int_t dr, matx_int_t dc);
 
 /**
  * @brief Copy a block from a complex dense matrix into another at a target position
@@ -460,10 +460,10 @@ MATX_CORE_API matx_status_t matx_dense_d_i8_set_block(
  */
 MATX_CORE_API matx_status_t matx_dense_z_i8_set_block(
     const matx_dense_z_i8_t A,
-    matx_int64_t rs, matx_int64_t re,
-    matx_int64_t cs, matx_int64_t ce,
+    matx_int_t rs, matx_int_t re,
+    matx_int_t cs, matx_int_t ce,
     matx_dense_z_i8_t B,
-    matx_int64_t dr, matx_int64_t dc);
+    matx_int_t dr, matx_int_t dc);
 
 // ---- Submatrix zero-copy views ----
 
@@ -474,8 +474,8 @@ MATX_CORE_API matx_status_t matx_dense_z_i8_set_block(
  */
 MATX_CORE_API matx_status_t matx_dense_d_i8_slice(const matx_alloc_t* alloc,
                                                const matx_dense_d_i8_t A,
-                                               matx_int64_t rs, matx_int64_t re,
-                                               matx_int64_t cs, matx_int64_t ce,
+                                               matx_int_t rs, matx_int_t re,
+                                               matx_int_t cs, matx_int_t ce,
                                                matx_dense_d_i8_t* out);
 
 /**
@@ -485,8 +485,8 @@ MATX_CORE_API matx_status_t matx_dense_d_i8_slice(const matx_alloc_t* alloc,
  */
 MATX_CORE_API matx_status_t matx_dense_z_i8_slice(const matx_alloc_t* alloc,
                                                const matx_dense_z_i8_t A,
-                                               matx_int64_t rs, matx_int64_t re,
-                                               matx_int64_t cs, matx_int64_t ce,
+                                               matx_int_t rs, matx_int_t re,
+                                               matx_int_t cs, matx_int_t ce,
                                                matx_dense_z_i8_t* out);
 
 /**
@@ -496,8 +496,8 @@ MATX_CORE_API matx_status_t matx_dense_z_i8_slice(const matx_alloc_t* alloc,
  */
 MATX_CORE_API matx_status_t matx_vec_d_i8_slice(const matx_alloc_t* alloc,
                                              const matx_vec_d_i8_t v,
-                                             matx_int64_t start,
-                                             matx_int64_t n,
+                                             matx_int_t start,
+                                             matx_int_t n,
                                              matx_vec_d_i8_t* out);
 
 /**
@@ -507,8 +507,8 @@ MATX_CORE_API matx_status_t matx_vec_d_i8_slice(const matx_alloc_t* alloc,
  */
 MATX_CORE_API matx_status_t matx_vec_z_i8_slice(const matx_alloc_t* alloc,
                                              const matx_vec_z_i8_t v,
-                                             matx_int64_t start,
-                                             matx_int64_t n,
+                                             matx_int_t start,
+                                             matx_int_t n,
                                              matx_vec_z_i8_t* out);
 
 // ---- Row / column extraction (deep copy) ----
@@ -519,7 +519,7 @@ MATX_CORE_API matx_status_t matx_vec_z_i8_slice(const matx_alloc_t* alloc,
  */
 MATX_CORE_API matx_status_t matx_dense_d_i8_get_row(const matx_alloc_t* alloc,
                                                  const matx_dense_d_i8_t A,
-                                                 matx_int64_t row,
+                                                 matx_int_t row,
                                                  matx_vec_d_i8_t* out);
 
 /**
@@ -528,7 +528,7 @@ MATX_CORE_API matx_status_t matx_dense_d_i8_get_row(const matx_alloc_t* alloc,
  */
 MATX_CORE_API matx_status_t matx_dense_z_i8_get_row(const matx_alloc_t* alloc,
                                                  const matx_dense_z_i8_t A,
-                                                 matx_int64_t row,
+                                                 matx_int_t row,
                                                  matx_vec_z_i8_t* out);
 
 /**
@@ -537,7 +537,7 @@ MATX_CORE_API matx_status_t matx_dense_z_i8_get_row(const matx_alloc_t* alloc,
  */
 MATX_CORE_API matx_status_t matx_dense_d_i8_get_col(const matx_alloc_t* alloc,
                                                  const matx_dense_d_i8_t A,
-                                                 matx_int64_t col,
+                                                 matx_int_t col,
                                                  matx_vec_d_i8_t* out);
 
 /**
@@ -546,7 +546,7 @@ MATX_CORE_API matx_status_t matx_dense_d_i8_get_col(const matx_alloc_t* alloc,
  */
 MATX_CORE_API matx_status_t matx_dense_z_i8_get_col(const matx_alloc_t* alloc,
                                                  const matx_dense_z_i8_t A,
-                                                 matx_int64_t col,
+                                                 matx_int_t col,
                                                  matx_vec_z_i8_t* out);
 
 // ---- Row / column assignment (deep copy from vector) ----
@@ -556,7 +556,7 @@ MATX_CORE_API matx_status_t matx_dense_z_i8_get_col(const matx_alloc_t* alloc,
  * @formula A[row][j] := v[j],  j = 0,...,ncols-1
  */
 MATX_CORE_API matx_status_t matx_dense_d_i8_set_row(matx_dense_d_i8_t A,
-                                                 matx_int64_t row,
+                                                 matx_int_t row,
                                                  const matx_vec_d_i8_t v);
 
 /**
@@ -564,7 +564,7 @@ MATX_CORE_API matx_status_t matx_dense_d_i8_set_row(matx_dense_d_i8_t A,
  * @formula A[row][j] := v[j],  j = 0,...,ncols-1
  */
 MATX_CORE_API matx_status_t matx_dense_z_i8_set_row(matx_dense_z_i8_t A,
-                                                 matx_int64_t row,
+                                                 matx_int_t row,
                                                  const matx_vec_z_i8_t v);
 
 /**
@@ -572,7 +572,7 @@ MATX_CORE_API matx_status_t matx_dense_z_i8_set_row(matx_dense_z_i8_t A,
  * @formula A[i][col] := v[i],  i = 0,...,nrows-1
  */
 MATX_CORE_API matx_status_t matx_dense_d_i8_set_col(matx_dense_d_i8_t A,
-                                                 matx_int64_t col,
+                                                 matx_int_t col,
                                                  const matx_vec_d_i8_t v);
 
 /**
@@ -580,7 +580,7 @@ MATX_CORE_API matx_status_t matx_dense_d_i8_set_col(matx_dense_d_i8_t A,
  * @formula A[i][col] := v[i],  i = 0,...,nrows-1
  */
 MATX_CORE_API matx_status_t matx_dense_z_i8_set_col(matx_dense_z_i8_t A,
-                                                 matx_int64_t col,
+                                                 matx_int_t col,
                                                  const matx_vec_z_i8_t v);
 
 // ---- Multiple row / column extraction (deep copy) ----
@@ -591,7 +591,7 @@ MATX_CORE_API matx_status_t matx_dense_z_i8_set_col(matx_dense_z_i8_t A,
  */
 MATX_CORE_API matx_status_t matx_dense_d_i8_get_rows(const matx_alloc_t* alloc,
                                                   const matx_dense_d_i8_t A,
-                                                  matx_int64_t rs, matx_int64_t re,
+                                                  matx_int_t rs, matx_int_t re,
                                                   matx_dense_d_i8_t* out);
 
 /**
@@ -600,7 +600,7 @@ MATX_CORE_API matx_status_t matx_dense_d_i8_get_rows(const matx_alloc_t* alloc,
  */
 MATX_CORE_API matx_status_t matx_dense_z_i8_get_rows(const matx_alloc_t* alloc,
                                                   const matx_dense_z_i8_t A,
-                                                  matx_int64_t rs, matx_int64_t re,
+                                                  matx_int_t rs, matx_int_t re,
                                                   matx_dense_z_i8_t* out);
 
 /**
@@ -609,7 +609,7 @@ MATX_CORE_API matx_status_t matx_dense_z_i8_get_rows(const matx_alloc_t* alloc,
  */
 MATX_CORE_API matx_status_t matx_dense_d_i8_get_cols(const matx_alloc_t* alloc,
                                                   const matx_dense_d_i8_t A,
-                                                  matx_int64_t cs, matx_int64_t ce,
+                                                  matx_int_t cs, matx_int_t ce,
                                                   matx_dense_d_i8_t* out);
 
 /**
@@ -618,7 +618,7 @@ MATX_CORE_API matx_status_t matx_dense_d_i8_get_cols(const matx_alloc_t* alloc,
  */
 MATX_CORE_API matx_status_t matx_dense_z_i8_get_cols(const matx_alloc_t* alloc,
                                                   const matx_dense_z_i8_t A,
-                                                  matx_int64_t cs, matx_int64_t ce,
+                                                  matx_int_t cs, matx_int_t ce,
                                                   matx_dense_z_i8_t* out);
 
 // ---- Triangular extraction (deep copy) ----
@@ -885,12 +885,12 @@ MATX_CORE_API matx_status_t matx_dense_z_i8_vstack(const matx_alloc_t* alloc,
 MATX_CORE_API matx_status_t matx_vec_d_i8_linspace(const matx_alloc_t* alloc,
                                               matx_double start,
                                               matx_double end,
-                                              matx_int64_t n,
+                                              matx_int_t n,
                                               matx_vec_d_i8_t* out);
 MATX_CORE_API matx_status_t matx_vec_d_i8_logspace(const matx_alloc_t* alloc,
                                               matx_double start,
                                               matx_double end,
-                                              matx_int64_t n,
+                                              matx_int_t n,
                                               matx_vec_d_i8_t* out);
 
 #ifdef __cplusplus

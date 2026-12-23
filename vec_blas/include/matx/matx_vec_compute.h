@@ -17,60 +17,60 @@ typedef enum matx_vec_backend_kind_t {
 typedef struct matx_vec_vtable_t
 {
     // ---- Level 1: vector ops ----
-    matx_status_t (*dscal)(matx_int64_t n, matx_double alpha, matx_double* x, matx_int64_t incx);
-    matx_status_t (*zscal)(matx_int64_t n, const void* alpha, void* x, matx_int64_t incx);
+    matx_status_t (*dscal)(matx_int_t n, matx_double alpha, matx_double* x, matx_int_t incx);
+    matx_status_t (*zscal)(matx_int_t n, const void* alpha, void* x, matx_int_t incx);
     matx_status_t (*dcopy)(
-        matx_int64_t n, const matx_double* x, matx_int64_t incx, matx_double* y, matx_int64_t incy);
+        matx_int_t n, const matx_double* x, matx_int_t incx, matx_double* y, matx_int_t incy);
     matx_status_t (*zcopy)(
-        matx_int64_t n, const void* x, matx_int64_t incx, void* y, matx_int64_t incy);
+        matx_int_t n, const void* x, matx_int_t incx, void* y, matx_int_t incy);
     matx_status_t (*dswap)(
-        matx_int64_t n, matx_double* x, matx_int64_t incx, matx_double* y, matx_int64_t incy);
-    matx_status_t (*zswap)(matx_int64_t n, void* x, matx_int64_t incx, void* y, matx_int64_t incy);
-    matx_status_t (*ddot)(matx_int64_t n,
+        matx_int_t n, matx_double* x, matx_int_t incx, matx_double* y, matx_int_t incy);
+    matx_status_t (*zswap)(matx_int_t n, void* x, matx_int_t incx, void* y, matx_int_t incy);
+    matx_status_t (*ddot)(matx_int_t n,
                           const matx_double* x,
-                          matx_int64_t incx,
+                          matx_int_t incx,
                           const matx_double* y,
-                          matx_int64_t incy,
+                          matx_int_t incy,
                           matx_double* result);
-    matx_status_t (*zdotu)(matx_int64_t n,
+    matx_status_t (*zdotu)(matx_int_t n,
                            const void* x,
-                           matx_int64_t incx,
+                           matx_int_t incx,
                            const void* y,
-                           matx_int64_t incy,
+                           matx_int_t incy,
                            void* result);
-    matx_status_t (*zdotc)(matx_int64_t n,
+    matx_status_t (*zdotc)(matx_int_t n,
                            const void* x,
-                           matx_int64_t incx,
+                           matx_int_t incx,
                            const void* y,
-                           matx_int64_t incy,
+                           matx_int_t incy,
                            void* result);
-    matx_status_t (*dnrm2)(matx_int64_t n,
+    matx_status_t (*dnrm2)(matx_int_t n,
                            const matx_double* x,
-                           matx_int64_t incx,
+                           matx_int_t incx,
                            matx_double* result);
-    matx_status_t (*dznrm2)(matx_int64_t n, const void* x, matx_int64_t incx, matx_double* result);
-    matx_status_t (*dasum)(matx_int64_t n,
+    matx_status_t (*dznrm2)(matx_int_t n, const void* x, matx_int_t incx, matx_double* result);
+    matx_status_t (*dasum)(matx_int_t n,
                            const matx_double* x,
-                           matx_int64_t incx,
+                           matx_int_t incx,
                            matx_double* result);
-    matx_status_t (*dzasum)(matx_int64_t n, const void* x, matx_int64_t incx, matx_double* result);
-    matx_status_t (*idamax)(matx_int64_t n,
+    matx_status_t (*dzasum)(matx_int_t n, const void* x, matx_int_t incx, matx_double* result);
+    matx_status_t (*idamax)(matx_int_t n,
                             const matx_double* x,
-                            matx_int64_t incx,
-                            matx_int64_t* result);
-    matx_status_t (*izamax)(matx_int64_t n, const void* x, matx_int64_t incx, matx_int64_t* result);
-    matx_status_t (*daxpy)(matx_int64_t n,
+                            matx_int_t incx,
+                            matx_int_t* result);
+    matx_status_t (*izamax)(matx_int_t n, const void* x, matx_int_t incx, matx_int_t* result);
+    matx_status_t (*daxpy)(matx_int_t n,
                            matx_double alpha,
                            const matx_double* x,
-                           matx_int64_t lda,
+                           matx_int_t lda,
                            void* y,
-                           matx_int64_t ldy);
-    matx_status_t (*zaxpy)(matx_int64_t n,
+                           matx_int_t ldy);
+    matx_status_t (*zaxpy)(matx_int_t n,
                            const void* alpha,
                            const void* x,
-                           matx_int64_t lda,
+                           matx_int_t lda,
                            void* y,
-                           matx_int64_t ldy);
+                           matx_int_t ldy);
 
     // ---- Vector norms ----
     matx_status_t (*norm1_d_i8)(matx_vec_d_i8_t A, matx_double* out);
@@ -85,22 +85,22 @@ typedef struct matx_vec_vtable_t
     matx_status_t (*cross_z_i8)(matx_vec_z_i8_t x, matx_vec_z_i8_t y, matx_vec_z_i8_t out);
 
     // ---- Givens rotation ----
-    matx_status_t (*drot)(matx_int64_t n, matx_double* x, matx_int64_t incx,
-                          matx_double* y, matx_int64_t incy,
+    matx_status_t (*drot)(matx_int_t n, matx_double* x, matx_int_t incx,
+                          matx_double* y, matx_int_t incy,
                           matx_double c, matx_double s);
     matx_status_t (*drotg)(matx_double* a, matx_double* b, matx_double* c, matx_double* s);
-    matx_status_t (*zrot)(matx_int64_t n, void* x, matx_int64_t incx,
-                          void* y, matx_int64_t incy,
+    matx_status_t (*zrot)(matx_int_t n, void* x, matx_int_t incx,
+                          void* y, matx_int_t incy,
                           const double* c, const void* s);
     matx_status_t (*zrotg)(void* a, void* b, double* c, void* s);
 
     // ---- axpby (BLAS extension) ----
-    matx_status_t (*daxpby)(matx_int64_t n, matx_double alpha, const matx_double* x,
-                            matx_int64_t incx, matx_double beta, matx_double* y,
-                            matx_int64_t incy);
-    matx_status_t (*zaxpby)(matx_int64_t n, const void* alpha, const void* x,
-                            matx_int64_t incx, const void* beta, void* y,
-                            matx_int64_t incy);
+    matx_status_t (*daxpby)(matx_int_t n, matx_double alpha, const matx_double* x,
+                            matx_int_t incx, matx_double beta, matx_double* y,
+                            matx_int_t incy);
+    matx_status_t (*zaxpby)(matx_int_t n, const void* alpha, const void* x,
+                            matx_int_t incx, const void* beta, void* y,
+                            matx_int_t incy);
 } matx_vec_vtable_t;
 
 typedef struct matx_vec_backend_t
@@ -227,7 +227,7 @@ MATX_VEC_BLAS_API matx_status_t matx_vec_asum_z_i8(const matx_vec_backend_t* bla
 	 */
 MATX_VEC_BLAS_API matx_status_t matx_vec_iamax_d_i8(const matx_vec_backend_t* blas,
                                            const matx_vec_d_i8_t x,
-                                           matx_int64_t* result);
+                                           matx_int_t* result);
 
 /**
 	 * @brief Index of element with max absolute value in a complex vector (IZAMAX)
@@ -235,7 +235,7 @@ MATX_VEC_BLAS_API matx_status_t matx_vec_iamax_d_i8(const matx_vec_backend_t* bl
 	 */
 MATX_VEC_BLAS_API matx_status_t matx_vec_iamax_z_i8(const matx_vec_backend_t* blas,
                                            const matx_vec_z_i8_t x,
-                                           matx_int64_t* result);
+                                           matx_int_t* result);
 
 /**
 	 * @brief Real vector scaled accumulation (DAXPY)
@@ -395,7 +395,7 @@ MATX_VEC_BLAS_API matx_status_t matx_vec_div_d_i8(matx_vec_d_i8_t x, matx_vec_d_
 MATX_VEC_BLAS_API matx_status_t matx_vec_exp_d_i8(matx_vec_d_i8_t x, matx_vec_d_i8_t out);
 MATX_VEC_BLAS_API matx_status_t matx_vec_log_d_i8(matx_vec_d_i8_t x, matx_vec_d_i8_t out);
 MATX_VEC_BLAS_API matx_status_t matx_vec_sqrt_d_i8(matx_vec_d_i8_t x, matx_vec_d_i8_t out);
-MATX_VEC_BLAS_API matx_status_t matx_vec_iamin_d_i8(matx_vec_d_i8_t x, matx_int64_t* index);
+MATX_VEC_BLAS_API matx_status_t matx_vec_iamin_d_i8(matx_vec_d_i8_t x, matx_int_t* index);
 MATX_VEC_BLAS_API matx_status_t matx_vec_sum_d_i8(matx_vec_d_i8_t x, double* sum);
 MATX_VEC_BLAS_API matx_status_t matx_vec_mul_add_d_i8(matx_vec_d_i8_t x, matx_vec_d_i8_t y, matx_vec_d_i8_t out);
 MATX_VEC_BLAS_API matx_status_t matx_vec_mul_z_i8(matx_vec_z_i8_t x, matx_vec_z_i8_t y, matx_vec_z_i8_t out);
@@ -404,7 +404,7 @@ MATX_VEC_BLAS_API matx_status_t matx_vec_exp_z_i8(matx_vec_z_i8_t x, matx_vec_z_
 MATX_VEC_BLAS_API matx_status_t matx_vec_log_z_i8(matx_vec_z_i8_t x, matx_vec_z_i8_t out);
 MATX_VEC_BLAS_API matx_status_t matx_vec_sqrt_z_i8(matx_vec_z_i8_t x, matx_vec_z_i8_t out);
 MATX_VEC_BLAS_API matx_status_t matx_vec_conj_z_i8(matx_vec_z_i8_t x, matx_vec_z_i8_t out);
-MATX_VEC_BLAS_API matx_status_t matx_vec_iamin_z_i8(matx_vec_z_i8_t x, matx_int64_t* index);
+MATX_VEC_BLAS_API matx_status_t matx_vec_iamin_z_i8(matx_vec_z_i8_t x, matx_int_t* index);
 MATX_VEC_BLAS_API matx_status_t matx_vec_sum_z_i8(matx_vec_z_i8_t x, matx_complex_d_t* sum);
 MATX_VEC_BLAS_API matx_status_t matx_vec_mul_add_z_i8(matx_vec_z_i8_t x, matx_vec_z_i8_t y, matx_vec_z_i8_t out);
 MATX_VEC_BLAS_API matx_status_t matx_vec_minmax_d_i8(matx_vec_d_i8_t x, double* minimum, double* maximum);

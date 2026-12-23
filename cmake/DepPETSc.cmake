@@ -24,7 +24,7 @@ if(MATX_ENABLE_PETSC)
       "--with-mpi=0"
       "--with-shared-libraries=1"
       "--with-debugging=0"
-      "--with-64-bit-blas-indices=1"
+      "--with-64-bit-blas-indices=${MATX_BLAS64_FLAG}"
       "--with-blaslapack-lib=[${_matx_petsc_math}]"
     )
     if(MATX_ENABLE_PETSC_HYPRE)

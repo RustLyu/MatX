@@ -700,8 +700,8 @@ TEST(solve, cond_dense_d_i8)
 TEST(sparse, coo_get_row_d_i8)
 {
     matx_alloc_t a = matx_alloc_default();
-    matx_int64_t rows[4] = {0, 1, 0, 1};
-    matx_int64_t cols[4] = {0, 0, 1, 1};
+    matx_int_t rows[4] = {0, 1, 0, 1};
+    matx_int_t cols[4] = {0, 0, 1, 1};
     matx_double vals[4] = {10.0, 20.0, 30.0, 40.0};
     matx_coo_d_i8_t A = NULL;
     ASSERT_EQ(matx_coo_sparse_d_i8_create(&a, &A, 2, 2, 4, rows, cols, vals), MATX_OK);
@@ -718,8 +718,8 @@ TEST(sparse, coo_get_row_d_i8)
 TEST(sparse, coo_to_dense_d_i8)
 {
     matx_alloc_t a = matx_alloc_default();
-    matx_int64_t rows[3] = {0, 1, 1};
-    matx_int64_t cols[3] = {0, 0, 1};
+    matx_int_t rows[3] = {0, 1, 1};
+    matx_int_t cols[3] = {0, 0, 1};
     matx_double vals[3] = {1.0, 2.0, 3.0};
     matx_coo_d_i8_t A = NULL;
     ASSERT_EQ(matx_coo_sparse_d_i8_create(&a, &A, 2, 2, 3, rows, cols, vals), MATX_OK);
@@ -738,8 +738,8 @@ TEST(sparse, coo_to_dense_d_i8)
 TEST(sparse, coo_to_dense_d_i8_row_major_padded)
 {
     matx_alloc_t a = matx_alloc_default();
-    matx_int64_t rows[3] = {0, 1, 1};
-    matx_int64_t cols[3] = {0, 0, 2};
+    matx_int_t rows[3] = {0, 1, 1};
+    matx_int_t cols[3] = {0, 0, 2};
     matx_double vals[3] = {1.0, 2.0, 3.0};
     matx_coo_d_i8_t A = NULL;
     ASSERT_EQ(matx_coo_sparse_d_i8_create(&a, &A, 2, 3, 3, rows, cols, vals), MATX_OK);
@@ -766,8 +766,8 @@ TEST(sparse, coo_to_dense_d_i8_row_major_padded)
 TEST(sparse, coo_to_dense_z_i8_col_major_padded_merge_duplicates)
 {
     matx_alloc_t a = matx_alloc_default();
-    matx_int64_t rows[4] = {0, 1, 1, 1};
-    matx_int64_t cols[4] = {0, 0, 1, 0};
+    matx_int_t rows[4] = {0, 1, 1, 1};
+    matx_int_t cols[4] = {0, 0, 1, 0};
     matx_complex_d_t vals[4] = {{1.0, 0.5}, {2.0, 1.0},
                                 {3.0, -0.5}, {0.5, -0.5}};
     matx_coo_z_i8_t A = NULL;
@@ -803,9 +803,9 @@ TEST(sparse, coo_to_dense_z_i8_col_major_padded_merge_duplicates)
 TEST(solve, sparse_chol_d_i8)
 {
     matx_alloc_t a = matx_alloc_default();
-    matx_int64_t nnz = 10;
-    matx_int64_t rows[10] = {0, 1, 2, 3, 1, 2, 3, 0, 1, 2};
-    matx_int64_t cols[10] = {0, 1, 2, 3, 0, 1, 2, 1, 2, 3};
+    matx_int_t nnz = 10;
+    matx_int_t rows[10] = {0, 1, 2, 3, 1, 2, 3, 0, 1, 2};
+    matx_int_t cols[10] = {0, 1, 2, 3, 0, 1, 2, 1, 2, 3};
     matx_double vals[10] = {4.0, 4.0, 4.0, 4.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0};
     matx_coo_d_i8_t A = NULL;
     matx_coo_sparse_d_i8_create(&a, &A, 4, 4, nnz, rows, cols, vals);

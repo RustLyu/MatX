@@ -7,11 +7,8 @@ add_library(${PROJECT_NAME}
   src/tools.c
 )
 
-if(MATX_ENABLE_GRAPHBLAS)
-  target_sources(${PROJECT_NAME} PRIVATE
-    src/matx_graphblas_ref.c
-  )
-endif()
+# This file also owns the portable COO kernels.
+target_sources(${PROJECT_NAME} PRIVATE src/matx_graphblas_ref.c)
 
 add_library(MatX::sparse_blas ALIAS ${PROJECT_NAME})
 

@@ -15,37 +15,37 @@
         if ((A)->layout == MATX_COL_MAJOR) {                                 \
             if ((A)->stride == (A)->nrows && (B)->stride == (B)->nrows       \
                 && (OUT)->stride == (OUT)->nrows) {                          \
-                const matx_int64_t count = (A)->nrows * (A)->ncols;          \
-                for (matx_int64_t index = 0; index < count; ++index) {       \
-                    const matx_int64_t aidx = index;                         \
-                    const matx_int64_t bidx = index;                         \
-                    const matx_int64_t oidx = index;                         \
+                const matx_int_t count = (A)->nrows * (A)->ncols;          \
+                for (matx_int_t index = 0; index < count; ++index) {       \
+                    const matx_int_t aidx = index;                         \
+                    const matx_int_t bidx = index;                         \
+                    const matx_int_t oidx = index;                         \
                     __VA_ARGS__;                                             \
                 }                                                            \
             } else {                                                         \
-                for (matx_int64_t j = 0; j < (A)->ncols; ++j)                \
-                    for (matx_int64_t i = 0; i < (A)->nrows; ++i) {          \
-                        const matx_int64_t aidx = i + j * (A)->stride;       \
-                        const matx_int64_t bidx = i + j * (B)->stride;       \
-                        const matx_int64_t oidx = i + j * (OUT)->stride;    \
+                for (matx_int_t j = 0; j < (A)->ncols; ++j)                \
+                    for (matx_int_t i = 0; i < (A)->nrows; ++i) {          \
+                        const matx_int_t aidx = i + j * (A)->stride;       \
+                        const matx_int_t bidx = i + j * (B)->stride;       \
+                        const matx_int_t oidx = i + j * (OUT)->stride;    \
                         __VA_ARGS__;                                         \
                     }                                                        \
             }                                                                \
         } else if ((A)->stride == (A)->ncols && (B)->stride == (B)->ncols   \
                    && (OUT)->stride == (OUT)->ncols) {                      \
-            const matx_int64_t count = (A)->nrows * (A)->ncols;              \
-            for (matx_int64_t index = 0; index < count; ++index) {           \
-                const matx_int64_t aidx = index;                             \
-                const matx_int64_t bidx = index;                             \
-                const matx_int64_t oidx = index;                             \
+            const matx_int_t count = (A)->nrows * (A)->ncols;              \
+            for (matx_int_t index = 0; index < count; ++index) {           \
+                const matx_int_t aidx = index;                             \
+                const matx_int_t bidx = index;                             \
+                const matx_int_t oidx = index;                             \
                 __VA_ARGS__;                                                 \
             }                                                                \
         } else {                                                             \
-            for (matx_int64_t i = 0; i < (A)->nrows; ++i)                    \
-                for (matx_int64_t j = 0; j < (A)->ncols; ++j) {              \
-                    const matx_int64_t aidx = i * (A)->stride + j;           \
-                    const matx_int64_t bidx = i * (B)->stride + j;           \
-                    const matx_int64_t oidx = i * (OUT)->stride + j;        \
+            for (matx_int_t i = 0; i < (A)->nrows; ++i)                    \
+                for (matx_int_t j = 0; j < (A)->ncols; ++j) {              \
+                    const matx_int_t aidx = i * (A)->stride + j;           \
+                    const matx_int_t bidx = i * (B)->stride + j;           \
+                    const matx_int_t oidx = i * (OUT)->stride + j;        \
                     __VA_ARGS__;                                             \
                 }                                                            \
         }                                                                    \
@@ -56,32 +56,32 @@
         if ((A)->layout == MATX_COL_MAJOR) {                                 \
             if ((A)->stride == (A)->nrows && (OUT)->stride == (OUT)->nrows)  \
             {                                                                \
-                const matx_int64_t count = (A)->nrows * (A)->ncols;          \
-                for (matx_int64_t index = 0; index < count; ++index) {       \
-                    const matx_int64_t aidx = index;                         \
-                    const matx_int64_t oidx = index;                         \
+                const matx_int_t count = (A)->nrows * (A)->ncols;          \
+                for (matx_int_t index = 0; index < count; ++index) {       \
+                    const matx_int_t aidx = index;                         \
+                    const matx_int_t oidx = index;                         \
                     __VA_ARGS__;                                             \
                 }                                                            \
             } else {                                                         \
-                for (matx_int64_t j = 0; j < (A)->ncols; ++j)                \
-                    for (matx_int64_t i = 0; i < (A)->nrows; ++i) {          \
-                        const matx_int64_t aidx = i + j * (A)->stride;       \
-                        const matx_int64_t oidx = i + j * (OUT)->stride;    \
+                for (matx_int_t j = 0; j < (A)->ncols; ++j)                \
+                    for (matx_int_t i = 0; i < (A)->nrows; ++i) {          \
+                        const matx_int_t aidx = i + j * (A)->stride;       \
+                        const matx_int_t oidx = i + j * (OUT)->stride;    \
                         __VA_ARGS__;                                         \
                     }                                                        \
             }                                                                \
         } else if ((A)->stride == (A)->ncols && (OUT)->stride == (OUT)->ncols) { \
-            const matx_int64_t count = (A)->nrows * (A)->ncols;              \
-            for (matx_int64_t index = 0; index < count; ++index) {           \
-                const matx_int64_t aidx = index;                             \
-                const matx_int64_t oidx = index;                             \
+            const matx_int_t count = (A)->nrows * (A)->ncols;              \
+            for (matx_int_t index = 0; index < count; ++index) {           \
+                const matx_int_t aidx = index;                             \
+                const matx_int_t oidx = index;                             \
                 __VA_ARGS__;                                                 \
             }                                                                \
         } else {                                                             \
-            for (matx_int64_t i = 0; i < (A)->nrows; ++i)                    \
-                for (matx_int64_t j = 0; j < (A)->ncols; ++j) {              \
-                    const matx_int64_t aidx = i * (A)->stride + j;           \
-                    const matx_int64_t oidx = i * (OUT)->stride + j;        \
+            for (matx_int_t i = 0; i < (A)->nrows; ++i)                    \
+                for (matx_int_t j = 0; j < (A)->ncols; ++j) {              \
+                    const matx_int_t aidx = i * (A)->stride + j;           \
+                    const matx_int_t oidx = i * (OUT)->stride + j;        \
                     __VA_ARGS__;                                             \
                 }                                                            \
         }                                                                    \
@@ -93,8 +93,8 @@
 matx_status_t matx_dense_##PREFIX##_create(const matx_alloc_t* alloc,          \
                                            matx_dense_##PREFIX##_t* out,       \
                                            matx_layout_t layout,               \
-                                           matx_int64_t rows,                  \
-                                           matx_int64_t cols,                  \
+                                           matx_int_t rows,                  \
+                                           matx_int_t cols,                  \
                                            SCA_TYPE* data)                     \
 {                                                                              \
     if (!out || !alloc || !alloc->malloc_fn || !alloc->free_fn                 \
@@ -107,7 +107,7 @@ matx_status_t matx_dense_##PREFIX##_create(const matx_alloc_t* alloc,          \
         return MATX_ERR_INVALID_ARG;                                           \
     }                                                                          \
     const size_t element_count = (size_t) rows * (size_t) cols;                \
-    if (element_count > SIZE_MAX / sizeof(SCA_TYPE)) {                         \
+    if (element_count > MATX_INT_MAX || element_count > SIZE_MAX / sizeof(SCA_TYPE)) {                         \
         MATX_ERROR("%s: matrix byte size overflow", __func__);                \
         return MATX_ERR_INVALID_ARG;                                           \
     }                                                                          \
@@ -158,7 +158,7 @@ matx_status_t matx_dense_##PREFIX##_dup(const matx_alloc_t* alloc,             \
     matx_status_t st = matx_dense_##PREFIX##_create(                           \
         alloc, &copy, in->layout, in->nrows, in->ncols, NULL);                  \
     if (st != MATX_OK) return st;                                              \
-    const matx_int64_t minor = (in->layout == MATX_COL_MAJOR)                   \
+    const matx_int_t minor = (in->layout == MATX_COL_MAJOR)                   \
         ? in->nrows : in->ncols;                                                \
     if (in->stride == minor) {                                                 \
         const size_t data_bytes = (size_t) in->nrows                           \
@@ -176,9 +176,9 @@ matx_status_t matx_dense_##PREFIX##_dup(const matx_alloc_t* alloc,             \
 #define MATX_DEF_DENSE_WRAP(PREFIX, OPAQUE, SCA_TYPE)               \
 matx_status_t matx_dense_##PREFIX##_wrap(const matx_alloc_t* alloc,            \
                                           matx_dense_##PREFIX##_t* out,         \
-                                          matx_int64_t rows,                    \
-                                          matx_int64_t cols,                    \
-                                          matx_int64_t stride,                  \
+                                          matx_int_t rows,                    \
+                                          matx_int_t cols,                    \
+                                          matx_int_t stride,                  \
                                           matx_layout_t layout,                 \
                                           SCA_TYPE* data)                       \
 {                                                                              \
@@ -191,8 +191,8 @@ matx_status_t matx_dense_##PREFIX##_wrap(const matx_alloc_t* alloc,            \
         MATX_ERROR("%s: invalid argument", __func__);                          \
         return MATX_ERR_INVALID_ARG;                                           \
     }                                                                          \
-    const matx_int64_t major = (layout == MATX_COL_MAJOR) ? cols : rows;        \
-    const matx_int64_t minor = (layout == MATX_COL_MAJOR) ? rows : cols;        \
+    const matx_int_t major = (layout == MATX_COL_MAJOR) ? cols : rows;        \
+    const matx_int_t minor = (layout == MATX_COL_MAJOR) ? rows : cols;        \
     if (layout == MATX_COL_MAJOR) {                                            \
         if (stride < rows) {                                                   \
             MATX_ERROR("%s: invalid argument", __func__);                      \
@@ -204,7 +204,9 @@ matx_status_t matx_dense_##PREFIX##_wrap(const matx_alloc_t* alloc,            \
             return MATX_ERR_INVALID_ARG;                                       \
         }                                                                      \
     }                                                                          \
-    const size_t max_elements = SIZE_MAX / sizeof(SCA_TYPE);                    \
+    const size_t storage_limit = SIZE_MAX / sizeof(SCA_TYPE);                  \
+    const size_t max_elements = storage_limit < MATX_INT_MAX                  \
+        ? storage_limit : MATX_INT_MAX;                    \
     if ((uint64_t) minor > max_elements || (uint64_t) stride > max_elements    \
         || (uint64_t) (major - 1) > (max_elements - (size_t) minor)            \
                                       / (size_t) stride) {                      \
@@ -254,7 +256,7 @@ matx_status_t matx_dense_##PREFIX##_fill(matx_dense_##PREFIX##_t m,             
         MATX_ERROR("%s: invalid argument", __func__);                          \
         return MATX_ERR_INVALID_ARG;                                           \
     }                                                                          \
-    const matx_int64_t minor = (m->layout == MATX_COL_MAJOR)                    \
+    const matx_int_t minor = (m->layout == MATX_COL_MAJOR)                    \
         ? m->nrows : m->ncols;                                                  \
     if (m->stride == minor) {                                                   \
         const size_t count = (size_t) m->nrows * (size_t) m->ncols;             \
@@ -263,12 +265,12 @@ matx_status_t matx_dense_##PREFIX##_fill(matx_dense_##PREFIX##_t m,             
         return MATX_OK;                                                         \
     }                                                                          \
     if (m->layout == MATX_COL_MAJOR) {                                         \
-        for (matx_int64_t j = 0; j < m->ncols; ++j)                            \
-            for (matx_int64_t i = 0; i < m->nrows; ++i)                        \
+        for (matx_int_t j = 0; j < m->ncols; ++j)                            \
+            for (matx_int_t i = 0; i < m->nrows; ++i)                        \
                 m->data[i + j * m->stride] = val;                              \
     } else {                                                                   \
-        for (matx_int64_t i = 0; i < m->nrows; ++i)                            \
-            for (matx_int64_t j = 0; j < m->ncols; ++j)                        \
+        for (matx_int_t i = 0; i < m->nrows; ++i)                            \
+            for (matx_int_t j = 0; j < m->ncols; ++j)                        \
                 m->data[i * m->stride + j] = val;                              \
     }                                                                          \
     return MATX_OK;                                                            \
@@ -281,7 +283,7 @@ matx_status_t matx_dense_##PREFIX##_zeros(matx_dense_##PREFIX##_t m)            
         MATX_ERROR("%s: invalid argument", __func__);                          \
         return MATX_ERR_INVALID_ARG;                                           \
     }                                                                          \
-    const matx_int64_t minor = (m->layout == MATX_COL_MAJOR)                    \
+    const matx_int_t minor = (m->layout == MATX_COL_MAJOR)                    \
         ? m->nrows : m->ncols;                                                  \
     if (m->stride == minor) {                                                   \
         memset(m->data, 0, (size_t) m->nrows * (size_t) m->ncols               \
@@ -289,11 +291,11 @@ matx_status_t matx_dense_##PREFIX##_zeros(matx_dense_##PREFIX##_t m)            
         return MATX_OK;                                                         \
     }                                                                          \
     if (m->layout == MATX_COL_MAJOR) {                                         \
-        for (matx_int64_t j = 0; j < m->ncols; ++j)                            \
+        for (matx_int_t j = 0; j < m->ncols; ++j)                            \
             memset(m->data + j * m->stride, 0,                                  \
                    (size_t) m->nrows * sizeof(SCA_TYPE));                       \
     } else {                                                                   \
-        for (matx_int64_t i = 0; i < m->nrows; ++i)                            \
+        for (matx_int_t i = 0; i < m->nrows; ++i)                            \
             memset(m->data + i * m->stride, 0,                                  \
                    (size_t) m->ncols * sizeof(SCA_TYPE));                       \
     }                                                                          \
@@ -315,7 +317,7 @@ matx_status_t matx_diag_##PREFIX##_create(const matx_alloc_t* alloc,            
     if (st != MATX_OK)                                                         \
         return st;                                                             \
     matx_dense_##PREFIX##_zeros(*out);                                          \
-    for (matx_int64_t i = 0; i < diag->n; ++i)                                 \
+    for (matx_int_t i = 0; i < diag->n; ++i)                                 \
         (*out)->data[i + i * (*out)->stride] = diag->data[i * diag->stride];   \
     return MATX_OK;                                                            \
 }
@@ -329,12 +331,12 @@ matx_status_t matx_dense_##PREFIX##_get_diag(const matx_alloc_t* alloc,         
         MATX_ERROR("%s: invalid argument", __func__);                          \
         return MATX_ERR_INVALID_ARG;                                           \
     }                                                                          \
-    matx_int64_t n = A->nrows < A->ncols ? A->nrows : A->ncols;                \
+    matx_int_t n = A->nrows < A->ncols ? A->nrows : A->ncols;                \
     matx_status_t st = matx_vec_##PREFIX##_create(alloc, out, NULL, n);         \
     if (st != MATX_OK)                                                         \
         return st;                                                             \
-    for (matx_int64_t i = 0; i < n; ++i) {                                     \
-        matx_int64_t idx = (A->layout == MATX_COL_MAJOR)                        \
+    for (matx_int_t i = 0; i < n; ++i) {                                     \
+        matx_int_t idx = (A->layout == MATX_COL_MAJOR)                        \
                             ? i + i * A->stride                                 \
                             : i * A->stride + i;                                \
         (*out)->data[i] = A->data[idx];                                        \
@@ -345,10 +347,10 @@ matx_status_t matx_dense_##PREFIX##_get_diag(const matx_alloc_t* alloc,         
 #define MATX_DEF_GET_BLOCK(PREFIX, OPAQUE, SCA_TYPE)                         \
 matx_status_t matx_dense_##PREFIX##_get_block(const matx_alloc_t* alloc,       \
                                                const matx_dense_##PREFIX##_t A,\
-                                               matx_int64_t rs,                \
-                                               matx_int64_t re,                \
-                                               matx_int64_t cs,                \
-                                               matx_int64_t ce,                \
+                                               matx_int_t rs,                \
+                                               matx_int_t re,                \
+                                               matx_int_t cs,                \
+                                               matx_int_t ce,                \
                                                matx_dense_##PREFIX##_t* out)   \
 {                                                                              \
     if (!alloc || !A || !out || rs < 0 || re <= rs || cs < 0 || ce <= cs       \
@@ -356,8 +358,8 @@ matx_status_t matx_dense_##PREFIX##_get_block(const matx_alloc_t* alloc,       \
         MATX_ERROR("%s: invalid argument", __func__);                          \
         return MATX_ERR_INVALID_ARG;                                           \
     }                                                                          \
-    const matx_int64_t nrows_out = re - rs;                                    \
-    const matx_int64_t ncols_out = ce - cs;                                    \
+    const matx_int_t nrows_out = re - rs;                                    \
+    const matx_int_t ncols_out = ce - cs;                                    \
     matx_status_t st = matx_dense_##PREFIX##_create(alloc, out,                 \
                                                      A->layout,                 \
                                                      nrows_out, ncols_out,      \
@@ -365,17 +367,17 @@ matx_status_t matx_dense_##PREFIX##_get_block(const matx_alloc_t* alloc,       \
     if (st != MATX_OK)                                                         \
         return st;                                                             \
     if (A->layout == MATX_COL_MAJOR) {                                         \
-        for (matx_int64_t j = 0; j < ncols_out; ++j)                           \
-            for (matx_int64_t i = 0; i < nrows_out; ++i) {                     \
-                const matx_int64_t src_idx = (rs + i) + (cs + j) * A->stride;  \
-                const matx_int64_t dst_idx = i + j * (*out)->stride;           \
+        for (matx_int_t j = 0; j < ncols_out; ++j)                           \
+            for (matx_int_t i = 0; i < nrows_out; ++i) {                     \
+                const matx_int_t src_idx = (rs + i) + (cs + j) * A->stride;  \
+                const matx_int_t dst_idx = i + j * (*out)->stride;           \
                 (*out)->data[dst_idx] = A->data[src_idx];                      \
             }                                                                  \
     } else {                                                                   \
-        for (matx_int64_t i = 0; i < nrows_out; ++i)                           \
-            for (matx_int64_t j = 0; j < ncols_out; ++j) {                     \
-                const matx_int64_t src_idx = (rs + i) * A->stride + cs + j;    \
-                const matx_int64_t dst_idx = i * (*out)->stride + j;           \
+        for (matx_int_t i = 0; i < nrows_out; ++i)                           \
+            for (matx_int_t j = 0; j < ncols_out; ++j) {                     \
+                const matx_int_t src_idx = (rs + i) * A->stride + cs + j;    \
+                const matx_int_t dst_idx = i * (*out)->stride + j;           \
                 (*out)->data[dst_idx] = A->data[src_idx];                      \
             }                                                                  \
     }                                                                          \
@@ -385,18 +387,18 @@ matx_status_t matx_dense_##PREFIX##_get_block(const matx_alloc_t* alloc,       \
 #define MATX_DEF_SET_BLOCK(PREFIX, OPAQUE, SCA_TYPE)                         \
 matx_status_t matx_dense_##PREFIX##_set_block(                                 \
     const matx_dense_##PREFIX##_t A,                                           \
-    matx_int64_t rs, matx_int64_t re,                                          \
-    matx_int64_t cs, matx_int64_t ce,                                          \
+    matx_int_t rs, matx_int_t re,                                          \
+    matx_int_t cs, matx_int_t ce,                                          \
     matx_dense_##PREFIX##_t B,                                                 \
-    matx_int64_t dr, matx_int64_t dc)                                          \
+    matx_int_t dr, matx_int_t dc)                                          \
 {                                                                              \
     if (!A || !B || rs < 0 || re <= rs || cs < 0 || ce <= cs                   \
         || dr < 0 || dc < 0) {                                                 \
         MATX_ERROR("%s: invalid argument", __func__);                          \
         return MATX_ERR_INVALID_ARG;                                           \
     }                                                                          \
-    const matx_int64_t nrows_blk = re - rs;                                    \
-    const matx_int64_t ncols_blk = ce - cs;                                    \
+    const matx_int_t nrows_blk = re - rs;                                    \
+    const matx_int_t ncols_blk = ce - cs;                                    \
     if (re > A->nrows || ce > A->ncols                                         \
         || nrows_blk > B->nrows || ncols_blk > B->ncols                        \
         || dr > B->nrows - nrows_blk || dc > B->ncols - ncols_blk) {           \
@@ -408,17 +410,17 @@ matx_status_t matx_dense_##PREFIX##_set_block(                                 \
         return MATX_ERR_INVALID_ARG;                                           \
     }                                                                          \
     if (A->layout == MATX_COL_MAJOR) {                                         \
-        for (matx_int64_t j = 0; j < ncols_blk; ++j)                           \
-            for (matx_int64_t i = 0; i < nrows_blk; ++i) {                     \
-                const matx_int64_t src_idx = (rs + i) + (cs + j) * A->stride;  \
-                const matx_int64_t dst_idx = (dr + i) + (dc + j) * B->stride;  \
+        for (matx_int_t j = 0; j < ncols_blk; ++j)                           \
+            for (matx_int_t i = 0; i < nrows_blk; ++i) {                     \
+                const matx_int_t src_idx = (rs + i) + (cs + j) * A->stride;  \
+                const matx_int_t dst_idx = (dr + i) + (dc + j) * B->stride;  \
                 B->data[dst_idx] = A->data[src_idx];                           \
             }                                                                  \
     } else {                                                                   \
-        for (matx_int64_t i = 0; i < nrows_blk; ++i)                           \
-            for (matx_int64_t j = 0; j < ncols_blk; ++j) {                     \
-                const matx_int64_t src_idx = (rs + i) * A->stride + cs + j;    \
-                const matx_int64_t dst_idx = (dr + i) * B->stride + dc + j;    \
+        for (matx_int_t i = 0; i < nrows_blk; ++i)                           \
+            for (matx_int_t j = 0; j < ncols_blk; ++j) {                     \
+                const matx_int_t src_idx = (rs + i) * A->stride + cs + j;    \
+                const matx_int_t dst_idx = (dr + i) * B->stride + dc + j;    \
                 B->data[dst_idx] = A->data[src_idx];                           \
             }                                                                  \
     }                                                                          \
@@ -463,8 +465,8 @@ MATX_DEF_SET_BLOCK(z_i8, matx_dense_z_i8_opaque_t, matx_complex_d_t)
 
 matx_status_t matx_dense_d_i8_slice(const matx_alloc_t* alloc,
                                     const matx_dense_d_i8_t A,
-                                    matx_int64_t rs, matx_int64_t re,
-                                    matx_int64_t cs, matx_int64_t ce,
+                                    matx_int_t rs, matx_int_t re,
+                                    matx_int_t cs, matx_int_t ce,
                                     matx_dense_d_i8_t* out)
 {
     if (!alloc || !A || !A->data || !out
@@ -473,8 +475,8 @@ matx_status_t matx_dense_d_i8_slice(const matx_alloc_t* alloc,
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-    const matx_int64_t nrows_out = re - rs;
-    const matx_int64_t ncols_out = ce - cs;
+    const matx_int_t nrows_out = re - rs;
+    const matx_int_t ncols_out = ce - cs;
     matx_dense_d_i8_opaque_t* view = matx_malloc(alloc, sizeof(*view));
     if (!view) {
         MATX_ERROR("%s: out of memory", __func__);
@@ -499,8 +501,8 @@ matx_status_t matx_dense_d_i8_slice(const matx_alloc_t* alloc,
 
 matx_status_t matx_dense_z_i8_slice(const matx_alloc_t* alloc,
                                     const matx_dense_z_i8_t A,
-                                    matx_int64_t rs, matx_int64_t re,
-                                    matx_int64_t cs, matx_int64_t ce,
+                                    matx_int_t rs, matx_int_t re,
+                                    matx_int_t cs, matx_int_t ce,
                                     matx_dense_z_i8_t* out)
 {
     if (!alloc || !A || !A->data || !out
@@ -509,8 +511,8 @@ matx_status_t matx_dense_z_i8_slice(const matx_alloc_t* alloc,
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-    const matx_int64_t nrows_out = re - rs;
-    const matx_int64_t ncols_out = ce - cs;
+    const matx_int_t nrows_out = re - rs;
+    const matx_int_t ncols_out = ce - cs;
     matx_dense_z_i8_opaque_t* view = matx_malloc(alloc, sizeof(*view));
     if (!view) {
         MATX_ERROR("%s: out of memory", __func__);
@@ -535,8 +537,8 @@ matx_status_t matx_dense_z_i8_slice(const matx_alloc_t* alloc,
 
 matx_status_t matx_vec_d_i8_slice(const matx_alloc_t* alloc,
                                   const matx_vec_d_i8_t v,
-                                  matx_int64_t start,
-                                  matx_int64_t n,
+                                  matx_int_t start,
+                                  matx_int_t n,
                                   matx_vec_d_i8_t* out)
 {
     if (!alloc || !v || !v->data || !out
@@ -563,8 +565,8 @@ matx_status_t matx_vec_d_i8_slice(const matx_alloc_t* alloc,
 
 matx_status_t matx_vec_z_i8_slice(const matx_alloc_t* alloc,
                                   const matx_vec_z_i8_t v,
-                                  matx_int64_t start,
-                                  matx_int64_t n,
+                                  matx_int_t start,
+                                  matx_int_t n,
                                   matx_vec_z_i8_t* out)
 {
     if (!alloc || !v || !v->data || !out
@@ -593,7 +595,7 @@ matx_status_t matx_vec_z_i8_slice(const matx_alloc_t* alloc,
 
 matx_status_t matx_dense_d_i8_get_row(const matx_alloc_t* alloc,
                                       const matx_dense_d_i8_t A,
-                                      matx_int64_t row,
+                                      matx_int_t row,
                                       matx_vec_d_i8_t* out)
 {
     if (!alloc || !A || !A->data || !out
@@ -605,10 +607,10 @@ matx_status_t matx_dense_d_i8_get_row(const matx_alloc_t* alloc,
     if (st != MATX_OK)
         return st;
     if (A->layout == MATX_COL_MAJOR) {
-        for (matx_int64_t j = 0; j < A->ncols; ++j)
+        for (matx_int_t j = 0; j < A->ncols; ++j)
             (*out)->data[j] = A->data[row + j * A->stride];
     } else {
-        for (matx_int64_t j = 0; j < A->ncols; ++j)
+        for (matx_int_t j = 0; j < A->ncols; ++j)
             (*out)->data[j] = A->data[row * A->stride + j];
     }
     return MATX_OK;
@@ -616,7 +618,7 @@ matx_status_t matx_dense_d_i8_get_row(const matx_alloc_t* alloc,
 
 matx_status_t matx_dense_z_i8_get_row(const matx_alloc_t* alloc,
                                       const matx_dense_z_i8_t A,
-                                      matx_int64_t row,
+                                      matx_int_t row,
                                       matx_vec_z_i8_t* out)
 {
     if (!alloc || !A || !A->data || !out
@@ -628,10 +630,10 @@ matx_status_t matx_dense_z_i8_get_row(const matx_alloc_t* alloc,
     if (st != MATX_OK)
         return st;
     if (A->layout == MATX_COL_MAJOR) {
-        for (matx_int64_t j = 0; j < A->ncols; ++j)
+        for (matx_int_t j = 0; j < A->ncols; ++j)
             (*out)->data[j] = A->data[row + j * A->stride];
     } else {
-        for (matx_int64_t j = 0; j < A->ncols; ++j)
+        for (matx_int_t j = 0; j < A->ncols; ++j)
             (*out)->data[j] = A->data[row * A->stride + j];
     }
     return MATX_OK;
@@ -639,7 +641,7 @@ matx_status_t matx_dense_z_i8_get_row(const matx_alloc_t* alloc,
 
 matx_status_t matx_dense_d_i8_get_col(const matx_alloc_t* alloc,
                                       const matx_dense_d_i8_t A,
-                                      matx_int64_t col,
+                                      matx_int_t col,
                                       matx_vec_d_i8_t* out)
 {
     if (!alloc || !A || !A->data || !out
@@ -651,10 +653,10 @@ matx_status_t matx_dense_d_i8_get_col(const matx_alloc_t* alloc,
     if (st != MATX_OK)
         return st;
     if (A->layout == MATX_COL_MAJOR) {
-        for (matx_int64_t i = 0; i < A->nrows; ++i)
+        for (matx_int_t i = 0; i < A->nrows; ++i)
             (*out)->data[i] = A->data[i + col * A->stride];
     } else {
-        for (matx_int64_t i = 0; i < A->nrows; ++i)
+        for (matx_int_t i = 0; i < A->nrows; ++i)
             (*out)->data[i] = A->data[i * A->stride + col];
     }
     return MATX_OK;
@@ -662,7 +664,7 @@ matx_status_t matx_dense_d_i8_get_col(const matx_alloc_t* alloc,
 
 matx_status_t matx_dense_z_i8_get_col(const matx_alloc_t* alloc,
                                       const matx_dense_z_i8_t A,
-                                      matx_int64_t col,
+                                      matx_int_t col,
                                       matx_vec_z_i8_t* out)
 {
     if (!alloc || !A || !A->data || !out
@@ -674,10 +676,10 @@ matx_status_t matx_dense_z_i8_get_col(const matx_alloc_t* alloc,
     if (st != MATX_OK)
         return st;
     if (A->layout == MATX_COL_MAJOR) {
-        for (matx_int64_t i = 0; i < A->nrows; ++i)
+        for (matx_int_t i = 0; i < A->nrows; ++i)
             (*out)->data[i] = A->data[i + col * A->stride];
     } else {
-        for (matx_int64_t i = 0; i < A->nrows; ++i)
+        for (matx_int_t i = 0; i < A->nrows; ++i)
             (*out)->data[i] = A->data[i * A->stride + col];
     }
     return MATX_OK;
@@ -686,7 +688,7 @@ matx_status_t matx_dense_z_i8_get_col(const matx_alloc_t* alloc,
 /* ---- Row / column assignment (deep copy from vector) ---- */
 
 matx_status_t matx_dense_d_i8_set_row(matx_dense_d_i8_t A,
-                                      matx_int64_t row,
+                                      matx_int_t row,
                                       const matx_vec_d_i8_t v)
 {
     if (!A || !A->data || !v || !v->data
@@ -696,17 +698,17 @@ matx_status_t matx_dense_d_i8_set_row(matx_dense_d_i8_t A,
         return MATX_ERR_INVALID_ARG;
     }
     if (A->layout == MATX_COL_MAJOR) {
-        for (matx_int64_t j = 0; j < A->ncols; ++j)
+        for (matx_int_t j = 0; j < A->ncols; ++j)
             A->data[row + j * A->stride] = v->data[j * v->stride];
     } else {
-        for (matx_int64_t j = 0; j < A->ncols; ++j)
+        for (matx_int_t j = 0; j < A->ncols; ++j)
             A->data[row * A->stride + j] = v->data[j * v->stride];
     }
     return MATX_OK;
 }
 
 matx_status_t matx_dense_z_i8_set_row(matx_dense_z_i8_t A,
-                                      matx_int64_t row,
+                                      matx_int_t row,
                                       const matx_vec_z_i8_t v)
 {
     if (!A || !A->data || !v || !v->data
@@ -716,17 +718,17 @@ matx_status_t matx_dense_z_i8_set_row(matx_dense_z_i8_t A,
         return MATX_ERR_INVALID_ARG;
     }
     if (A->layout == MATX_COL_MAJOR) {
-        for (matx_int64_t j = 0; j < A->ncols; ++j)
+        for (matx_int_t j = 0; j < A->ncols; ++j)
             A->data[row + j * A->stride] = v->data[j * v->stride];
     } else {
-        for (matx_int64_t j = 0; j < A->ncols; ++j)
+        for (matx_int_t j = 0; j < A->ncols; ++j)
             A->data[row * A->stride + j] = v->data[j * v->stride];
     }
     return MATX_OK;
 }
 
 matx_status_t matx_dense_d_i8_set_col(matx_dense_d_i8_t A,
-                                      matx_int64_t col,
+                                      matx_int_t col,
                                       const matx_vec_d_i8_t v)
 {
     if (!A || !A->data || !v || !v->data
@@ -736,17 +738,17 @@ matx_status_t matx_dense_d_i8_set_col(matx_dense_d_i8_t A,
         return MATX_ERR_INVALID_ARG;
     }
     if (A->layout == MATX_COL_MAJOR) {
-        for (matx_int64_t i = 0; i < A->nrows; ++i)
+        for (matx_int_t i = 0; i < A->nrows; ++i)
             A->data[i + col * A->stride] = v->data[i * v->stride];
     } else {
-        for (matx_int64_t i = 0; i < A->nrows; ++i)
+        for (matx_int_t i = 0; i < A->nrows; ++i)
             A->data[i * A->stride + col] = v->data[i * v->stride];
     }
     return MATX_OK;
 }
 
 matx_status_t matx_dense_z_i8_set_col(matx_dense_z_i8_t A,
-                                      matx_int64_t col,
+                                      matx_int_t col,
                                       const matx_vec_z_i8_t v)
 {
     if (!A || !A->data || !v || !v->data
@@ -756,10 +758,10 @@ matx_status_t matx_dense_z_i8_set_col(matx_dense_z_i8_t A,
         return MATX_ERR_INVALID_ARG;
     }
     if (A->layout == MATX_COL_MAJOR) {
-        for (matx_int64_t i = 0; i < A->nrows; ++i)
+        for (matx_int_t i = 0; i < A->nrows; ++i)
             A->data[i + col * A->stride] = v->data[i * v->stride];
     } else {
-        for (matx_int64_t i = 0; i < A->nrows; ++i)
+        for (matx_int_t i = 0; i < A->nrows; ++i)
             A->data[i * A->stride + col] = v->data[i * v->stride];
     }
     return MATX_OK;
@@ -769,7 +771,7 @@ matx_status_t matx_dense_z_i8_set_col(matx_dense_z_i8_t A,
 
 matx_status_t matx_dense_d_i8_get_rows(const matx_alloc_t* alloc,
                                        const matx_dense_d_i8_t A,
-                                       matx_int64_t rs, matx_int64_t re,
+                                       matx_int_t rs, matx_int_t re,
                                        matx_dense_d_i8_t* out)
 {
     if (!alloc || !A || !A->data || !out
@@ -777,23 +779,23 @@ matx_status_t matx_dense_d_i8_get_rows(const matx_alloc_t* alloc,
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-    const matx_int64_t nrows_out = re - rs;
+    const matx_int_t nrows_out = re - rs;
     matx_status_t st = matx_dense_d_i8_create(alloc, out, A->layout,
                                                nrows_out, A->ncols, NULL);
     if (st != MATX_OK)
         return st;
     if (A->layout == MATX_COL_MAJOR) {
-        for (matx_int64_t j = 0; j < A->ncols; ++j)
-            for (matx_int64_t i = 0; i < nrows_out; ++i) {
-                const matx_int64_t src = (rs + i) + j * A->stride;
-                const matx_int64_t dst = i + j * (*out)->stride;
+        for (matx_int_t j = 0; j < A->ncols; ++j)
+            for (matx_int_t i = 0; i < nrows_out; ++i) {
+                const matx_int_t src = (rs + i) + j * A->stride;
+                const matx_int_t dst = i + j * (*out)->stride;
                 (*out)->data[dst] = A->data[src];
             }
     } else {
-        for (matx_int64_t i = 0; i < nrows_out; ++i)
-            for (matx_int64_t j = 0; j < A->ncols; ++j) {
-                const matx_int64_t src = (rs + i) * A->stride + j;
-                const matx_int64_t dst = i * (*out)->stride + j;
+        for (matx_int_t i = 0; i < nrows_out; ++i)
+            for (matx_int_t j = 0; j < A->ncols; ++j) {
+                const matx_int_t src = (rs + i) * A->stride + j;
+                const matx_int_t dst = i * (*out)->stride + j;
                 (*out)->data[dst] = A->data[src];
             }
     }
@@ -802,7 +804,7 @@ matx_status_t matx_dense_d_i8_get_rows(const matx_alloc_t* alloc,
 
 matx_status_t matx_dense_z_i8_get_rows(const matx_alloc_t* alloc,
                                        const matx_dense_z_i8_t A,
-                                       matx_int64_t rs, matx_int64_t re,
+                                       matx_int_t rs, matx_int_t re,
                                        matx_dense_z_i8_t* out)
 {
     if (!alloc || !A || !A->data || !out
@@ -810,23 +812,23 @@ matx_status_t matx_dense_z_i8_get_rows(const matx_alloc_t* alloc,
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-    const matx_int64_t nrows_out = re - rs;
+    const matx_int_t nrows_out = re - rs;
     matx_status_t st = matx_dense_z_i8_create(alloc, out, A->layout,
                                                nrows_out, A->ncols, NULL);
     if (st != MATX_OK)
         return st;
     if (A->layout == MATX_COL_MAJOR) {
-        for (matx_int64_t j = 0; j < A->ncols; ++j)
-            for (matx_int64_t i = 0; i < nrows_out; ++i) {
-                const matx_int64_t src = (rs + i) + j * A->stride;
-                const matx_int64_t dst = i + j * (*out)->stride;
+        for (matx_int_t j = 0; j < A->ncols; ++j)
+            for (matx_int_t i = 0; i < nrows_out; ++i) {
+                const matx_int_t src = (rs + i) + j * A->stride;
+                const matx_int_t dst = i + j * (*out)->stride;
                 (*out)->data[dst] = A->data[src];
             }
     } else {
-        for (matx_int64_t i = 0; i < nrows_out; ++i)
-            for (matx_int64_t j = 0; j < A->ncols; ++j) {
-                const matx_int64_t src = (rs + i) * A->stride + j;
-                const matx_int64_t dst = i * (*out)->stride + j;
+        for (matx_int_t i = 0; i < nrows_out; ++i)
+            for (matx_int_t j = 0; j < A->ncols; ++j) {
+                const matx_int_t src = (rs + i) * A->stride + j;
+                const matx_int_t dst = i * (*out)->stride + j;
                 (*out)->data[dst] = A->data[src];
             }
     }
@@ -835,7 +837,7 @@ matx_status_t matx_dense_z_i8_get_rows(const matx_alloc_t* alloc,
 
 matx_status_t matx_dense_d_i8_get_cols(const matx_alloc_t* alloc,
                                        const matx_dense_d_i8_t A,
-                                       matx_int64_t cs, matx_int64_t ce,
+                                       matx_int_t cs, matx_int_t ce,
                                        matx_dense_d_i8_t* out)
 {
     if (!alloc || !A || !A->data || !out
@@ -843,23 +845,23 @@ matx_status_t matx_dense_d_i8_get_cols(const matx_alloc_t* alloc,
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-    const matx_int64_t ncols_out = ce - cs;
+    const matx_int_t ncols_out = ce - cs;
     matx_status_t st = matx_dense_d_i8_create(alloc, out, A->layout,
                                                A->nrows, ncols_out, NULL);
     if (st != MATX_OK)
         return st;
     if (A->layout == MATX_COL_MAJOR) {
-        for (matx_int64_t j = 0; j < ncols_out; ++j)
-            for (matx_int64_t i = 0; i < A->nrows; ++i) {
-                const matx_int64_t src = i + (cs + j) * A->stride;
-                const matx_int64_t dst = i + j * (*out)->stride;
+        for (matx_int_t j = 0; j < ncols_out; ++j)
+            for (matx_int_t i = 0; i < A->nrows; ++i) {
+                const matx_int_t src = i + (cs + j) * A->stride;
+                const matx_int_t dst = i + j * (*out)->stride;
                 (*out)->data[dst] = A->data[src];
             }
     } else {
-        for (matx_int64_t i = 0; i < A->nrows; ++i)
-            for (matx_int64_t j = 0; j < ncols_out; ++j) {
-                const matx_int64_t src = i * A->stride + cs + j;
-                const matx_int64_t dst = i * (*out)->stride + j;
+        for (matx_int_t i = 0; i < A->nrows; ++i)
+            for (matx_int_t j = 0; j < ncols_out; ++j) {
+                const matx_int_t src = i * A->stride + cs + j;
+                const matx_int_t dst = i * (*out)->stride + j;
                 (*out)->data[dst] = A->data[src];
             }
     }
@@ -868,7 +870,7 @@ matx_status_t matx_dense_d_i8_get_cols(const matx_alloc_t* alloc,
 
 matx_status_t matx_dense_z_i8_get_cols(const matx_alloc_t* alloc,
                                        const matx_dense_z_i8_t A,
-                                       matx_int64_t cs, matx_int64_t ce,
+                                       matx_int_t cs, matx_int_t ce,
                                        matx_dense_z_i8_t* out)
 {
     if (!alloc || !A || !A->data || !out
@@ -876,23 +878,23 @@ matx_status_t matx_dense_z_i8_get_cols(const matx_alloc_t* alloc,
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-    const matx_int64_t ncols_out = ce - cs;
+    const matx_int_t ncols_out = ce - cs;
     matx_status_t st = matx_dense_z_i8_create(alloc, out, A->layout,
                                                A->nrows, ncols_out, NULL);
     if (st != MATX_OK)
         return st;
     if (A->layout == MATX_COL_MAJOR) {
-        for (matx_int64_t j = 0; j < ncols_out; ++j)
-            for (matx_int64_t i = 0; i < A->nrows; ++i) {
-                const matx_int64_t src = i + (cs + j) * A->stride;
-                const matx_int64_t dst = i + j * (*out)->stride;
+        for (matx_int_t j = 0; j < ncols_out; ++j)
+            for (matx_int_t i = 0; i < A->nrows; ++i) {
+                const matx_int_t src = i + (cs + j) * A->stride;
+                const matx_int_t dst = i + j * (*out)->stride;
                 (*out)->data[dst] = A->data[src];
             }
     } else {
-        for (matx_int64_t i = 0; i < A->nrows; ++i)
-            for (matx_int64_t j = 0; j < ncols_out; ++j) {
-                const matx_int64_t src = i * A->stride + cs + j;
-                const matx_int64_t dst = i * (*out)->stride + j;
+        for (matx_int_t i = 0; i < A->nrows; ++i)
+            for (matx_int_t j = 0; j < ncols_out; ++j) {
+                const matx_int_t src = i * A->stride + cs + j;
+                const matx_int_t dst = i * (*out)->stride + j;
                 (*out)->data[dst] = A->data[src];
             }
     }
@@ -915,17 +917,17 @@ matx_status_t matx_dense_d_i8_tril(const matx_alloc_t* alloc,
         return st;
     matx_dense_d_i8_zeros(*out);
     if (A->layout == MATX_COL_MAJOR) {
-        for (matx_int64_t j = 0; j < A->ncols; ++j)
-            for (matx_int64_t i = j; i < A->nrows; ++i) {
-                const matx_int64_t src = i + j * A->stride;
-                const matx_int64_t dst = i + j * (*out)->stride;
+        for (matx_int_t j = 0; j < A->ncols; ++j)
+            for (matx_int_t i = j; i < A->nrows; ++i) {
+                const matx_int_t src = i + j * A->stride;
+                const matx_int_t dst = i + j * (*out)->stride;
                 (*out)->data[dst] = A->data[src];
             }
     } else {
-        for (matx_int64_t i = 0; i < A->nrows; ++i)
-            for (matx_int64_t j = 0; j <= i && j < A->ncols; ++j) {
-                const matx_int64_t src = i * A->stride + j;
-                const matx_int64_t dst = i * (*out)->stride + j;
+        for (matx_int_t i = 0; i < A->nrows; ++i)
+            for (matx_int_t j = 0; j <= i && j < A->ncols; ++j) {
+                const matx_int_t src = i * A->stride + j;
+                const matx_int_t dst = i * (*out)->stride + j;
                 (*out)->data[dst] = A->data[src];
             }
     }
@@ -946,17 +948,17 @@ matx_status_t matx_dense_z_i8_tril(const matx_alloc_t* alloc,
         return st;
     matx_dense_z_i8_zeros(*out);
     if (A->layout == MATX_COL_MAJOR) {
-        for (matx_int64_t j = 0; j < A->ncols; ++j)
-            for (matx_int64_t i = j; i < A->nrows; ++i) {
-                const matx_int64_t src = i + j * A->stride;
-                const matx_int64_t dst = i + j * (*out)->stride;
+        for (matx_int_t j = 0; j < A->ncols; ++j)
+            for (matx_int_t i = j; i < A->nrows; ++i) {
+                const matx_int_t src = i + j * A->stride;
+                const matx_int_t dst = i + j * (*out)->stride;
                 (*out)->data[dst] = A->data[src];
             }
     } else {
-        for (matx_int64_t i = 0; i < A->nrows; ++i)
-            for (matx_int64_t j = 0; j <= i && j < A->ncols; ++j) {
-                const matx_int64_t src = i * A->stride + j;
-                const matx_int64_t dst = i * (*out)->stride + j;
+        for (matx_int_t i = 0; i < A->nrows; ++i)
+            for (matx_int_t j = 0; j <= i && j < A->ncols; ++j) {
+                const matx_int_t src = i * A->stride + j;
+                const matx_int_t dst = i * (*out)->stride + j;
                 (*out)->data[dst] = A->data[src];
             }
     }
@@ -977,17 +979,17 @@ matx_status_t matx_dense_d_i8_triu(const matx_alloc_t* alloc,
         return st;
     matx_dense_d_i8_zeros(*out);
     if (A->layout == MATX_COL_MAJOR) {
-        for (matx_int64_t j = 0; j < A->ncols; ++j)
-            for (matx_int64_t i = 0; i <= j && i < A->nrows; ++i) {
-                const matx_int64_t src = i + j * A->stride;
-                const matx_int64_t dst = i + j * (*out)->stride;
+        for (matx_int_t j = 0; j < A->ncols; ++j)
+            for (matx_int_t i = 0; i <= j && i < A->nrows; ++i) {
+                const matx_int_t src = i + j * A->stride;
+                const matx_int_t dst = i + j * (*out)->stride;
                 (*out)->data[dst] = A->data[src];
             }
     } else {
-        for (matx_int64_t i = 0; i < A->nrows; ++i)
-            for (matx_int64_t j = i; j < A->ncols; ++j) {
-                const matx_int64_t src = i * A->stride + j;
-                const matx_int64_t dst = i * (*out)->stride + j;
+        for (matx_int_t i = 0; i < A->nrows; ++i)
+            for (matx_int_t j = i; j < A->ncols; ++j) {
+                const matx_int_t src = i * A->stride + j;
+                const matx_int_t dst = i * (*out)->stride + j;
                 (*out)->data[dst] = A->data[src];
             }
     }
@@ -1008,17 +1010,17 @@ matx_status_t matx_dense_z_i8_triu(const matx_alloc_t* alloc,
         return st;
     matx_dense_z_i8_zeros(*out);
     if (A->layout == MATX_COL_MAJOR) {
-        for (matx_int64_t j = 0; j < A->ncols; ++j)
-            for (matx_int64_t i = 0; i <= j && i < A->nrows; ++i) {
-                const matx_int64_t src = i + j * A->stride;
-                const matx_int64_t dst = i + j * (*out)->stride;
+        for (matx_int_t j = 0; j < A->ncols; ++j)
+            for (matx_int_t i = 0; i <= j && i < A->nrows; ++i) {
+                const matx_int_t src = i + j * A->stride;
+                const matx_int_t dst = i + j * (*out)->stride;
                 (*out)->data[dst] = A->data[src];
             }
     } else {
-        for (matx_int64_t i = 0; i < A->nrows; ++i)
-            for (matx_int64_t j = i; j < A->ncols; ++j) {
-                const matx_int64_t src = i * A->stride + j;
-                const matx_int64_t dst = i * (*out)->stride + j;
+        for (matx_int_t i = 0; i < A->nrows; ++i)
+            for (matx_int_t j = i; j < A->ncols; ++j) {
+                const matx_int_t src = i * A->stride + j;
+                const matx_int_t dst = i * (*out)->stride + j;
                 (*out)->data[dst] = A->data[src];
             }
     }
@@ -1045,8 +1047,8 @@ matx_status_t matx_dense_d_i8_trace(const matx_dense_d_i8_t A, matx_double* out)
         return MATX_ERR_INVALID_ARG;
     }
     matx_double sum = 0.0;
-    for (matx_int64_t i = 0; i < A->nrows; ++i) {
-        matx_int64_t idx = (A->layout == MATX_COL_MAJOR) ? i + i * A->stride : i * A->stride + i;
+    for (matx_int_t i = 0; i < A->nrows; ++i) {
+        matx_int_t idx = (A->layout == MATX_COL_MAJOR) ? i + i * A->stride : i * A->stride + i;
         sum += A->data[idx];
     }
     *out = sum;
@@ -1064,8 +1066,8 @@ matx_status_t matx_dense_z_i8_trace(const matx_dense_z_i8_t A, matx_complex_d_t*
         return MATX_ERR_INVALID_ARG;
     }
     matx_complex_d_t sum = {0.0, 0.0};
-    for (matx_int64_t i = 0; i < A->nrows; ++i) {
-        matx_int64_t idx = (A->layout == MATX_COL_MAJOR) ? i + i * A->stride : i * A->stride + i;
+    for (matx_int_t i = 0; i < A->nrows; ++i) {
+        matx_int_t idx = (A->layout == MATX_COL_MAJOR) ? i + i * A->stride : i * A->stride + i;
         sum.real += A->data[idx].real;
         sum.imag += A->data[idx].imag;
     }
@@ -1103,7 +1105,7 @@ matx_status_t matx_vec_d_i8_to_z_i8(const matx_alloc_t* alloc,
     matx_status_t st = matx_vec_z_i8_create(alloc, out, NULL, v->n);
     if (st != MATX_OK)
         return st;
-    for (matx_int64_t i = 0; i < v->n; ++i) {
+    for (matx_int_t i = 0; i < v->n; ++i) {
         (*out)->data[i].real = v->data[i * v->stride];
         (*out)->data[i].imag = 0.0;
     }
@@ -1866,15 +1868,15 @@ matx_status_t matx_dense_d_i8_add_scalar(matx_dense_d_i8_t m, matx_double val)
         return MATX_ERR_INVALID_ARG;
     }
     if (m->layout == MATX_COL_MAJOR) {
-        for (matx_int64_t j = 0; j < m->ncols; ++j) {
+        for (matx_int_t j = 0; j < m->ncols; ++j) {
             matx_double* column = m->data + j * m->stride;
-            for (matx_int64_t i = 0; i < m->nrows; ++i)
+            for (matx_int_t i = 0; i < m->nrows; ++i)
                 column[i] += val;
         }
     } else {
-        for (matx_int64_t i = 0; i < m->nrows; ++i) {
+        for (matx_int_t i = 0; i < m->nrows; ++i) {
             matx_double* row = m->data + i * m->stride;
-            for (matx_int64_t j = 0; j < m->ncols; ++j)
+            for (matx_int_t j = 0; j < m->ncols; ++j)
                 row[j] += val;
         }
     }
@@ -1888,17 +1890,17 @@ matx_status_t matx_dense_z_i8_add_scalar(matx_dense_z_i8_t m, matx_complex_d_t v
         return MATX_ERR_INVALID_ARG;
     }
     if (m->layout == MATX_COL_MAJOR) {
-        for (matx_int64_t j = 0; j < m->ncols; ++j) {
+        for (matx_int_t j = 0; j < m->ncols; ++j) {
             matx_complex_d_t* column = m->data + j * m->stride;
-            for (matx_int64_t i = 0; i < m->nrows; ++i) {
+            for (matx_int_t i = 0; i < m->nrows; ++i) {
                 column[i].real += val.real;
                 column[i].imag += val.imag;
             }
         }
     } else {
-        for (matx_int64_t i = 0; i < m->nrows; ++i) {
+        for (matx_int_t i = 0; i < m->nrows; ++i) {
             matx_complex_d_t* row = m->data + i * m->stride;
-            for (matx_int64_t j = 0; j < m->ncols; ++j) {
+            for (matx_int_t j = 0; j < m->ncols; ++j) {
                 row[j].real += val.real;
                 row[j].imag += val.imag;
             }
@@ -1914,15 +1916,15 @@ matx_status_t matx_dense_d_i8_mul_scalar(matx_dense_d_i8_t m, matx_double val)
         return MATX_ERR_INVALID_ARG;
     }
     if (m->layout == MATX_COL_MAJOR) {
-        for (matx_int64_t j = 0; j < m->ncols; ++j) {
+        for (matx_int_t j = 0; j < m->ncols; ++j) {
             matx_double* column = m->data + j * m->stride;
-            for (matx_int64_t i = 0; i < m->nrows; ++i)
+            for (matx_int_t i = 0; i < m->nrows; ++i)
                 column[i] *= val;
         }
     } else {
-        for (matx_int64_t i = 0; i < m->nrows; ++i) {
+        for (matx_int_t i = 0; i < m->nrows; ++i) {
             matx_double* row = m->data + i * m->stride;
-            for (matx_int64_t j = 0; j < m->ncols; ++j)
+            for (matx_int_t j = 0; j < m->ncols; ++j)
                 row[j] *= val;
         }
     }
@@ -1936,9 +1938,9 @@ matx_status_t matx_dense_z_i8_mul_scalar(matx_dense_z_i8_t m, matx_complex_d_t v
         return MATX_ERR_INVALID_ARG;
     }
     if (m->layout == MATX_COL_MAJOR) {
-        for (matx_int64_t j = 0; j < m->ncols; ++j) {
+        for (matx_int_t j = 0; j < m->ncols; ++j) {
             matx_complex_d_t* column = m->data + j * m->stride;
-            for (matx_int64_t i = 0; i < m->nrows; ++i) {
+            for (matx_int_t i = 0; i < m->nrows; ++i) {
                 const matx_double re = column[i].real;
                 const matx_double im = column[i].imag;
                 column[i].real = re * val.real - im * val.imag;
@@ -1946,9 +1948,9 @@ matx_status_t matx_dense_z_i8_mul_scalar(matx_dense_z_i8_t m, matx_complex_d_t v
             }
         }
     } else {
-        for (matx_int64_t i = 0; i < m->nrows; ++i) {
+        for (matx_int_t i = 0; i < m->nrows; ++i) {
             matx_complex_d_t* row = m->data + i * m->stride;
-            for (matx_int64_t j = 0; j < m->ncols; ++j) {
+            for (matx_int_t j = 0; j < m->ncols; ++j) {
                 const matx_double re = row[j].real;
                 const matx_double im = row[j].imag;
                 row[j].real = re * val.real - im * val.imag;
@@ -2008,7 +2010,7 @@ matx_status_t matx_vec_d_i8_rand_uniform(matx_vec_d_i8_t v,
         return MATX_ERR_INVALID_ARG;
     }
     uint64_t state = (uint64_t) seed;
-    for (matx_int64_t i = 0; i < v->n; ++i)
+    for (matx_int_t i = 0; i < v->n; ++i)
         v->data[i * v->stride] = matx_rand_uniform_fast(low, high, &state);
     return MATX_OK;
 }
@@ -2023,22 +2025,22 @@ matx_status_t matx_dense_d_i8_rand_uniform(matx_dense_d_i8_t m,
         return MATX_ERR_INVALID_ARG;
     }
     uint64_t state = (uint64_t) seed;
-    const matx_int64_t minor
+    const matx_int_t minor
         = (m->layout == MATX_COL_MAJOR) ? m->nrows : m->ncols;
     if (m->stride == minor) {
-        const matx_int64_t count = m->nrows * m->ncols;
-        for (matx_int64_t i = 0; i < count; ++i)
+        const matx_int_t count = m->nrows * m->ncols;
+        for (matx_int_t i = 0; i < count; ++i)
             m->data[i] = matx_rand_uniform_fast(low, high, &state);
     } else if (m->layout == MATX_COL_MAJOR) {
-        for (matx_int64_t j = 0; j < m->ncols; ++j) {
+        for (matx_int_t j = 0; j < m->ncols; ++j) {
             matx_double* column = m->data + j * m->stride;
-            for (matx_int64_t i = 0; i < m->nrows; ++i)
+            for (matx_int_t i = 0; i < m->nrows; ++i)
                 column[i] = matx_rand_uniform_fast(low, high, &state);
         }
     } else {
-        for (matx_int64_t i = 0; i < m->nrows; ++i) {
+        for (matx_int_t i = 0; i < m->nrows; ++i) {
             matx_double* row = m->data + i * m->stride;
-            for (matx_int64_t j = 0; j < m->ncols; ++j)
+            for (matx_int_t j = 0; j < m->ncols; ++j)
                 row[j] = matx_rand_uniform_fast(low, high, &state);
         }
     }
@@ -2055,7 +2057,7 @@ matx_status_t matx_vec_d_i8_rand_normal(matx_vec_d_i8_t v,
         return MATX_ERR_INVALID_ARG;
     }
     matx_rand_seed(seed);
-    for (matx_int64_t i = 0; i < v->n; ++i) {
+    for (matx_int_t i = 0; i < v->n; ++i) {
         matx_double u1 = matx_rand_uniform_double(0.0, 1.0);
         matx_double u2 = matx_rand_uniform_double(0.0, 1.0);
         matx_double z = sqrt(-2.0 * log(u1)) * cos(2.0 * 3.14159265358979323846 * u2);
@@ -2074,11 +2076,11 @@ matx_status_t matx_dense_d_i8_rand_normal(matx_dense_d_i8_t m,
         return MATX_ERR_INVALID_ARG;
     }
     matx_rand_seed(seed);
-    const matx_int64_t minor
+    const matx_int_t minor
         = (m->layout == MATX_COL_MAJOR) ? m->nrows : m->ncols;
     if (m->stride == minor) {
-        const matx_int64_t count = m->nrows * m->ncols;
-        for (matx_int64_t i = 0; i < count; i += 2) {
+        const matx_int_t count = m->nrows * m->ncols;
+        for (matx_int_t i = 0; i < count; i += 2) {
             matx_double u1 = matx_rand_uniform_double(0.0, 1.0);
             matx_double u2 = matx_rand_uniform_double(0.0, 1.0);
             matx_double z0 = sqrt(-2.0 * log(u1)) * cos(2.0 * 3.14159265358979323846 * u2);
@@ -2091,9 +2093,9 @@ matx_status_t matx_dense_d_i8_rand_normal(matx_dense_d_i8_t m,
             }
         }
     } else if (m->layout == MATX_COL_MAJOR) {
-        for (matx_int64_t j = 0; j < m->ncols; ++j) {
+        for (matx_int_t j = 0; j < m->ncols; ++j) {
             matx_double* column = m->data + j * m->stride;
-            for (matx_int64_t i = 0; i < m->nrows; ++i) {
+            for (matx_int_t i = 0; i < m->nrows; ++i) {
                 matx_double u1 = matx_rand_uniform_double(0.0, 1.0);
                 matx_double u2 = matx_rand_uniform_double(0.0, 1.0);
                 matx_double z = sqrt(-2.0 * log(u1)) * cos(2.0 * 3.14159265358979323846 * u2);
@@ -2101,9 +2103,9 @@ matx_status_t matx_dense_d_i8_rand_normal(matx_dense_d_i8_t m,
             }
         }
     } else {
-        for (matx_int64_t i = 0; i < m->nrows; ++i) {
+        for (matx_int_t i = 0; i < m->nrows; ++i) {
             matx_double* row = m->data + i * m->stride;
-            for (matx_int64_t j = 0; j < m->ncols; ++j) {
+            for (matx_int_t j = 0; j < m->ncols; ++j) {
                 matx_double u1 = matx_rand_uniform_double(0.0, 1.0);
                 matx_double u2 = matx_rand_uniform_double(0.0, 1.0);
                 matx_double z = sqrt(-2.0 * log(u1)) * cos(2.0 * 3.14159265358979323846 * u2);
@@ -2125,11 +2127,11 @@ matx_status_t matx_dense_z_i8_rand_normal(matx_dense_z_i8_t m,
         return MATX_ERR_INVALID_ARG;
     }
     matx_rand_seed(seed);
-    const matx_int64_t minor
+    const matx_int_t minor
         = (m->layout == MATX_COL_MAJOR) ? m->nrows : m->ncols;
     if (m->stride == minor) {
-        const matx_int64_t count = m->nrows * m->ncols;
-        for (matx_int64_t i = 0; i < count; ++i) {
+        const matx_int_t count = m->nrows * m->ncols;
+        for (matx_int_t i = 0; i < count; ++i) {
             matx_double u1 = matx_rand_uniform_double(0.0, 1.0);
             matx_double u2 = matx_rand_uniform_double(0.0, 1.0);
             matx_double z = sqrt(-2.0 * log(u1)) * cos(2.0 * 3.14159265358979323846 * u2);
@@ -2140,9 +2142,9 @@ matx_status_t matx_dense_z_i8_rand_normal(matx_dense_z_i8_t m,
             m->data[i].imag = mean_im + stddev * z2;
         }
     } else if (m->layout == MATX_COL_MAJOR) {
-        for (matx_int64_t j = 0; j < m->ncols; ++j) {
+        for (matx_int_t j = 0; j < m->ncols; ++j) {
             matx_complex_d_t* column = m->data + j * m->stride;
-            for (matx_int64_t i = 0; i < m->nrows; ++i) {
+            for (matx_int_t i = 0; i < m->nrows; ++i) {
                 matx_double u1 = matx_rand_uniform_double(0.0, 1.0);
                 matx_double u2 = matx_rand_uniform_double(0.0, 1.0);
                 matx_double z = sqrt(-2.0 * log(u1)) * cos(2.0 * 3.14159265358979323846 * u2);
@@ -2154,9 +2156,9 @@ matx_status_t matx_dense_z_i8_rand_normal(matx_dense_z_i8_t m,
             }
         }
     } else {
-        for (matx_int64_t i = 0; i < m->nrows; ++i) {
+        for (matx_int_t i = 0; i < m->nrows; ++i) {
             matx_complex_d_t* row = m->data + i * m->stride;
-            for (matx_int64_t j = 0; j < m->ncols; ++j) {
+            for (matx_int_t j = 0; j < m->ncols; ++j) {
                 matx_double u1 = matx_rand_uniform_double(0.0, 1.0);
                 matx_double u2 = matx_rand_uniform_double(0.0, 1.0);
                 matx_double z = sqrt(-2.0 * log(u1)) * cos(2.0 * 3.14159265358979323846 * u2);
@@ -2185,7 +2187,7 @@ matx_status_t matx_vec_z_i8_rand_uniform(matx_vec_z_i8_t v,
         return MATX_ERR_INVALID_ARG;
     }
     uint64_t state = (uint64_t) seed;
-    for (matx_int64_t i = 0; i < v->n; ++i) {
+    for (matx_int_t i = 0; i < v->n; ++i) {
         v->data[i * v->stride].real = matx_rand_uniform_fast(low_re, high_re, &state);
         v->data[i * v->stride].imag = matx_rand_uniform_fast(low_im, high_im, &state);
     }
@@ -2204,26 +2206,26 @@ matx_status_t matx_dense_z_i8_rand_uniform(matx_dense_z_i8_t m,
         return MATX_ERR_INVALID_ARG;
     }
     uint64_t state = (uint64_t) seed;
-    const matx_int64_t minor
+    const matx_int_t minor
         = (m->layout == MATX_COL_MAJOR) ? m->nrows : m->ncols;
     if (m->stride == minor) {
-        const matx_int64_t count = m->nrows * m->ncols;
-        for (matx_int64_t i = 0; i < count; ++i) {
+        const matx_int_t count = m->nrows * m->ncols;
+        for (matx_int_t i = 0; i < count; ++i) {
             m->data[i].real = matx_rand_uniform_fast(low_re, high_re, &state);
             m->data[i].imag = matx_rand_uniform_fast(low_im, high_im, &state);
         }
     } else if (m->layout == MATX_COL_MAJOR) {
-        for (matx_int64_t j = 0; j < m->ncols; ++j) {
+        for (matx_int_t j = 0; j < m->ncols; ++j) {
             matx_complex_d_t* column = m->data + j * m->stride;
-            for (matx_int64_t i = 0; i < m->nrows; ++i) {
+            for (matx_int_t i = 0; i < m->nrows; ++i) {
                 column[i].real = matx_rand_uniform_fast(low_re, high_re, &state);
                 column[i].imag = matx_rand_uniform_fast(low_im, high_im, &state);
             }
         }
     } else {
-        for (matx_int64_t i = 0; i < m->nrows; ++i) {
+        for (matx_int_t i = 0; i < m->nrows; ++i) {
             matx_complex_d_t* row = m->data + i * m->stride;
-            for (matx_int64_t j = 0; j < m->ncols; ++j) {
+            for (matx_int_t j = 0; j < m->ncols; ++j) {
                 row[j].real = matx_rand_uniform_fast(low_re, high_re, &state);
                 row[j].imag = matx_rand_uniform_fast(low_im, high_im, &state);
             }
@@ -2243,7 +2245,7 @@ matx_status_t matx_vec_z_i8_rand_normal(matx_vec_z_i8_t v,
         return MATX_ERR_INVALID_ARG;
     }
     matx_rand_seed(seed);
-    for (matx_int64_t i = 0; i < v->n; ++i) {
+    for (matx_int_t i = 0; i < v->n; ++i) {
         matx_double u1 = matx_rand_uniform_double(0.0, 1.0);
         matx_double u2 = matx_rand_uniform_double(0.0, 1.0);
         matx_double z = sqrt(-2.0 * log(u1)) * cos(2.0 * 3.14159265358979323846 * u2);
@@ -2439,15 +2441,15 @@ matx_status_t matx_dense_z_i8_conj_inplace(matx_dense_z_i8_t A)
         return MATX_ERR_INVALID_ARG;
     }
     if (A->layout == MATX_COL_MAJOR) {
-        for (matx_int64_t j = 0; j < A->ncols; ++j) {
+        for (matx_int_t j = 0; j < A->ncols; ++j) {
             matx_complex_d_t* column = A->data + j * A->stride;
-            for (matx_int64_t i = 0; i < A->nrows; ++i)
+            for (matx_int_t i = 0; i < A->nrows; ++i)
                 column[i].imag = -column[i].imag;
         }
     } else {
-        for (matx_int64_t i = 0; i < A->nrows; ++i) {
+        for (matx_int_t i = 0; i < A->nrows; ++i) {
             matx_complex_d_t* row = A->data + i * A->stride;
-            for (matx_int64_t j = 0; j < A->ncols; ++j)
+            for (matx_int_t j = 0; j < A->ncols; ++j)
                 row[j].imag = -row[j].imag;
         }
     }
@@ -2502,17 +2504,17 @@ matx_status_t matx_dense_d_i8_cumsum(const matx_alloc_t* alloc,
     if (st != MATX_OK)
         return st;
     if (A->layout == MATX_COL_MAJOR) {
-        for (matx_int64_t j = 0; j < A->ncols; ++j) {
+        for (matx_int_t j = 0; j < A->ncols; ++j) {
             matx_double acc = 0.0;
-            for (matx_int64_t i = 0; i < A->nrows; ++i) {
+            for (matx_int_t i = 0; i < A->nrows; ++i) {
                 acc += A->data[i + j * A->stride];
                 (*out)->data[i + j * (*out)->stride] = acc;
             }
         }
     } else {
-        for (matx_int64_t i = 0; i < A->nrows; ++i) {
+        for (matx_int_t i = 0; i < A->nrows; ++i) {
             matx_double acc = 0.0;
-            for (matx_int64_t j = 0; j < A->ncols; ++j) {
+            for (matx_int_t j = 0; j < A->ncols; ++j) {
                 acc += A->data[i * A->stride + j];
                 (*out)->data[i * (*out)->stride + j] = acc;
             }
@@ -2533,10 +2535,10 @@ matx_status_t matx_dense_z_i8_cumsum(const matx_alloc_t* alloc,
     if (st != MATX_OK)
         return st;
     if (A->layout == MATX_COL_MAJOR) {
-        for (matx_int64_t j = 0; j < A->ncols; ++j) {
+        for (matx_int_t j = 0; j < A->ncols; ++j) {
             matx_double acc_re = 0.0;
             matx_double acc_im = 0.0;
-            for (matx_int64_t i = 0; i < A->nrows; ++i) {
+            for (matx_int_t i = 0; i < A->nrows; ++i) {
                 acc_re += A->data[i + j * A->stride].real;
                 acc_im += A->data[i + j * A->stride].imag;
                 (*out)->data[i + j * (*out)->stride].real = acc_re;
@@ -2544,10 +2546,10 @@ matx_status_t matx_dense_z_i8_cumsum(const matx_alloc_t* alloc,
             }
         }
     } else {
-        for (matx_int64_t i = 0; i < A->nrows; ++i) {
+        for (matx_int_t i = 0; i < A->nrows; ++i) {
             matx_double acc_re = 0.0;
             matx_double acc_im = 0.0;
-            for (matx_int64_t j = 0; j < A->ncols; ++j) {
+            for (matx_int_t j = 0; j < A->ncols; ++j) {
                 acc_re += A->data[i * A->stride + j].real;
                 acc_im += A->data[i * A->stride + j].imag;
                 (*out)->data[i * (*out)->stride + j].real = acc_re;
@@ -2569,21 +2571,21 @@ matx_status_t matx_kron_d_i8(const matx_alloc_t* alloc,
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-    matx_int64_t out_rows = A->nrows * B->nrows;
-    matx_int64_t out_cols = A->ncols * B->ncols;
+    matx_int_t out_rows = A->nrows * B->nrows;
+    matx_int_t out_cols = A->ncols * B->ncols;
     matx_status_t st = matx_dense_d_i8_create(alloc, out, MATX_COL_MAJOR, out_rows, out_cols, NULL);
     if (st != MATX_OK)
         return st;
-    for (matx_int64_t ai = 0; ai < A->nrows; ++ai) {
-        for (matx_int64_t aj = 0; aj < A->ncols; ++aj) {
+    for (matx_int_t ai = 0; ai < A->nrows; ++ai) {
+        for (matx_int_t aj = 0; aj < A->ncols; ++aj) {
             matx_double a_val = A->data[(A->layout == MATX_COL_MAJOR) ? ai + aj * A->stride : ai * A->stride + aj];
             if (a_val == 0.0)
                 continue;
-            for (matx_int64_t bi = 0; bi < B->nrows; ++bi) {
-                for (matx_int64_t bj = 0; bj < B->ncols; ++bj) {
+            for (matx_int_t bi = 0; bi < B->nrows; ++bi) {
+                for (matx_int_t bj = 0; bj < B->ncols; ++bj) {
                     matx_double b_val = B->data[(B->layout == MATX_COL_MAJOR) ? bi + bj * B->stride : bi * B->stride + bj];
-                    matx_int64_t oi = ai * B->nrows + bi;
-                    matx_int64_t oj = aj * B->ncols + bj;
+                    matx_int_t oi = ai * B->nrows + bi;
+                    matx_int_t oj = aj * B->ncols + bj;
                     (*out)->data[oi + oj * (*out)->stride] = a_val * b_val;
                 }
             }
@@ -2601,21 +2603,21 @@ matx_status_t matx_kron_z_i8(const matx_alloc_t* alloc,
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-    matx_int64_t out_rows = A->nrows * B->nrows;
-    matx_int64_t out_cols = A->ncols * B->ncols;
+    matx_int_t out_rows = A->nrows * B->nrows;
+    matx_int_t out_cols = A->ncols * B->ncols;
     matx_status_t st = matx_dense_z_i8_create(alloc, out, MATX_COL_MAJOR, out_rows, out_cols, NULL);
     if (st != MATX_OK)
         return st;
-    for (matx_int64_t ai = 0; ai < A->nrows; ++ai) {
-        for (matx_int64_t aj = 0; aj < A->ncols; ++aj) {
+    for (matx_int_t ai = 0; ai < A->nrows; ++ai) {
+        for (matx_int_t aj = 0; aj < A->ncols; ++aj) {
             matx_complex_d_t a_val = A->data[(A->layout == MATX_COL_MAJOR) ? ai + aj * A->stride : ai * A->stride + aj];
             if (a_val.real == 0.0 && a_val.imag == 0.0)
                 continue;
-            for (matx_int64_t bi = 0; bi < B->nrows; ++bi) {
-                for (matx_int64_t bj = 0; bj < B->ncols; ++bj) {
+            for (matx_int_t bi = 0; bi < B->nrows; ++bi) {
+                for (matx_int_t bj = 0; bj < B->ncols; ++bj) {
                     matx_complex_d_t b_val = B->data[(B->layout == MATX_COL_MAJOR) ? bi + bj * B->stride : bi * B->stride + bj];
-                    matx_int64_t oi = ai * B->nrows + bi;
-                    matx_int64_t oj = aj * B->ncols + bj;
+                    matx_int_t oi = ai * B->nrows + bi;
+                    matx_int_t oj = aj * B->ncols + bj;
                     (*out)->data[oi + oj * (*out)->stride].real = a_val.real * b_val.real - a_val.imag * b_val.imag;
                     (*out)->data[oi + oj * (*out)->stride].imag = a_val.real * b_val.imag + a_val.imag * b_val.real;
                 }
@@ -2640,22 +2642,22 @@ matx_status_t matx_dense_d_i8_hstack(const matx_alloc_t* alloc,
         MATX_ERROR("%s: row count mismatch for hstack", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-    matx_int64_t out_cols = A->ncols + B->ncols;
+    matx_int_t out_cols = A->ncols + B->ncols;
     matx_status_t st = matx_dense_d_i8_create(alloc, out, A->layout, A->nrows, out_cols, NULL);
     if (st != MATX_OK)
         return st;
     if (A->layout == MATX_COL_MAJOR) {
-        for (matx_int64_t j = 0; j < A->ncols; ++j)
-            for (matx_int64_t i = 0; i < A->nrows; ++i)
+        for (matx_int_t j = 0; j < A->ncols; ++j)
+            for (matx_int_t i = 0; i < A->nrows; ++i)
                 (*out)->data[i + j * (*out)->stride] = A->data[i + j * A->stride];
-        for (matx_int64_t j = 0; j < B->ncols; ++j)
-            for (matx_int64_t i = 0; i < B->nrows; ++i)
+        for (matx_int_t j = 0; j < B->ncols; ++j)
+            for (matx_int_t i = 0; i < B->nrows; ++i)
                 (*out)->data[i + (A->ncols + j) * (*out)->stride] = B->data[i + j * B->stride];
     } else {
-        for (matx_int64_t i = 0; i < A->nrows; ++i) {
-            for (matx_int64_t j = 0; j < A->ncols; ++j)
+        for (matx_int_t i = 0; i < A->nrows; ++i) {
+            for (matx_int_t j = 0; j < A->ncols; ++j)
                 (*out)->data[i * (*out)->stride + j] = A->data[i * A->stride + j];
-            for (matx_int64_t j = 0; j < B->ncols; ++j)
+            for (matx_int_t j = 0; j < B->ncols; ++j)
                 (*out)->data[i * (*out)->stride + A->ncols + j] = B->data[i * B->stride + j];
         }
     }
@@ -2675,22 +2677,22 @@ matx_status_t matx_dense_z_i8_hstack(const matx_alloc_t* alloc,
         MATX_ERROR("%s: row count mismatch for hstack", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-    matx_int64_t out_cols = A->ncols + B->ncols;
+    matx_int_t out_cols = A->ncols + B->ncols;
     matx_status_t st = matx_dense_z_i8_create(alloc, out, A->layout, A->nrows, out_cols, NULL);
     if (st != MATX_OK)
         return st;
     if (A->layout == MATX_COL_MAJOR) {
-        for (matx_int64_t j = 0; j < A->ncols; ++j)
-            for (matx_int64_t i = 0; i < A->nrows; ++i)
+        for (matx_int_t j = 0; j < A->ncols; ++j)
+            for (matx_int_t i = 0; i < A->nrows; ++i)
                 (*out)->data[i + j * (*out)->stride] = A->data[i + j * A->stride];
-        for (matx_int64_t j = 0; j < B->ncols; ++j)
-            for (matx_int64_t i = 0; i < B->nrows; ++i)
+        for (matx_int_t j = 0; j < B->ncols; ++j)
+            for (matx_int_t i = 0; i < B->nrows; ++i)
                 (*out)->data[i + (A->ncols + j) * (*out)->stride] = B->data[i + j * B->stride];
     } else {
-        for (matx_int64_t i = 0; i < A->nrows; ++i) {
-            for (matx_int64_t j = 0; j < A->ncols; ++j)
+        for (matx_int_t i = 0; i < A->nrows; ++i) {
+            for (matx_int_t j = 0; j < A->ncols; ++j)
                 (*out)->data[i * (*out)->stride + j] = A->data[i * A->stride + j];
-            for (matx_int64_t j = 0; j < B->ncols; ++j)
+            for (matx_int_t j = 0; j < B->ncols; ++j)
                 (*out)->data[i * (*out)->stride + A->ncols + j] = B->data[i * B->stride + j];
         }
     }
@@ -2710,23 +2712,23 @@ matx_status_t matx_dense_d_i8_vstack(const matx_alloc_t* alloc,
         MATX_ERROR("%s: column count mismatch for vstack", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-    matx_int64_t out_rows = A->nrows + B->nrows;
+    matx_int_t out_rows = A->nrows + B->nrows;
     matx_status_t st = matx_dense_d_i8_create(alloc, out, A->layout, out_rows, A->ncols, NULL);
     if (st != MATX_OK)
         return st;
     if (A->layout == MATX_COL_MAJOR) {
-        for (matx_int64_t j = 0; j < A->ncols; ++j) {
-            for (matx_int64_t i = 0; i < A->nrows; ++i)
+        for (matx_int_t j = 0; j < A->ncols; ++j) {
+            for (matx_int_t i = 0; i < A->nrows; ++i)
                 (*out)->data[i + j * (*out)->stride] = A->data[i + j * A->stride];
-            for (matx_int64_t i = 0; i < B->nrows; ++i)
+            for (matx_int_t i = 0; i < B->nrows; ++i)
                 (*out)->data[(A->nrows + i) + j * (*out)->stride] = B->data[i + j * B->stride];
         }
     } else {
-        for (matx_int64_t i = 0; i < A->nrows; ++i)
-            for (matx_int64_t j = 0; j < A->ncols; ++j)
+        for (matx_int_t i = 0; i < A->nrows; ++i)
+            for (matx_int_t j = 0; j < A->ncols; ++j)
                 (*out)->data[i * (*out)->stride + j] = A->data[i * A->stride + j];
-        for (matx_int64_t i = 0; i < B->nrows; ++i)
-            for (matx_int64_t j = 0; j < B->ncols; ++j)
+        for (matx_int_t i = 0; i < B->nrows; ++i)
+            for (matx_int_t j = 0; j < B->ncols; ++j)
                 (*out)->data[(A->nrows + i) * (*out)->stride + j] = B->data[i * B->stride + j];
     }
     return MATX_OK;
@@ -2745,23 +2747,23 @@ matx_status_t matx_dense_z_i8_vstack(const matx_alloc_t* alloc,
         MATX_ERROR("%s: column count mismatch for vstack", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-    matx_int64_t out_rows = A->nrows + B->nrows;
+    matx_int_t out_rows = A->nrows + B->nrows;
     matx_status_t st = matx_dense_z_i8_create(alloc, out, A->layout, out_rows, A->ncols, NULL);
     if (st != MATX_OK)
         return st;
     if (A->layout == MATX_COL_MAJOR) {
-        for (matx_int64_t j = 0; j < A->ncols; ++j) {
-            for (matx_int64_t i = 0; i < A->nrows; ++i)
+        for (matx_int_t j = 0; j < A->ncols; ++j) {
+            for (matx_int_t i = 0; i < A->nrows; ++i)
                 (*out)->data[i + j * (*out)->stride] = A->data[i + j * A->stride];
-            for (matx_int64_t i = 0; i < B->nrows; ++i)
+            for (matx_int_t i = 0; i < B->nrows; ++i)
                 (*out)->data[(A->nrows + i) + j * (*out)->stride] = B->data[i + j * B->stride];
         }
     } else {
-        for (matx_int64_t i = 0; i < A->nrows; ++i)
-            for (matx_int64_t j = 0; j < A->ncols; ++j)
+        for (matx_int_t i = 0; i < A->nrows; ++i)
+            for (matx_int_t j = 0; j < A->ncols; ++j)
                 (*out)->data[i * (*out)->stride + j] = A->data[i * A->stride + j];
-        for (matx_int64_t i = 0; i < B->nrows; ++i)
-            for (matx_int64_t j = 0; j < B->ncols; ++j)
+        for (matx_int_t i = 0; i < B->nrows; ++i)
+            for (matx_int_t j = 0; j < B->ncols; ++j)
                 (*out)->data[(A->nrows + i) * (*out)->stride + j] = B->data[i * B->stride + j];
     }
     return MATX_OK;

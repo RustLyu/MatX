@@ -8,7 +8,7 @@
 #include <utility>
 #include <vector>
 
-using Index = matx_int64_t;
+using Index = matx_int_t;
 using Complex = std::complex<double>;
 
 template<class T>
@@ -41,7 +41,7 @@ matx_complex_d_t store(Complex z) { return {z.real(), z.imag()}; }
 template<class M, class Fn>
 matx_status_t assemble(M** out, Index rows, Index cols, bool csr, Fn fill)
 {
-    if (!out || rows <= 0 || cols <= 0 || (csr ? rows : cols) == INT64_MAX)
+    if (!out || rows <= 0 || cols <= 0 || (csr ? rows : cols) == MATX_INT_MAX)
         return MATX_ERR_INVALID_ARG;
     try {
         auto result = std::make_unique<M>();
@@ -70,10 +70,17 @@ matx_status_t triplets(M& a, Fn emit, double tol)
     bool valid = true;
     emit([&](Index r, Index c, T) {
         if (r < 0 || r >= a.rows || c < 0 || c >= a.cols) valid = false;
-        else ++a.offsets[(a.csr ? r : c)+1];
+        else {
+            auto& count = a.offsets[(a.csr ? r : c)+1];
+            if (count == MATX_INT_MAX) valid = false;
+            else ++count;
+        }
     });
     if (!valid) return MATX_ERR_INVALID_ARG;
-    for (Index i = 0; i < a.major(); ++i) a.offsets[i+1] += a.offsets[i];
+    for (Index i = 0; i < a.major(); ++i) {
+        if (a.offsets[i+1] > MATX_INT_MAX - a.offsets[i]) return MATX_ERR_INVALID_ARG;
+        a.offsets[i+1] += a.offsets[i];
+    }
     auto pos = a.offsets;
     std::vector<Entry> entries(pos.back());
     emit([&](Index r, Index c, T value) {
@@ -201,6 +208,7 @@ matx_status_t spgemm(const M* a, const M* b, M** out)
             std::sort(touched.begin(), touched.end());
             for (Index j : touched) {
                 if (sums[j] == T{}) continue;
+                if (m.indices.size() >= MATX_INT_MAX) return MATX_ERR_INVALID_ARG;
                 m.indices.push_back(j);
                 m.values.push_back(sums[j]);
             }
@@ -235,8 +243,8 @@ matx_status_t hadamard(const M* a, const M* b, M** out)
 template<class M>
 matx_status_t kron(const M* a, const M* b, M** out)
 {
-    if (!a || !b || a->rows > INT64_MAX/b->rows || a->cols > INT64_MAX/b->cols ||
-        (!b->values.empty() && a->values.size() > INT64_MAX/b->values.size()))
+    if (!a || !b || a->rows > MATX_INT_MAX/b->rows || a->cols > MATX_INT_MAX/b->cols ||
+        (!b->values.empty() && a->values.size() > MATX_INT_MAX/b->values.size()))
         return MATX_ERR_INVALID_ARG;
     return assemble(out, a->rows*b->rows, a->cols*b->cols, a->csr, [&](M& result) {
         return triplets(result, [&](auto put) {
@@ -287,7 +295,7 @@ matx_status_t matx_compressed_d_i8_destroy(matx_compressed_d_i8_t* A)
 }
 
 matx_status_t matx_compressed_shape_d_i8(matx_compressed_d_i8_t A,
-    matx_int64_t* rows, matx_int64_t* cols, matx_int64_t* nnz)
+    matx_int_t* rows, matx_int_t* cols, matx_int_t* nnz)
 {
     if (!A || !rows || !cols || !nnz) return MATX_ERR_INVALID_ARG;
     *rows = A->rows;
@@ -296,8 +304,8 @@ matx_status_t matx_compressed_shape_d_i8(matx_compressed_d_i8_t A,
     return MATX_OK;
 }
 
-matx_status_t matx_sparse_select_d_i8(matx_compressed_d_i8_t A, matx_int64_t nr,
-    const matx_int64_t* rows, matx_int64_t nc, const matx_int64_t* cols, matx_compressed_d_i8_t* out)
+matx_status_t matx_sparse_select_d_i8(matx_compressed_d_i8_t A, matx_int_t nr,
+    const matx_int_t* rows, matx_int_t nc, const matx_int_t* cols, matx_compressed_d_i8_t* out)
 {
     return select_entries(A, nr, rows, nc, cols, out);
 }
@@ -367,7 +375,7 @@ matx_status_t matx_compressed_z_i8_destroy(matx_compressed_z_i8_t* A)
 }
 
 matx_status_t matx_compressed_shape_z_i8(matx_compressed_z_i8_t A,
-    matx_int64_t* rows, matx_int64_t* cols, matx_int64_t* nnz)
+    matx_int_t* rows, matx_int_t* cols, matx_int_t* nnz)
 {
     if (!A || !rows || !cols || !nnz) return MATX_ERR_INVALID_ARG;
     *rows = A->rows;
@@ -376,8 +384,8 @@ matx_status_t matx_compressed_shape_z_i8(matx_compressed_z_i8_t A,
     return MATX_OK;
 }
 
-matx_status_t matx_sparse_select_z_i8(matx_compressed_z_i8_t A, matx_int64_t nr,
-    const matx_int64_t* rows, matx_int64_t nc, const matx_int64_t* cols, matx_compressed_z_i8_t* out)
+matx_status_t matx_sparse_select_z_i8(matx_compressed_z_i8_t A, matx_int_t nr,
+    const matx_int_t* rows, matx_int_t nc, const matx_int_t* cols, matx_compressed_z_i8_t* out)
 {
     return select_entries(A, nr, rows, nc, cols, out);
 }
@@ -431,3 +439,44 @@ matx_status_t matx_spgemm_csc_z_i8(matx_compressed_z_i8_t A, matx_compressed_z_i
     if (!A || A->csr) return MATX_ERR_INVALID_ARG;
     return spgemm(A, B, out);
 }
+
+#if !MATX_ENABLE_GRAPHBLAS
+template<class M, class T, class COO, class Dense>
+static matx_status_t native_product(T alpha, COO a, COO b, T beta, Dense c)
+{
+    if (!a || !b || !c || !c->data || a->ncols!=b->nrows ||
+        a->nrows!=c->nrows || b->ncols!=c->ncols) return MATX_ERR_INVALID_ARG;
+    M* raw = nullptr;
+    auto st = compress(b,MATX_ROW_MAJOR,0,&raw);
+    if (st != MATX_OK) return st;
+    std::unique_ptr<M> rows(raw);
+    for (Index p=0; p<a->nnz; ++p)
+        if (a->rows[p]<0 || a->rows[p]>=a->nrows || a->columns[p]<0 ||
+            a->columns[p]>=a->ncols) return MATX_ERR_INVALID_ARG;
+    for (Index i=0; i<c->nrows; ++i)
+        for (Index j=0; j<c->ncols; ++j) {
+            auto& v = at(c,i,j);
+            v = store(beta==T{} ? T{} : beta*load(v));
+        }
+    for (Index p=0; p<a->nnz; ++p) {
+        Index k = a->columns[p];
+        auto scale = alpha*load(a->values[p]);
+        for (Index q=rows->offsets[k]; q<rows->offsets[k+1]; ++q) {
+            auto& v = at(c,a->rows[p],rows->indices[q]);
+            v = store(load(v)+scale*rows->values[q]);
+        }
+    }
+    return MATX_OK;
+}
+
+extern "C" matx_status_t matx_native_dsp2md(double alpha, matx_coo_d_t a,
+    matx_coo_d_t b, double beta, matx_dense_d_t c)
+{
+    return native_product<matx_compressed_d_i8>(alpha,a,b,beta,c);
+}
+extern "C" matx_status_t matx_native_zsp2md(matx_complex_d_t alpha, matx_coo_z_t a,
+    matx_coo_z_t b, matx_complex_d_t beta, matx_dense_z_t c)
+{
+    return native_product<matx_compressed_z_i8>(load(alpha),a,b,load(beta),c);
+}
+#endif

@@ -16,13 +16,13 @@ static void fill_dense_d_i8_4x4(matx_dense_d_i8_t M, double base)
             M->data[i + j * M->stride] = base + (double) (i + 4 * j);
 }
 
-static void fill_dense_d_i8_mxn(matx_int64_t rows,
-                                matx_int64_t columns,
+static void fill_dense_d_i8_mxn(matx_int_t rows,
+                                matx_int_t columns,
                                 matx_dense_d_i8_t M,
                                 double base)
 {
-    for (matx_int64_t r = 0; r < rows; ++r) {
-        for (matx_int64_t c = 0; c < columns; ++c) {
+    for (matx_int_t r = 0; r < rows; ++r) {
+        for (matx_int_t c = 0; c < columns; ++c) {
             size_t idx;
 
             if (M->layout == MATX_COL_MAJOR)
@@ -233,7 +233,7 @@ TEST(compute_dense, iamax_d_i8)
     double data[4] = {1.0, -9.0, 3.0, 2.0};
     ASSERT_EQ(matx_vec_d_i8_create(&a, &x, data, 4), MATX_OK);
     matx_vec_backend_t vblas = matx_vec_default();
-    matx_int64_t idx = -1;
+    matx_int_t idx = -1;
     ASSERT_EQ(matx_vec_iamax_d_i8(&vblas, x, &idx), MATX_OK);
     EXPECT_EQ(idx, 1); // index of max abs value (-9)
     matx_vec_d_i8_destroy(&a, x);
@@ -290,7 +290,7 @@ TEST(compute_dense, transpose_z_i8)
     matx_dense_z_i8_t A = NULL, T = NULL;
     ASSERT_EQ(matx_dense_z_i8_create(&a, &A, MATX_COL_MAJOR, 2, 3, NULL), MATX_OK);
     ASSERT_EQ(matx_dense_z_i8_create(&a, &T, MATX_COL_MAJOR, 3, 2, NULL), MATX_OK);
-    for (matx_int64_t i = 0; i < 6; ++i) {
+    for (matx_int_t i = 0; i < 6; ++i) {
         A->data[i].real = (double) (i + 1);
         A->data[i].imag = (double) (i + 1) * 2.0;
     }

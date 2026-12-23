@@ -26,8 +26,13 @@ static matx_sparse_backend_t choose_default_backend(void)
 {
 #if MATX_HAVE_GRAPHBLAS
     return matx_sparse_make_reference_grb();
-#else
+#elif MATX_HAVE_AOCL_SPARSE
     return matx_sparse_make_reference_aocl();
+#else
+    void matx_set_native_coo_ops(matx_sparse_backend_t*);
+    matx_sparse_backend_t b = matx_sparse_make_reference_aocl();
+    matx_set_native_coo_ops(&b);
+    return b;
 #endif
 }
 
@@ -513,7 +518,7 @@ matx_status_t matx_spcolsums_coo_z_i8(const matx_sparse_backend_t* backend,
 
 matx_status_t matx_spdiag_coo_d_i8(const matx_sparse_backend_t* backend,
                                    matx_coo_d_i8_t A,
-                                   matx_int64_t offset,
+                                   matx_int_t offset,
                                    matx_vec_d_i8_t out)
 {
     if (!backend || !A || !out || !out->data) {
@@ -529,7 +534,7 @@ matx_status_t matx_spdiag_coo_d_i8(const matx_sparse_backend_t* backend,
 
 matx_status_t matx_spdiag_coo_z_i8(const matx_sparse_backend_t* backend,
                                    matx_coo_z_i8_t A,
-                                   matx_int64_t offset,
+                                   matx_int_t offset,
                                    matx_vec_z_i8_t out)
 {
     if (!backend || !A || !out || !out->data) {

@@ -56,8 +56,8 @@ TEST(io_write, write_dense_complex_2x2)
 TEST(io_write, write_sparse_real_2x2)
 {
     matx_alloc_t a = matx_alloc_default();
-    matx_int64_t rows[3] = {0, 1, 0};
-    matx_int64_t cols[3] = {0, 0, 1};
+    matx_int_t rows[3] = {0, 1, 0};
+    matx_int_t cols[3] = {0, 0, 1};
     double vals[3] = {10.0, 20.0, 30.0};
     matx_coo_d_i8_t A = NULL;
     ASSERT_EQ(matx_coo_sparse_d_i8_create(&a, &A, 2, 2, 3, rows, cols, vals), MATX_OK);
@@ -75,8 +75,8 @@ TEST(io_write, write_sparse_real_2x2)
 TEST(io_write, write_sparse_complex_2x2)
 {
     matx_alloc_t a = matx_alloc_default();
-    matx_int64_t rows[3] = {0, 1, 1};
-    matx_int64_t cols[3] = {0, 0, 1};
+    matx_int_t rows[3] = {0, 1, 1};
+    matx_int_t cols[3] = {0, 0, 1};
     matx_complex_d_t vals[3] = {{1.0, 0.5}, {2.0, 1.0}, {3.0, -0.5}};
     matx_coo_z_i8_t A = NULL;
     ASSERT_EQ(matx_coo_sparse_z_i8_create(&a, &A, 2, 2, 3, rows, cols, vals), MATX_OK);

@@ -15,7 +15,12 @@ if(@MATX_BATCH_OPENMP@ AND NOT "@BUILD_SHARED_LIBS@")
 endif()
 
 set(MatX_BACKEND "@MATX_BACKEND@")
-set(MatX_BLAS_INTEGER_SIZE 64)
+set(MatX_INTEGER_SIZE @MATX_INTEGER_SIZE@)
+set(MatX_BLAS_INTEGER_SIZE @MATX_INTEGER_SIZE@)
+if((DEFINED MATX_INTEGER_SIZE AND NOT MATX_INTEGER_SIZE STREQUAL MatX_INTEGER_SIZE)
+   OR (DEFINED MATX_BLAS_INTEGER_SIZE AND NOT MATX_BLAS_INTEGER_SIZE STREQUAL MatX_INTEGER_SIZE))
+  message(FATAL_ERROR "MatX SDK integer width does not match MATX_INTEGER_SIZE")
+endif()
 if(@MATX_ENABLE_NETLIB@)
   include("${CMAKE_CURRENT_LIST_DIR}/MatXNetlib.cmake")
 elseif(@MATX_ENABLE_BLIS@)
@@ -27,8 +32,8 @@ elseif(@MATX_ENABLE_BLIS@)
   endforeach()
 endif()
 if(@MATX_ENABLE_OPENBLAS@)
-  set(OpenBLAS64_DIR "${_matx_cmake_dir}/../OpenBLAS64")
-  find_dependency(OpenBLAS64 CONFIG)
+  set(@MATX_OPENBLAS_PACKAGE@_DIR "${_matx_cmake_dir}/../@MATX_OPENBLAS_PACKAGE@")
+  find_dependency(@MATX_OPENBLAS_PACKAGE@ CONFIG)
 endif()
 
 if(@MATX_ENABLE_SUITESPARSE@)
@@ -66,11 +71,11 @@ endif()
 
 if(@MATX_ENABLE_SUPERLU@)
   if(NOT TARGET MatX::SuperLU)
-    find_library(_matx_superlu_ilp64_library NAMES matx_superlu_ilp64
+    find_library(_matx_superlu_@MATX_INDEX_SUFFIX@_library NAMES matx_superlu_@MATX_INDEX_SUFFIX@
       PATHS "${_matx_lib_dir}" NO_DEFAULT_PATH REQUIRED)
     add_library(MatX::SuperLU UNKNOWN IMPORTED)
     set_target_properties(MatX::SuperLU PROPERTIES
-      IMPORTED_LOCATION "${_matx_superlu_ilp64_library}"
+      IMPORTED_LOCATION "${_matx_superlu_@MATX_INDEX_SUFFIX@_library}"
     )
   endif()
 endif()

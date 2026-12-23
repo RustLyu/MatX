@@ -41,6 +41,38 @@
         "MATX_BACKEND": "AUTO",
         "MATX_BUILD_TESTS": "ON"
       }
+    },
+    {
+      "name": "openblas-i4",
+      "inherits": "openblas",
+      "binaryDir": "${sourceDir}/build/openblas-i4",
+      "cacheVariables": {
+        "MATX_INTEGER_SIZE": "32"
+      }
+    },
+    {
+      "name": "amd_aocl-i4",
+      "inherits": "amd_aocl",
+      "binaryDir": "${sourceDir}/build/amd_aocl-i4",
+      "cacheVariables": {
+        "MATX_INTEGER_SIZE": "32"
+      }
+    },
+    {
+      "name": "netlib-i4",
+      "inherits": "netlib",
+      "binaryDir": "${sourceDir}/build/netlib-i4",
+      "cacheVariables": {
+        "MATX_INTEGER_SIZE": "32"
+      }
+    },
+    {
+      "name": "auto-i4",
+      "inherits": "auto",
+      "binaryDir": "${sourceDir}/build/auto-i4",
+      "cacheVariables": {
+        "MATX_INTEGER_SIZE": "32"
+      }
     }
   ],
   "buildPresets": [
@@ -59,6 +91,22 @@
     {
       "name": "auto",
       "configurePreset": "auto"
+    },
+    {
+      "name": "openblas-i4",
+      "configurePreset": "openblas-i4"
+    },
+    {
+      "name": "amd_aocl-i4",
+      "configurePreset": "amd_aocl-i4"
+    },
+    {
+      "name": "netlib-i4",
+      "configurePreset": "netlib-i4"
+    },
+    {
+      "name": "auto-i4",
+      "configurePreset": "auto-i4"
     }
   ],
   "testPresets": [
@@ -86,6 +134,34 @@
     {
       "name": "auto",
       "configurePreset": "auto",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "openblas-i4",
+      "configurePreset": "openblas-i4",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "amd_aocl-i4",
+      "configurePreset": "amd_aocl-i4",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "netlib-i4",
+      "configurePreset": "netlib-i4",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "auto-i4",
+      "configurePreset": "auto-i4",
       "output": {
         "outputOnFailure": true
       }

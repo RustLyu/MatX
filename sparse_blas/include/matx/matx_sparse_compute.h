@@ -86,8 +86,8 @@ typedef struct matx_sparse_vtable_t
     matx_status_t (*spcolsums_z_i8)(matx_coo_z_i8_t A, matx_vec_z_i8_t out);
 
     // ---- Extract diagonal at offset ----
-    matx_status_t (*spdiag_d_i8)(matx_coo_d_i8_t A, matx_int64_t offset, matx_vec_d_i8_t out);
-    matx_status_t (*spdiag_z_i8)(matx_coo_z_i8_t A, matx_int64_t offset, matx_vec_z_i8_t out);
+    matx_status_t (*spdiag_d_i8)(matx_coo_d_i8_t A, matx_int_t offset, matx_vec_d_i8_t out);
+    matx_status_t (*spdiag_z_i8)(matx_coo_z_i8_t A, matx_int_t offset, matx_vec_z_i8_t out);
 
     // ---- In-place row/column scaling ----
     matx_status_t (*scale_rows_d_i8)(matx_coo_d_i8_t A, const matx_vec_d_i8_t s);
@@ -376,7 +376,7 @@ MATX_SPARSE_BLAS_API matx_status_t matx_spcolsums_coo_z_i8(const matx_sparse_bac
 	 */
 MATX_SPARSE_BLAS_API matx_status_t matx_spdiag_coo_d_i8(const matx_sparse_backend_t* backend,
                                             matx_coo_d_i8_t A,
-                                            matx_int64_t offset,
+                                            matx_int_t offset,
                                             matx_vec_d_i8_t out);
 
 /**
@@ -384,7 +384,7 @@ MATX_SPARSE_BLAS_API matx_status_t matx_spdiag_coo_d_i8(const matx_sparse_backen
 	 */
 MATX_SPARSE_BLAS_API matx_status_t matx_spdiag_coo_z_i8(const matx_sparse_backend_t* backend,
                                             matx_coo_z_i8_t A,
-                                            matx_int64_t offset,
+                                            matx_int_t offset,
                                             matx_vec_z_i8_t out);
 
 // ---- In-place row/column scaling ----
@@ -446,14 +446,14 @@ MATX_SPARSE_BLAS_API size_t aocl_2_coo_z_i8(matx_coo_z_i8_t A);
 	 *          out must be pre-allocated with length A->ncols.
 	 */
 MATX_SPARSE_BLAS_API matx_status_t matx_coo_get_row_d_i8(matx_coo_d_i8_t A,
-                                             matx_int64_t row_idx,
+                                             matx_int_t row_idx,
                                              matx_vec_d_i8_t out);
 
 /**
 	 * @brief Extract a single row from a complex COO matrix into a dense vector
 	 */
 MATX_SPARSE_BLAS_API matx_status_t matx_coo_get_row_z_i8(matx_coo_z_i8_t A,
-                                             matx_int64_t row_idx,
+                                             matx_int_t row_idx,
                                              matx_vec_z_i8_t out);
 
 /**
@@ -462,14 +462,14 @@ MATX_SPARSE_BLAS_API matx_status_t matx_coo_get_row_z_i8(matx_coo_z_i8_t A,
 	 *          out must be pre-allocated with length A->nrows.
 	 */
 MATX_SPARSE_BLAS_API matx_status_t matx_coo_get_col_d_i8(matx_coo_d_i8_t A,
-                                             matx_int64_t col_idx,
+                                             matx_int_t col_idx,
                                              matx_vec_d_i8_t out);
 
 /**
 	 * @brief Extract a single column from a complex COO matrix into a dense vector
 	 */
 MATX_SPARSE_BLAS_API matx_status_t matx_coo_get_col_z_i8(matx_coo_z_i8_t A,
-                                             matx_int64_t col_idx,
+                                             matx_int_t col_idx,
                                              matx_vec_z_i8_t out);
 
 /**
@@ -549,9 +549,9 @@ MATX_SPARSE_BLAS_API matx_status_t matx_compress_d_i8(matx_coo_d_i8_t A, matx_la
     double tolerance, matx_compressed_d_i8_t* out);
 MATX_SPARSE_BLAS_API matx_status_t matx_compressed_d_i8_destroy(matx_compressed_d_i8_t* A);
 MATX_SPARSE_BLAS_API matx_status_t matx_compressed_shape_d_i8(matx_compressed_d_i8_t A,
-    matx_int64_t* rows, matx_int64_t* cols, matx_int64_t* nnz);
-MATX_SPARSE_BLAS_API matx_status_t matx_sparse_select_d_i8(matx_compressed_d_i8_t A, matx_int64_t nr,
-    const matx_int64_t* rows, matx_int64_t nc, const matx_int64_t* cols, matx_compressed_d_i8_t* out);
+    matx_int_t* rows, matx_int_t* cols, matx_int_t* nnz);
+MATX_SPARSE_BLAS_API matx_status_t matx_sparse_select_d_i8(matx_compressed_d_i8_t A, matx_int_t nr,
+    const matx_int_t* rows, matx_int_t nc, const matx_int_t* cols, matx_compressed_d_i8_t* out);
 MATX_SPARSE_BLAS_API matx_status_t matx_sparse_hadamard_d_i8(matx_compressed_d_i8_t A, matx_compressed_d_i8_t B, matx_compressed_d_i8_t* out);
 MATX_SPARSE_BLAS_API matx_status_t matx_sparse_kron_d_i8(matx_compressed_d_i8_t A, matx_compressed_d_i8_t B, matx_compressed_d_i8_t* out);
 MATX_SPARSE_BLAS_API matx_status_t matx_spmv_csr_d_i8(double alpha, matx_compressed_d_i8_t A,
@@ -568,9 +568,9 @@ MATX_SPARSE_BLAS_API matx_status_t matx_compress_z_i8(matx_coo_z_i8_t A, matx_la
     double tolerance, matx_compressed_z_i8_t* out);
 MATX_SPARSE_BLAS_API matx_status_t matx_compressed_z_i8_destroy(matx_compressed_z_i8_t* A);
 MATX_SPARSE_BLAS_API matx_status_t matx_compressed_shape_z_i8(matx_compressed_z_i8_t A,
-    matx_int64_t* rows, matx_int64_t* cols, matx_int64_t* nnz);
-MATX_SPARSE_BLAS_API matx_status_t matx_sparse_select_z_i8(matx_compressed_z_i8_t A, matx_int64_t nr,
-    const matx_int64_t* rows, matx_int64_t nc, const matx_int64_t* cols, matx_compressed_z_i8_t* out);
+    matx_int_t* rows, matx_int_t* cols, matx_int_t* nnz);
+MATX_SPARSE_BLAS_API matx_status_t matx_sparse_select_z_i8(matx_compressed_z_i8_t A, matx_int_t nr,
+    const matx_int_t* rows, matx_int_t nc, const matx_int_t* cols, matx_compressed_z_i8_t* out);
 MATX_SPARSE_BLAS_API matx_status_t matx_sparse_hadamard_z_i8(matx_compressed_z_i8_t A, matx_compressed_z_i8_t B, matx_compressed_z_i8_t* out);
 MATX_SPARSE_BLAS_API matx_status_t matx_sparse_kron_z_i8(matx_compressed_z_i8_t A, matx_compressed_z_i8_t B, matx_compressed_z_i8_t* out);
 MATX_SPARSE_BLAS_API matx_status_t matx_spmv_csr_z_i8(matx_complex_d_t alpha, matx_compressed_z_i8_t A,

@@ -13,9 +13,9 @@
 TEST(provider, capabilities)
 {
     auto info = matx_backend_get_info();
-    ASSERT_EQ(info.integer_bits, 64);
+    ASSERT_EQ(info.integer_bits, MATX_INTEGER_SIZE);
     EXPECT_TRUE(std::strlen(info.blas_name) > 0);
-    EXPECT_TRUE(matx_backend_supports_ilp64());
+    EXPECT_EQ(matx_backend_supports_ilp64(), MATX_INTEGER_SIZE == 64);
     EXPECT_EQ(matx_set_num_threads(0), MATX_ERR_INVALID_ARG);
     if (matx_backend_has_feature(MATX_FEATURE_THREADS) && info.current_threads > 0)
         EXPECT_EQ(matx_set_num_threads(info.current_threads), MATX_OK);
@@ -83,7 +83,7 @@ TEST(provider, sparse_complex)
 {
     using Z = std::complex<double>;
     auto a = matx_alloc_default();
-    matx_int64_t rows[]{0,0,1,1}, cols[]{0,1,0,1};
+    matx_int_t rows[]{0,0,1,1}, cols[]{0,1,0,1};
     matx_complex_d_t values[]{{4,1},{1,2},{2,0},{5,-1}};
     matx_coo_z_i8_t A{};
     ASSERT_EQ(matx_coo_sparse_z_i8_create(&a,&A,2,2,4,rows,cols,values),MATX_OK);
@@ -122,7 +122,7 @@ TEST(provider, sparse_complex)
 TEST(provider, compressed_and_vector)
 {
     auto a=matx_alloc_default();
-    matx_int64_t rows[]{1,0,0,0,1},cols[]{1,1,0,0,0};
+    matx_int_t rows[]{1,0,0,0,1},cols[]{1,1,0,0,0};
     double v[]{4,1,1,1,0}, xv[]{1,42,2}, yv[]{0,17,0};
     matx_coo_d_i8_t A{};
     matx_vec_d_i8_t x{},y{};
@@ -134,7 +134,7 @@ TEST(provider, compressed_and_vector)
     double sum=0;
     ASSERT_EQ(matx_vec_sum_d_i8(y,&sum),MATX_OK);
     EXPECT_EQ(sum,10.0);
-    matx_int64_t idx;
+    matx_int_t idx;
     ASSERT_EQ(matx_vec_iamin_d_i8(y,&idx),MATX_OK);
     EXPECT_EQ(idx,0);
     double identity[]{1,1};
@@ -144,7 +144,7 @@ TEST(provider, compressed_and_vector)
         bool csr=fmt==MATX_ROW_MAJOR;
         matx_compressed_d_i8_t M{}, P{};
         ASSERT_EQ(matx_compress_d_i8(A,fmt,0,&M), MATX_OK);
-        matx_int64_t nr,nc,nnz;
+        matx_int_t nr,nc,nnz;
         ASSERT_EQ(matx_compressed_shape_d_i8(M,&nr,&nc,&nnz), MATX_OK);
         EXPECT_EQ(nnz,3);
         auto mv=csr?matx_spmv_csr_d_i8:matx_spmv_csc_d_i8;
@@ -160,7 +160,7 @@ TEST(provider, compressed_and_vector)
         ASSERT_EQ(matx_sparse_hadamard_d_i8(M,M,&P),MATX_OK);
         ASSERT_EQ(mv(1,P,x,0,y),MATX_OK);
         EXPECT_EQ(yv[0],6.0);
-        matx_int64_t order[]{1,0};
+        matx_int_t order[]{1,0};
         ASSERT_EQ(matx_sparse_select_d_i8(M,2,order,2,order,&P),MATX_OK);
         ASSERT_EQ(mv(1,P,x,0,y),MATX_OK);
         EXPECT_EQ(yv[2],5.0);
@@ -184,7 +184,7 @@ TEST(provider, solver_extensions)
     EXPECT_NEAR(rhs[0],1.0,1e-12);
     EXPECT_NEAR(rhs[1],1.0,1e-12);
     double band[]{0,0,3,1,0,1,4,0}, rhs2[]{4,5};
-    matx_int64_t piv[2]{};
+    matx_int_t piv[2]{};
     ASSERT_EQ(matx_solve_banded_d_i8(2,1,1,1,band,4,piv,rhs2),MATX_OK);
     EXPECT_NEAR(rhs2[0],1.0,1e-12);
     EXPECT_NEAR(rhs2[1],1.0,1e-12);
@@ -204,7 +204,7 @@ TEST(provider, solver_extensions)
     EXPECT_NEAR(X->data[1],-0.1,1e-12);
     matx_factor_dense_d_i8_destroy(&ls,F);
     A->data[1]=1;
-    matx_int64_t iterations=0;
+    matx_int_t iterations=0;
     auto st=matx_solve_mixed_d_i8(A,B,X,&iterations);
     if (st != MATX_ERR_NOT_SUPPORTED) {
         ASSERT_EQ(st,MATX_OK);
@@ -224,7 +224,7 @@ TEST(provider, solver_extensions)
     EXPECT_NEAR(wr[0]/beta[0]+wr[1]/beta[1],7.0,1e-12);
     std::memcpy(A->data,coeff,sizeof(coeff));
     std::memcpy(B->data,eye,sizeof(eye));
-    matx_int64_t rank=0;
+    matx_int_t rank=0;
     ASSERT_EQ(matx_solve_svd_d_i8(A,B,wr,-1,&rank),MATX_OK);
     EXPECT_EQ(rank,2);
     EXPECT_NEAR(B->data[0],4.0/11,1e-12);
@@ -236,7 +236,7 @@ TEST(provider, solver_extensions)
 TEST(provider, sparse_accuracy)
 {
     auto a = matx_alloc_default();
-    matx_int64_t indices[]{0,1};
+    matx_int_t indices[]{0,1};
     double values[]{2,4}, rhs[]{2,4}, x[2]{};
     matx_coo_d_i8_t A{};
     ASSERT_EQ(matx_coo_sparse_d_i8_create(&a,&A,2,2,2,indices,indices,values),MATX_OK);
@@ -305,7 +305,7 @@ TEST(provider, precision_and_parallel_batch)
 TEST(provider, compressed_complex)
 {
     auto a = matx_alloc_default();
-    matx_int64_t rows[]{0,0,1}, cols[]{1,1,0};
+    matx_int_t rows[]{0,0,1}, cols[]{1,1,0};
     matx_complex_d_t values[]{{1,1},{-1,1},{2,0}}, xv[]{{1,0},{0,1}}, yv[2]{};
     matx_coo_z_i8_t A{};
     matx_vec_z_i8_t x{}, y{};
@@ -329,4 +329,19 @@ TEST(provider, compressed_complex)
     matx_vec_z_i8_destroy(&a,x);
     matx_vec_z_i8_destroy(&a,y);
     matx_coo_sparse_z_i8_destroy(&a,A);
+}
+
+TEST(provider, integer_abi)
+{
+    static_assert(sizeof(matx_int32_t)==4 && sizeof(matx_int64_t)==8);
+    static_assert(sizeof(matx_int_t)*8 == MATX_INTEGER_SIZE);
+    static_assert(sizeof(matx_blas_int_t) == sizeof(matx_int_t));
+    EXPECT_EQ(matx_backend_get_integer_size(),MATX_INTEGER_SIZE);
+    auto a = matx_alloc_default();
+    double value = 0;
+    matx_dense_d_t A{};
+    matx_vec_d_t x{};
+    EXPECT_EQ(matx_dense_d_create(&a,&A,MATX_COL_MAJOR,MATX_INT_MAX,2,nullptr),MATX_ERR_INVALID_ARG);
+    EXPECT_EQ(matx_vec_d_wrap(&a,&x,3,MATX_INT_MAX,&value),MATX_ERR_INVALID_ARG);
+    EXPECT_TRUE(!A && !x);
 }

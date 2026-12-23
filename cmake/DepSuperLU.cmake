@@ -26,7 +26,7 @@ if(MATX_ENABLE_SUPERLU)
 
     set(MATX_SUPERLU_PREFIX "${CMAKE_BINARY_DIR}/matx-superlu-install")
     if(MATX_ENABLE_OPENBLAS)
-        get_target_property(_slu_include OpenBLAS64::OpenBLAS INTERFACE_INCLUDE_DIRECTORIES)
+        get_target_property(_slu_include ${MATX_OPENBLAS_PACKAGE}::OpenBLAS INTERFACE_INCLUDE_DIRECTORIES)
         set(_superlu_blas_lib "${OPENBLAS_LIB}")
         if(WIN32 AND OPENBLAS_IMPLIB)
             set(_superlu_blas_lib "${OPENBLAS_IMPLIB}")
@@ -36,7 +36,11 @@ if(MATX_ENABLE_SUPERLU)
         set(_superlu_blas_lib "${BLAS_LIBRARIES}")
     else()
         set(_slu_include "${MATX_NETLIB_ROOT}/include")
-        set(_superlu_blas_lib "${MATX_cblas_LIB};${MATX_blas_LIB}")
+        if(MATX_ILP64)
+            set(_superlu_blas_lib "${MATX_cblas_LIB};${MATX_blas_LIB}")
+        else()
+            set(_superlu_blas_lib "${MATX_blas_LIB}")
+        endif()
     endif()
 
     execute_process(
@@ -50,6 +54,7 @@ if(MATX_ENABLE_SUPERLU)
         "-DCMAKE_PROJECT_SuperLU_INCLUDE=${CMAKE_CURRENT_LIST_DIR}/SuperLUBridge.cmake"
         "-DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}"
         "-DMATX_BLAS_INCLUDE=${_slu_include}"
+        "-DMATX_INDEX_SUFFIX=${MATX_INDEX_SUFFIX}"
         "-DMATX_PROVIDER=${MATX_BACKEND}"
         -Denable_internal_blaslib=OFF
         -Denable_single=OFF
@@ -96,7 +101,7 @@ if(MATX_ENABLE_SUPERLU)
 
     unset(SUPERLU_LIBRARY CACHE)
     find_library(SUPERLU_LIBRARY
-        NAMES matx_superlu_ilp64
+        NAMES matx_superlu_${MATX_INDEX_SUFFIX}
         PATHS "${MATX_SUPERLU_PREFIX}/lib"
         NO_DEFAULT_PATH REQUIRED
     )

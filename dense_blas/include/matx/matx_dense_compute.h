@@ -16,213 +16,213 @@ extern "C" {
 
 	typedef struct matx_blas_vtable_t {
 		matx_status_t(*dgemm)(matx_layout_t layout,
-			matx_int64_t trans_a,
-			matx_int64_t trans_b,
-			matx_int64_t m,
-			matx_int64_t n,
-			matx_int64_t k,
+			matx_int_t trans_a,
+			matx_int_t trans_b,
+			matx_int_t m,
+			matx_int_t n,
+			matx_int_t k,
 			matx_double alpha,
 			const matx_double* a,
-			matx_int64_t lda,
+			matx_int_t lda,
 			const matx_double* b,
-			matx_int64_t ldb,
+			matx_int_t ldb,
 			matx_double beta,
 			matx_double* c,
-			matx_int64_t ldc);
+			matx_int_t ldc);
 		matx_status_t(*zgemm)(matx_layout_t layout,
-			matx_int64_t trans_a,
-			matx_int64_t trans_b,
-			matx_int64_t m,
-			matx_int64_t n,
-			matx_int64_t k,
+			matx_int_t trans_a,
+			matx_int_t trans_b,
+			matx_int_t m,
+			matx_int_t n,
+			matx_int_t k,
 			const void* alpha,
 			const void* A,
-			matx_int64_t lda,
+			matx_int_t lda,
 			const void* B,
-			matx_int64_t ldb,
+			matx_int_t ldb,
 			const void* beta,
 			void* C,
-			matx_int64_t ldc);
+			matx_int_t ldc);
 		matx_status_t(*zgemv)(matx_layout_t layout,
-			matx_int64_t trans_a,
-			matx_int64_t m,
-			matx_int64_t n,
+			matx_int_t trans_a,
+			matx_int_t m,
+			matx_int_t n,
 			const void* alpha,
 			const void* A,
-			matx_int64_t lda,
+			matx_int_t lda,
 			const void* B,
-			matx_int64_t ldb,
+			matx_int_t ldb,
 			const void* beta,
 			void* C,
-			matx_int64_t ldc);
+			matx_int_t ldc);
 
 		matx_status_t(*dgemv)(matx_layout_t layout,
-			matx_int64_t trans_a,
-			matx_int64_t m,
-			matx_int64_t n,
+			matx_int_t trans_a,
+			matx_int_t m,
+			matx_int_t n,
 			matx_double alpha,
 			const matx_double* A,
-			matx_int64_t lda,
+			matx_int_t lda,
 			matx_double* B,
-			matx_int64_t ldb,
+			matx_int_t ldb,
 			matx_double beta,
 			matx_double* C,
-			matx_int64_t ldc);
+			matx_int_t ldc);
 
 		matx_status_t(*dgeadd)(matx_layout_t layout,
-			matx_int64_t rows,
-			matx_int64_t cols,
+			matx_int_t rows,
+			matx_int_t cols,
 			matx_double alpha,
 			const matx_double* A,
-			matx_int64_t lda,
+			matx_int_t lda,
 			matx_double beta,
 			matx_double* B,
-			matx_int64_t ldb);
+			matx_int_t ldb);
 
 		matx_status_t(*zgeadd)(matx_layout_t layout,
-			matx_int64_t rows,
-			matx_int64_t cols,
+			matx_int_t rows,
+			matx_int_t cols,
 			const void* alpha,
 			const void* A,
-			matx_int64_t lda,
+			matx_int_t lda,
 			const void* beta,
 			void* B,
-			matx_int64_t ldb);
+			matx_int_t ldb);
 
 		matx_status_t(*inv_dense_d_i8)(
 			matx_layout_t layout,
-			matx_int64_t rows,
-			matx_int64_t cols,
+			matx_int_t rows,
+			matx_int_t cols,
 			const matx_double* A,
-			matx_int64_t lda,
+			matx_int_t lda,
 			matx_double* out_Ainv,
-			matx_int64_t ldout);
+			matx_int_t ldout);
 
 		matx_status_t(*inv_dense_z_i8)(matx_layout_t layout,
-			matx_int64_t rows,
-			matx_int64_t cols,
+			matx_int_t rows,
+			matx_int_t cols,
 			const void* A,
-			matx_int64_t lda,
+			matx_int_t lda,
 			void* out_Ainv,
-			matx_int64_t ldout);
+			matx_int_t ldout);
 
 		// ---- Matrix exponential ----
-		matx_status_t(*expm_dense_d_i8)(matx_layout_t layout, matx_int64_t n,
-			const matx_double* A, matx_int64_t lda, matx_double* out, matx_int64_t ldout);
-		matx_status_t(*expm_dense_z_i8)(matx_layout_t layout, matx_int64_t n,
-			const void* A, matx_int64_t lda, void* out, matx_int64_t ldout);
+		matx_status_t(*expm_dense_d_i8)(matx_layout_t layout, matx_int_t n,
+			const matx_double* A, matx_int_t lda, matx_double* out, matx_int_t ldout);
+		matx_status_t(*expm_dense_z_i8)(matx_layout_t layout, matx_int_t n,
+			const void* A, matx_int_t lda, void* out, matx_int_t ldout);
 
 		// ---- Level 2 additions ----
-		matx_status_t(*dger)(matx_layout_t layout, matx_int64_t m, matx_int64_t n, matx_double alpha,
-			const matx_double* x, matx_int64_t incx, const matx_double* y, matx_int64_t incy,
-			matx_double* A, matx_int64_t lda);
-		matx_status_t(*zgeru)(matx_layout_t layout, matx_int64_t m, matx_int64_t n, const void* alpha,
-			const void* x, matx_int64_t incx, const void* y, matx_int64_t incy,
-			void* A, matx_int64_t lda);
-		matx_status_t(*zgerc)(matx_layout_t layout, matx_int64_t m, matx_int64_t n, const void* alpha,
-			const void* x, matx_int64_t incx, const void* y, matx_int64_t incy,
-			void* A, matx_int64_t lda);
+		matx_status_t(*dger)(matx_layout_t layout, matx_int_t m, matx_int_t n, matx_double alpha,
+			const matx_double* x, matx_int_t incx, const matx_double* y, matx_int_t incy,
+			matx_double* A, matx_int_t lda);
+		matx_status_t(*zgeru)(matx_layout_t layout, matx_int_t m, matx_int_t n, const void* alpha,
+			const void* x, matx_int_t incx, const void* y, matx_int_t incy,
+			void* A, matx_int_t lda);
+		matx_status_t(*zgerc)(matx_layout_t layout, matx_int_t m, matx_int_t n, const void* alpha,
+			const void* x, matx_int_t incx, const void* y, matx_int_t incy,
+			void* A, matx_int_t lda);
 		matx_status_t(*dtrsv)(matx_layout_t layout, matx_uplo_t uplo, matx_trans_t trans, matx_diag_t diag,
-			matx_int64_t n, const matx_double* A, matx_int64_t lda, matx_double* x, matx_int64_t incx);
+			matx_int_t n, const matx_double* A, matx_int_t lda, matx_double* x, matx_int_t incx);
 		matx_status_t(*ztrsv)(matx_layout_t layout, matx_uplo_t uplo, matx_trans_t trans, matx_diag_t diag,
-			matx_int64_t n, const void* A, matx_int64_t lda, void* x, matx_int64_t incx);
+			matx_int_t n, const void* A, matx_int_t lda, void* x, matx_int_t incx);
 		matx_status_t(*dtrmv)(matx_layout_t layout, matx_uplo_t uplo, matx_trans_t trans, matx_diag_t diag,
-			matx_int64_t n, const matx_double* A, matx_int64_t lda, matx_double* x, matx_int64_t incx);
+			matx_int_t n, const matx_double* A, matx_int_t lda, matx_double* x, matx_int_t incx);
 		matx_status_t(*ztrmv)(matx_layout_t layout, matx_uplo_t uplo, matx_trans_t trans, matx_diag_t diag,
-			matx_int64_t n, const void* A, matx_int64_t lda, void* x, matx_int64_t incx);
+			matx_int_t n, const void* A, matx_int_t lda, void* x, matx_int_t incx);
 		matx_status_t(*dsymv)(matx_layout_t layout, matx_uplo_t uplo,
-			matx_int64_t n, matx_double alpha, const matx_double* A, matx_int64_t lda,
-			const matx_double* x, matx_int64_t incx, matx_double beta, matx_double* y, matx_int64_t incy);
+			matx_int_t n, matx_double alpha, const matx_double* A, matx_int_t lda,
+			const matx_double* x, matx_int_t incx, matx_double beta, matx_double* y, matx_int_t incy);
 		matx_status_t(*zhemv)(matx_layout_t layout, matx_uplo_t uplo,
-			matx_int64_t n, const void* alpha, const void* A, matx_int64_t lda,
-			const void* x, matx_int64_t incx, const void* beta, void* y, matx_int64_t incy);
+			matx_int_t n, const void* alpha, const void* A, matx_int_t lda,
+			const void* x, matx_int_t incx, const void* beta, void* y, matx_int_t incy);
 		matx_status_t(*dsyr)(matx_layout_t layout, matx_uplo_t uplo,
-			matx_int64_t n, matx_double alpha, const matx_double* x, matx_int64_t incx,
-			matx_double* A, matx_int64_t lda);
+			matx_int_t n, matx_double alpha, const matx_double* x, matx_int_t incx,
+			matx_double* A, matx_int_t lda);
 		matx_status_t(*zher)(matx_layout_t layout, matx_uplo_t uplo,
-			matx_int64_t n, matx_double alpha, const void* x, matx_int64_t incx,
-			void* A, matx_int64_t lda);
+			matx_int_t n, matx_double alpha, const void* x, matx_int_t incx,
+			void* A, matx_int_t lda);
 		matx_status_t(*dsyr2)(matx_layout_t layout, matx_uplo_t uplo,
-			matx_int64_t n, matx_double alpha, const matx_double* x, matx_int64_t incx,
-			const matx_double* y, matx_int64_t incy, matx_double* A, matx_int64_t lda);
+			matx_int_t n, matx_double alpha, const matx_double* x, matx_int_t incx,
+			const matx_double* y, matx_int_t incy, matx_double* A, matx_int_t lda);
 		matx_status_t(*zher2)(matx_layout_t layout, matx_uplo_t uplo,
-			matx_int64_t n, const void* alpha, const void* x, matx_int64_t incx,
-			const void* y, matx_int64_t incy, void* A, matx_int64_t lda);
+			matx_int_t n, const void* alpha, const void* x, matx_int_t incx,
+			const void* y, matx_int_t incy, void* A, matx_int_t lda);
 
 		// ---- Level 3 additions ----
 		matx_status_t(*dtrsm)(matx_layout_t layout, matx_side_t side, matx_uplo_t uplo, matx_trans_t trans, matx_diag_t diag,
-			matx_int64_t m, matx_int64_t n, matx_double alpha,
-			const matx_double* A, matx_int64_t lda, matx_double* B, matx_int64_t ldb);
+			matx_int_t m, matx_int_t n, matx_double alpha,
+			const matx_double* A, matx_int_t lda, matx_double* B, matx_int_t ldb);
 		matx_status_t(*ztrsm)(matx_layout_t layout, matx_side_t side, matx_uplo_t uplo, matx_trans_t trans, matx_diag_t diag,
-			matx_int64_t m, matx_int64_t n, const void* alpha,
-			const void* A, matx_int64_t lda, void* B, matx_int64_t ldb);
+			matx_int_t m, matx_int_t n, const void* alpha,
+			const void* A, matx_int_t lda, void* B, matx_int_t ldb);
 		matx_status_t(*dtrmm)(matx_layout_t layout, matx_side_t side, matx_uplo_t uplo, matx_trans_t trans, matx_diag_t diag,
-			matx_int64_t m, matx_int64_t n, matx_double alpha,
-			const matx_double* A, matx_int64_t lda, matx_double* B, matx_int64_t ldb);
+			matx_int_t m, matx_int_t n, matx_double alpha,
+			const matx_double* A, matx_int_t lda, matx_double* B, matx_int_t ldb);
 		matx_status_t(*ztrmm)(matx_layout_t layout, matx_side_t side, matx_uplo_t uplo, matx_trans_t trans, matx_diag_t diag,
-			matx_int64_t m, matx_int64_t n, const void* alpha,
-			const void* A, matx_int64_t lda, void* B, matx_int64_t ldb);
+			matx_int_t m, matx_int_t n, const void* alpha,
+			const void* A, matx_int_t lda, void* B, matx_int_t ldb);
 		matx_status_t(*dsyrk)(matx_layout_t layout, matx_uplo_t uplo, matx_trans_t trans,
-			matx_int64_t n, matx_int64_t k, matx_double alpha,
-			const matx_double* A, matx_int64_t lda, matx_double beta, matx_double* C, matx_int64_t ldc);
+			matx_int_t n, matx_int_t k, matx_double alpha,
+			const matx_double* A, matx_int_t lda, matx_double beta, matx_double* C, matx_int_t ldc);
 		matx_status_t(*zherk)(matx_layout_t layout, matx_uplo_t uplo, matx_trans_t trans,
-			matx_int64_t n, matx_int64_t k, matx_double alpha,
-			const void* A, matx_int64_t lda, matx_double beta, void* C, matx_int64_t ldc);
+			matx_int_t n, matx_int_t k, matx_double alpha,
+			const void* A, matx_int_t lda, matx_double beta, void* C, matx_int_t ldc);
 		matx_status_t(*dsyr2k)(matx_layout_t layout, matx_uplo_t uplo, matx_trans_t trans,
-			matx_int64_t n, matx_int64_t k, matx_double alpha,
-			const matx_double* A, matx_int64_t lda, const matx_double* B, matx_int64_t ldb,
-			matx_double beta, matx_double* C, matx_int64_t ldc);
+			matx_int_t n, matx_int_t k, matx_double alpha,
+			const matx_double* A, matx_int_t lda, const matx_double* B, matx_int_t ldb,
+			matx_double beta, matx_double* C, matx_int_t ldc);
 		matx_status_t(*zher2k)(matx_layout_t layout, matx_uplo_t uplo, matx_trans_t trans,
-			matx_int64_t n, matx_int64_t k, const void* alpha,
-			const void* A, matx_int64_t lda, const void* B, matx_int64_t ldb,
-			matx_double beta, void* C, matx_int64_t ldc);
+			matx_int_t n, matx_int_t k, const void* alpha,
+			const void* A, matx_int_t lda, const void* B, matx_int_t ldb,
+			matx_double beta, void* C, matx_int_t ldc);
 		matx_status_t(*dsymm)(matx_layout_t layout, matx_side_t side, matx_uplo_t uplo,
-			matx_int64_t m, matx_int64_t n, matx_double alpha,
-			const matx_double* A, matx_int64_t lda, const matx_double* B, matx_int64_t ldb,
-			matx_double beta, matx_double* C, matx_int64_t ldc);
+			matx_int_t m, matx_int_t n, matx_double alpha,
+			const matx_double* A, matx_int_t lda, const matx_double* B, matx_int_t ldb,
+			matx_double beta, matx_double* C, matx_int_t ldc);
 		matx_status_t(*zhemm)(matx_layout_t layout, matx_side_t side, matx_uplo_t uplo,
-			matx_int64_t m, matx_int64_t n, const void* alpha,
-			const void* A, matx_int64_t lda, const void* B, matx_int64_t ldb,
-			const void* beta, void* C, matx_int64_t ldc);
+			matx_int_t m, matx_int_t n, const void* alpha,
+			const void* A, matx_int_t lda, const void* B, matx_int_t ldb,
+			const void* beta, void* C, matx_int_t ldc);
 			// ---- Triangular matrix-matrix multiply (GEMMT) ----
 			matx_status_t(*dgemmt)(matx_layout_t layout, matx_uplo_t uplo, matx_trans_t transA, matx_trans_t transB,
-				matx_int64_t n, matx_int64_t k, matx_double alpha,
-				const matx_double* A, matx_int64_t lda, const matx_double* B, matx_int64_t ldb,
-				matx_double beta, matx_double* C, matx_int64_t ldc);
+				matx_int_t n, matx_int_t k, matx_double alpha,
+				const matx_double* A, matx_int_t lda, const matx_double* B, matx_int_t ldb,
+				matx_double beta, matx_double* C, matx_int_t ldc);
 			matx_status_t(*zgemmt)(matx_layout_t layout, matx_uplo_t uplo, matx_trans_t transA, matx_trans_t transB,
-				matx_int64_t n, matx_int64_t k, const void* alpha,
-				const void* A, matx_int64_t lda, const void* B, matx_int64_t ldb,
-				const void* beta, void* C, matx_int64_t ldc);
+				matx_int_t n, matx_int_t k, const void* alpha,
+				const void* A, matx_int_t lda, const void* B, matx_int_t ldb,
+				const void* beta, void* C, matx_int_t ldc);
 
 		// ---- Transpose ----
-		matx_status_t(*transpose_d_i8)(matx_layout_t layout, matx_int64_t rows, matx_int64_t cols,
-			const matx_double* A, matx_int64_t lda, matx_double* out, matx_int64_t ldc);
-		matx_status_t(*transpose_z_i8)(matx_layout_t layout, matx_int64_t rows, matx_int64_t cols,
-			const void* A, matx_int64_t lda, void* out, matx_int64_t ldc);
-		matx_status_t(*conj_transpose_z_i8)(matx_layout_t layout, matx_int64_t rows, matx_int64_t cols,
-			const void* A, matx_int64_t lda, void* out, matx_int64_t ldc);
+		matx_status_t(*transpose_d_i8)(matx_layout_t layout, matx_int_t rows, matx_int_t cols,
+			const matx_double* A, matx_int_t lda, matx_double* out, matx_int_t ldc);
+		matx_status_t(*transpose_z_i8)(matx_layout_t layout, matx_int_t rows, matx_int_t cols,
+			const void* A, matx_int_t lda, void* out, matx_int_t ldc);
+		matx_status_t(*conj_transpose_z_i8)(matx_layout_t layout, matx_int_t rows, matx_int_t cols,
+			const void* A, matx_int_t lda, void* out, matx_int_t ldc);
 
 		// ---- Element-wise (Hadamard) ----
-		matx_status_t(*hadamard_d_i8)(matx_layout_t layout, matx_int64_t rows, matx_int64_t cols,
-			const matx_double* A, matx_int64_t lda, const matx_double* B, matx_int64_t ldb,
-			matx_double* C, matx_int64_t ldc);
-		matx_status_t(*hadamard_z_i8)(matx_layout_t layout, matx_int64_t rows, matx_int64_t cols,
-			const void* A, matx_int64_t lda, const void* B, matx_int64_t ldb,
-			void* C, matx_int64_t ldc);
+		matx_status_t(*hadamard_d_i8)(matx_layout_t layout, matx_int_t rows, matx_int_t cols,
+			const matx_double* A, matx_int_t lda, const matx_double* B, matx_int_t ldb,
+			matx_double* C, matx_int_t ldc);
+		matx_status_t(*hadamard_z_i8)(matx_layout_t layout, matx_int_t rows, matx_int_t cols,
+			const void* A, matx_int_t lda, const void* B, matx_int_t ldb,
+			void* C, matx_int_t ldc);
 
 		// ---- Norms ----
-		matx_status_t(*norm1_d_i8)(matx_layout_t layout, matx_int64_t rows, matx_int64_t cols,
-			const matx_double* A, matx_int64_t lda, matx_double* out);
-		matx_status_t(*norminf_d_i8)(matx_layout_t layout, matx_int64_t rows, matx_int64_t cols,
-			const matx_double* A, matx_int64_t lda, matx_double* out);
-		matx_status_t(*normfro_d_i8)(matx_layout_t layout, matx_int64_t rows, matx_int64_t cols,
-			const matx_double* A, matx_int64_t lda, matx_double* out);
-		matx_status_t(*norm1_z_i8)(matx_layout_t layout, matx_int64_t rows, matx_int64_t cols,
-			const void* A, matx_int64_t lda, matx_double* out);
-		matx_status_t(*norminf_z_i8)(matx_layout_t layout, matx_int64_t rows, matx_int64_t cols,
-			const void* A, matx_int64_t lda, matx_double* out);
-		matx_status_t(*normfro_z_i8)(matx_layout_t layout, matx_int64_t rows, matx_int64_t cols,
-			const void* A, matx_int64_t lda, matx_double* out);
+		matx_status_t(*norm1_d_i8)(matx_layout_t layout, matx_int_t rows, matx_int_t cols,
+			const matx_double* A, matx_int_t lda, matx_double* out);
+		matx_status_t(*norminf_d_i8)(matx_layout_t layout, matx_int_t rows, matx_int_t cols,
+			const matx_double* A, matx_int_t lda, matx_double* out);
+		matx_status_t(*normfro_d_i8)(matx_layout_t layout, matx_int_t rows, matx_int_t cols,
+			const matx_double* A, matx_int_t lda, matx_double* out);
+		matx_status_t(*norm1_z_i8)(matx_layout_t layout, matx_int_t rows, matx_int_t cols,
+			const void* A, matx_int_t lda, matx_double* out);
+		matx_status_t(*norminf_z_i8)(matx_layout_t layout, matx_int_t rows, matx_int_t cols,
+			const void* A, matx_int_t lda, matx_double* out);
+		matx_status_t(*normfro_z_i8)(matx_layout_t layout, matx_int_t rows, matx_int_t cols,
+			const void* A, matx_int_t lda, matx_double* out);
 
 	} matx_dense_vtable_t;
 
@@ -243,8 +243,8 @@ extern "C" {
 	 *          where op(X) = X, X^T, or X^H depending on trans_a/trans_b
 	 */
 	MATX_DENSE_BLAS_API  matx_status_t matx_gemm_d_i8(const matx_dense_backend_t* blas,
-		matx_int64_t trans_a,
-		matx_int64_t trans_b,
+		matx_int_t trans_a,
+		matx_int_t trans_b,
 		matx_double alpha,
 		const matx_dense_d_i8_t A,
 		const matx_dense_d_i8_t B,
@@ -257,8 +257,8 @@ extern "C" {
 	 *          where op(X) = X, X^T, or X^H depending on trans_a/trans_b
 	 */
 	MATX_DENSE_BLAS_API matx_status_t matx_gemm_z_i8(const matx_dense_backend_t* blas,
-		matx_int64_t trans_a,
-		matx_int64_t trans_b,
+		matx_int_t trans_a,
+		matx_int_t trans_b,
         matx_complex_d_t alpha,
 		const matx_dense_z_i8_t A,
 		const matx_dense_z_i8_t B,
@@ -273,7 +273,7 @@ extern "C" {
 	 *          where op(A) = A or A^T depending on trans_a
 	 */
 	MATX_DENSE_BLAS_API matx_status_t matx_gemv_d_i8(const matx_dense_backend_t* blas,
-		matx_int64_t trans_a,
+		matx_int_t trans_a,
 		matx_double alpha,
 		const matx_dense_d_i8_t A,
 		matx_vec_d_i8_t x,
@@ -286,7 +286,7 @@ extern "C" {
 	 *          where op(A) = A, A^T, or A^H depending on trans_a
 	 */
 	MATX_DENSE_BLAS_API matx_status_t matx_gemv_z_i8(const matx_dense_backend_t* blas,
-		matx_int64_t trans_a,
+		matx_int_t trans_a,
         matx_complex_d_t alpha,
 		const matx_dense_z_i8_t A,
 		matx_vec_z_i8_t x,
@@ -301,8 +301,8 @@ extern "C" {
 	 *          where op(X) = X, X^T depending on trans_a/trans_b
 	 */
 	MATX_DENSE_BLAS_API matx_status_t matx_gemm_d_i8(const matx_dense_backend_t* blas,
-		matx_int64_t trans_a,
-		matx_int64_t trans_b,
+		matx_int_t trans_a,
+		matx_int_t trans_b,
 		matx_double alpha,
 		const matx_dense_d_i8_t A,
 		const matx_dense_d_i8_t B,
@@ -661,61 +661,61 @@ extern "C" {
  * Packed and banded arrays use column-major BLAS storage. In-place rectangular
  * transpose requires compact storage. Batch outputs must be disjoint. */
 MATX_DENSE_BLAS_API matx_status_t matx_gemm_s_i8(matx_layout_t layout, matx_trans_t ta, matx_trans_t tb,
-    matx_int64_t m, matx_int64_t n, matx_int64_t k, float alpha,
-    const float* A, matx_int64_t lda, const float* B, matx_int64_t ldb,
-    float beta, float* C, matx_int64_t ldc);
+    matx_int_t m, matx_int_t n, matx_int_t k, float alpha,
+    const float* A, matx_int_t lda, const float* B, matx_int_t ldb,
+    float beta, float* C, matx_int_t ldc);
 MATX_DENSE_BLAS_API matx_status_t matx_gemm_c_i8(matx_layout_t layout, matx_trans_t ta, matx_trans_t tb,
-    matx_int64_t m, matx_int64_t n, matx_int64_t k, matx_complex_s_t alpha,
-    const matx_complex_s_t* A, matx_int64_t lda, const matx_complex_s_t* B, matx_int64_t ldb,
-    matx_complex_s_t beta, matx_complex_s_t* C, matx_int64_t ldc);
-MATX_DENSE_BLAS_API matx_status_t matx_gemm_batch_d_i8(const matx_dense_backend_t* blas, matx_int64_t count,
+    matx_int_t m, matx_int_t n, matx_int_t k, matx_complex_s_t alpha,
+    const matx_complex_s_t* A, matx_int_t lda, const matx_complex_s_t* B, matx_int_t ldb,
+    matx_complex_s_t beta, matx_complex_s_t* C, matx_int_t ldc);
+MATX_DENSE_BLAS_API matx_status_t matx_gemm_batch_d_i8(const matx_dense_backend_t* blas, matx_int_t count,
     matx_trans_t ta, matx_trans_t tb, double alpha, const matx_dense_d_i8_t* A,
     const matx_dense_d_i8_t* B, double beta, const matx_dense_d_i8_t* C);
-MATX_DENSE_BLAS_API matx_status_t matx_gemv_batch_d_i8(const matx_dense_backend_t* blas, matx_int64_t count,
+MATX_DENSE_BLAS_API matx_status_t matx_gemv_batch_d_i8(const matx_dense_backend_t* blas, matx_int_t count,
     matx_trans_t op, double alpha, const matx_dense_d_i8_t* A, const matx_vec_d_i8_t* x,
     double beta, const matx_vec_d_i8_t* y);
 MATX_DENSE_BLAS_API matx_status_t matx_gemm_strided_batch_d_i8(const matx_dense_backend_t* blas,
-    matx_int64_t count, matx_layout_t layout, matx_trans_t ta, matx_trans_t tb,
-    matx_int64_t m, matx_int64_t n, matx_int64_t k, double alpha,
-    const double* A, matx_int64_t lda, matx_int64_t sa,
-    const double* B, matx_int64_t ldb, matx_int64_t sb,
-    double beta, double* C, matx_int64_t ldc, matx_int64_t sc);
+    matx_int_t count, matx_layout_t layout, matx_trans_t ta, matx_trans_t tb,
+    matx_int_t m, matx_int_t n, matx_int_t k, double alpha,
+    const double* A, matx_int_t lda, matx_int_t sa,
+    const double* B, matx_int_t ldb, matx_int_t sb,
+    double beta, double* C, matx_int_t ldc, matx_int_t sc);
 MATX_DENSE_BLAS_API matx_status_t matx_omatcopy_d_i8(matx_trans_t op, double alpha, matx_dense_d_i8_t A, matx_dense_d_i8_t B);
 MATX_DENSE_BLAS_API matx_status_t matx_imatcopy_d_i8(matx_trans_t op, double alpha, matx_dense_d_i8_t A);
-MATX_DENSE_BLAS_API matx_status_t matx_gbmv_d_i8(matx_trans_t op, matx_int64_t m, matx_int64_t n,
-    matx_int64_t kl, matx_int64_t ku, double alpha, const double* ab, matx_int64_t ld,
+MATX_DENSE_BLAS_API matx_status_t matx_gbmv_d_i8(matx_trans_t op, matx_int_t m, matx_int_t n,
+    matx_int_t kl, matx_int_t ku, double alpha, const double* ab, matx_int_t ld,
     matx_vec_d_i8_t x, double beta, matx_vec_d_i8_t y);
 MATX_DENSE_BLAS_API matx_status_t matx_tbmv_d_i8(matx_uplo_t uplo, matx_trans_t op, matx_diag_t diag,
-    const double* a, matx_int64_t k, matx_int64_t ld, matx_vec_d_i8_t x);
+    const double* a, matx_int_t k, matx_int_t ld, matx_vec_d_i8_t x);
 MATX_DENSE_BLAS_API matx_status_t matx_tbsv_d_i8(matx_uplo_t uplo, matx_trans_t op, matx_diag_t diag,
-    const double* a, matx_int64_t k, matx_int64_t ld, matx_vec_d_i8_t x);
+    const double* a, matx_int_t k, matx_int_t ld, matx_vec_d_i8_t x);
 MATX_DENSE_BLAS_API matx_status_t matx_tpmv_d_i8(matx_uplo_t uplo, matx_trans_t op, matx_diag_t diag,
     const double* a, matx_vec_d_i8_t x);
 MATX_DENSE_BLAS_API matx_status_t matx_tpsv_d_i8(matx_uplo_t uplo, matx_trans_t op, matx_diag_t diag,
     const double* a, matx_vec_d_i8_t x);
 MATX_DENSE_BLAS_API matx_status_t matx_spmv_packed_d_i8(matx_uplo_t uplo, double alpha,
     const double* ap, matx_vec_d_i8_t x, double beta, matx_vec_d_i8_t y);
-MATX_DENSE_BLAS_API matx_status_t matx_gemm_batch_z_i8(const matx_dense_backend_t* blas, matx_int64_t count,
+MATX_DENSE_BLAS_API matx_status_t matx_gemm_batch_z_i8(const matx_dense_backend_t* blas, matx_int_t count,
     matx_trans_t ta, matx_trans_t tb, matx_complex_d_t alpha, const matx_dense_z_i8_t* A,
     const matx_dense_z_i8_t* B, matx_complex_d_t beta, const matx_dense_z_i8_t* C);
-MATX_DENSE_BLAS_API matx_status_t matx_gemv_batch_z_i8(const matx_dense_backend_t* blas, matx_int64_t count,
+MATX_DENSE_BLAS_API matx_status_t matx_gemv_batch_z_i8(const matx_dense_backend_t* blas, matx_int_t count,
     matx_trans_t op, matx_complex_d_t alpha, const matx_dense_z_i8_t* A, const matx_vec_z_i8_t* x,
     matx_complex_d_t beta, const matx_vec_z_i8_t* y);
 MATX_DENSE_BLAS_API matx_status_t matx_gemm_strided_batch_z_i8(const matx_dense_backend_t* blas,
-    matx_int64_t count, matx_layout_t layout, matx_trans_t ta, matx_trans_t tb,
-    matx_int64_t m, matx_int64_t n, matx_int64_t k, matx_complex_d_t alpha,
-    const matx_complex_d_t* A, matx_int64_t lda, matx_int64_t sa,
-    const matx_complex_d_t* B, matx_int64_t ldb, matx_int64_t sb,
-    matx_complex_d_t beta, matx_complex_d_t* C, matx_int64_t ldc, matx_int64_t sc);
+    matx_int_t count, matx_layout_t layout, matx_trans_t ta, matx_trans_t tb,
+    matx_int_t m, matx_int_t n, matx_int_t k, matx_complex_d_t alpha,
+    const matx_complex_d_t* A, matx_int_t lda, matx_int_t sa,
+    const matx_complex_d_t* B, matx_int_t ldb, matx_int_t sb,
+    matx_complex_d_t beta, matx_complex_d_t* C, matx_int_t ldc, matx_int_t sc);
 MATX_DENSE_BLAS_API matx_status_t matx_omatcopy_z_i8(matx_trans_t op, matx_complex_d_t alpha, matx_dense_z_i8_t A, matx_dense_z_i8_t B);
 MATX_DENSE_BLAS_API matx_status_t matx_imatcopy_z_i8(matx_trans_t op, matx_complex_d_t alpha, matx_dense_z_i8_t A);
-MATX_DENSE_BLAS_API matx_status_t matx_gbmv_z_i8(matx_trans_t op, matx_int64_t m, matx_int64_t n,
-    matx_int64_t kl, matx_int64_t ku, matx_complex_d_t alpha, const matx_complex_d_t* ab, matx_int64_t ld,
+MATX_DENSE_BLAS_API matx_status_t matx_gbmv_z_i8(matx_trans_t op, matx_int_t m, matx_int_t n,
+    matx_int_t kl, matx_int_t ku, matx_complex_d_t alpha, const matx_complex_d_t* ab, matx_int_t ld,
     matx_vec_z_i8_t x, matx_complex_d_t beta, matx_vec_z_i8_t y);
 MATX_DENSE_BLAS_API matx_status_t matx_tbmv_z_i8(matx_uplo_t uplo, matx_trans_t op, matx_diag_t diag,
-    const matx_complex_d_t* a, matx_int64_t k, matx_int64_t ld, matx_vec_z_i8_t x);
+    const matx_complex_d_t* a, matx_int_t k, matx_int_t ld, matx_vec_z_i8_t x);
 MATX_DENSE_BLAS_API matx_status_t matx_tbsv_z_i8(matx_uplo_t uplo, matx_trans_t op, matx_diag_t diag,
-    const matx_complex_d_t* a, matx_int64_t k, matx_int64_t ld, matx_vec_z_i8_t x);
+    const matx_complex_d_t* a, matx_int_t k, matx_int_t ld, matx_vec_z_i8_t x);
 MATX_DENSE_BLAS_API matx_status_t matx_tpmv_z_i8(matx_uplo_t uplo, matx_trans_t op, matx_diag_t diag,
     const matx_complex_d_t* a, matx_vec_z_i8_t x);
 MATX_DENSE_BLAS_API matx_status_t matx_tpsv_z_i8(matx_uplo_t uplo, matx_trans_t op, matx_diag_t diag,

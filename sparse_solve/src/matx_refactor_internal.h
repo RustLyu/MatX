@@ -8,8 +8,8 @@
 /* The factor must outlive its input. Keep an exact copy of the pattern and
  * the original COO scatter map, independent of the matrix's mutable cache. */
 typedef struct {
-    matx_int64_t n, nnz, entries;
-    matx_int64_t *columns, *rows, *map;
+    matx_int_t n, nnz, entries;
+    matx_int_t *columns, *rows, *map;
     double* work;
     matx_complex_d_t* zwork;
 } matx_refactor_pattern;
@@ -24,8 +24,8 @@ static inline void matx_pattern_free(const matx_alloc_t* alloc, matx_refactor_pa
 }
 
 static inline matx_status_t matx_pattern_copy(const matx_alloc_t* alloc, matx_refactor_pattern* p,
-    matx_int64_t n, matx_int64_t nnz, matx_int64_t entries,
-    const matx_int64_t* columns, const matx_int64_t* rows, const matx_int64_t* map)
+    matx_int_t n, matx_int_t nnz, matx_int_t entries,
+    const matx_int_t* columns, const matx_int_t* rows, const matx_int_t* map)
 {
     p->n = n;
     p->nnz = nnz;
@@ -66,9 +66,9 @@ static inline matx_status_t matx_pattern_values(const matx_alloc_t* alloc,
     }
     if (A->nnz == p->entries) {
         memset(p->work, 0, (size_t)p->nnz * sizeof(*p->work));
-        matx_int64_t k = 0;
+        matx_int_t k = 0;
         for (; k < p->entries; ++k) {
-            const matx_int64_t col = A->columns[k], slot = p->map[k];
+            const matx_int_t col = A->columns[k], slot = p->map[k];
             if (col < 0 || col >= p->n || slot < p->columns[col]
                 || slot >= p->columns[col + 1] || A->rows[k] != p->rows[slot])
                 break;
@@ -117,9 +117,9 @@ static inline matx_status_t matx_pattern_values_z(const matx_alloc_t* alloc,
     }
     if (A->nnz == p->entries) {
         memset(p->zwork, 0, (size_t)p->nnz * sizeof(*p->zwork));
-        matx_int64_t k = 0;
+        matx_int_t k = 0;
         for (; k < p->entries; ++k) {
-            const matx_int64_t col = A->columns[k], slot = p->map[k];
+            const matx_int_t col = A->columns[k], slot = p->map[k];
             if (col < 0 || col >= p->n || slot < p->columns[col]
                 || slot >= p->columns[col + 1] || A->rows[k] != p->rows[slot])
                 break;

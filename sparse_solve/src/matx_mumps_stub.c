@@ -10,7 +10,7 @@
 #include <zmumps_c.h>
 void matx_dmumps_call(DMUMPS_STRUC_C* ctx);
 void matx_zmumps_call(ZMUMPS_STRUC_C* ctx);
-_Static_assert(sizeof(MUMPS_INT) == 8, "MatX requires ILP64 MUMPS");
+_Static_assert(sizeof(MUMPS_INT) == sizeof(matx_int_t), "MUMPS integer width mismatch");
 #endif
 
 /**
@@ -20,10 +20,10 @@ typedef struct matx_factor_sparse_d_i8_mumps
 {
 #if MATX_HAVE_MUMPS
     DMUMPS_STRUC_C mumps;
-    matx_int64_t n;
-    matx_int64_t nnz;
-    matx_int64_t* irn; // Row indices (1-based)
-    matx_int64_t* jcn; // Column indices (1-based)
+    matx_int_t n;
+    matx_int_t nnz;
+    matx_int_t* irn; // Row indices (1-based)
+    matx_int_t* jcn; // Column indices (1-based)
     matx_double* a;    // Values
     int initialized;
 #endif
@@ -37,10 +37,10 @@ typedef struct matx_factor_sparse_z_i8_mumps
 {
 #if MATX_HAVE_MUMPS
     ZMUMPS_STRUC_C mumps;
-    matx_int64_t n;
-    matx_int64_t nnz;
-    matx_int64_t* irn; // Row indices (1-based)
-    matx_int64_t* jcn; // Column indices (1-based)
+    matx_int_t n;
+    matx_int_t nnz;
+    matx_int_t* irn; // Row indices (1-based)
+    matx_int_t* jcn; // Column indices (1-based)
     matx_double* a;    // Complex values: [r0,i0,r1,i1,...]
     matx_double* rhs_work;
     int initialized;
@@ -101,7 +101,7 @@ static matx_status_t mumps_factor_csc_d_i8(const matx_alloc_t* alloc, matx_coo_d
 
     /* Feed MUMPS directly from COO arrays — no intermediate CSC conversion.
        MUMPS accepts unsorted triplets; only +1 (Fortran 1-based) is needed. */
-    const matx_int64_t nnz = A->nnz;
+    const matx_int_t nnz = A->nnz;
 
     // Allocate factor handle
     matx_factor_sparse_d_i8_mumps_t* F = (matx_factor_sparse_d_i8_mumps_t*) matx_malloc(alloc, sizeof(*F));
@@ -115,8 +115,8 @@ static matx_status_t mumps_factor_csc_d_i8(const matx_alloc_t* alloc, matx_coo_d
     F->nnz = nnz;
 
     // Allocate triplet format arrays for MUMPS
-    F->irn = (matx_int64_t*) matx_malloc(alloc, sizeof(matx_int64_t) * (size_t) nnz);
-    F->jcn = (matx_int64_t*) matx_malloc(alloc, sizeof(matx_int64_t) * (size_t) nnz);
+    F->irn = (matx_int_t*) matx_malloc(alloc, sizeof(matx_int_t) * (size_t) nnz);
+    F->jcn = (matx_int_t*) matx_malloc(alloc, sizeof(matx_int_t) * (size_t) nnz);
     F->a = (matx_double*) matx_malloc(alloc, sizeof(matx_double) * (size_t) nnz);
     if (!F->irn || !F->jcn || !F->a) {
         mumps_factor_csc_d_i8_destroy(alloc, out_F);
@@ -125,7 +125,7 @@ static matx_status_t mumps_factor_csc_d_i8(const matx_alloc_t* alloc, matx_coo_d
     }
 
     // COO → 1-based triplet (MUMPS convention): only index shift, no copy overhead
-    for (matx_int64_t k = 0; k < nnz; k++) {
+    for (matx_int_t k = 0; k < nnz; k++) {
         F->irn[k] = A->rows[k] + 1;   // 1-based
         F->jcn[k] = A->columns[k] + 1;
         F->a[k]   = A->values[k];
@@ -270,7 +270,7 @@ static matx_status_t mumps_factor_csc_z_i8(const matx_alloc_t* alloc, matx_coo_z
     }
 
     /* Feed MUMPS directly from COO arrays — no intermediate CSC conversion. */
-    const matx_int64_t nnz = A->nnz;
+    const matx_int_t nnz = A->nnz;
 
     // Allocate complex factor handle
     matx_factor_sparse_z_i8_mumps_t* F = (matx_factor_sparse_z_i8_mumps_t*) matx_malloc(alloc, sizeof(*F));
@@ -284,8 +284,8 @@ static matx_status_t mumps_factor_csc_z_i8(const matx_alloc_t* alloc, matx_coo_z
     F->nnz = nnz;
 
     // Allocate triplet arrays (complex values interleaved)
-    F->irn = (matx_int64_t*) matx_malloc(alloc, sizeof(matx_int64_t) * (size_t) nnz);
-    F->jcn = (matx_int64_t*) matx_malloc(alloc, sizeof(matx_int64_t) * (size_t) nnz);
+    F->irn = (matx_int_t*) matx_malloc(alloc, sizeof(matx_int_t) * (size_t) nnz);
+    F->jcn = (matx_int_t*) matx_malloc(alloc, sizeof(matx_int_t) * (size_t) nnz);
     F->a = (matx_double*) matx_malloc(alloc, sizeof(matx_double) * 2 * (size_t) nnz);
     if (!F->irn || !F->jcn || !F->a) {
         mumps_factor_csc_z_i8_destroy(alloc, out_F);
@@ -294,7 +294,7 @@ static matx_status_t mumps_factor_csc_z_i8(const matx_alloc_t* alloc, matx_coo_z
     }
 
     // COO → 1-based triplet + interleave complex values
-    for (matx_int64_t k = 0; k < nnz; k++) {
+    for (matx_int_t k = 0; k < nnz; k++) {
         F->irn[k]     = A->rows[k] + 1;
         F->jcn[k]     = A->columns[k] + 1;
         F->a[2 * k]     = A->values[k].real;
@@ -399,7 +399,7 @@ static matx_status_t mumps_solve_csc_z_i8(const matx_alloc_t* alloc, matx_factor
         if (b->stride == 1)
             memmove(rhs, b->data, bytes);
         else {
-            for (matx_int64_t i = 0; i < ptr->n; ++i)
+            for (matx_int_t i = 0; i < ptr->n; ++i)
                 rhs[i] = b->data[i * b->stride];
         }
     }
@@ -416,7 +416,7 @@ static matx_status_t mumps_solve_csc_z_i8(const matx_alloc_t* alloc, matx_factor
     }
 
     if (!use_output)
-        for (matx_int64_t i = 0; i < ptr->n; ++i)
+        for (matx_int_t i = 0; i < ptr->n; ++i)
             x->data[i * x->stride] = rhs[i];
     if (allocated_rhs)
         matx_free(alloc, rhs);

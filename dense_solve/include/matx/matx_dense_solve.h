@@ -128,9 +128,9 @@ typedef struct matx_dense_linsolve_vtable_t
 
     // Matrix rank (via SVD)
     matx_status_t (*rank_d_i8)(const matx_alloc_t* alloc, const matx_dense_d_i8_t A, matx_double tol,
-                              matx_int64_t* rank);
+                              matx_int_t* rank);
     matx_status_t (*rank_z_i8)(const matx_alloc_t* alloc, const matx_dense_z_i8_t A, matx_double tol,
-                              matx_int64_t* rank);
+                              matx_int_t* rank);
 
     // Generalized symmetric eigenvalue (SYGV/HEGV)
     matx_status_t (*sygv_d_i8)(const matx_alloc_t* alloc, const matx_dense_d_i8_t A, const matx_dense_d_i8_t B,
@@ -526,7 +526,7 @@ MATX_DENSE_SOLVE_API matx_status_t matx_pinv_dense_z_i8(const matx_dense_linsolv
 MATX_DENSE_SOLVE_API matx_status_t matx_rank_dense_d_i8(const matx_dense_linsolve_t* ls,
                                           const matx_dense_d_i8_t A,
                                           matx_double tol,
-                                          matx_int64_t* rank);
+                                          matx_int_t* rank);
 
 /**
  * @brief Numerical rank of a complex matrix (via SVD)
@@ -534,7 +534,7 @@ MATX_DENSE_SOLVE_API matx_status_t matx_rank_dense_d_i8(const matx_dense_linsolv
 MATX_DENSE_SOLVE_API matx_status_t matx_rank_dense_z_i8(const matx_dense_linsolve_t* ls,
                                           const matx_dense_z_i8_t A,
                                           matx_double tol,
-                                          matx_int64_t* rank);
+                                          matx_int_t* rank);
 
 // ---- Generalized symmetric eigenvalue ----
 
@@ -591,12 +591,12 @@ MATX_DENSE_SOLVE_API matx_status_t matx_solve_ldl_d_i8_factor_mrhs(const matx_de
     const matx_factor_dense_d_i8_t* F, matx_dense_d_i8_t B, matx_dense_d_i8_t* X);
 MATX_DENSE_SOLVE_API matx_status_t matx_rcond_dense_d_i8(const matx_dense_linsolve_t* ls, matx_dense_d_i8_t A, double* result);
 MATX_DENSE_SOLVE_API matx_status_t matx_equilibrate_d_i8(matx_dense_d_i8_t A, double* row_scale, double* col_scale);
-MATX_DENSE_SOLVE_API matx_status_t matx_solve_tridiagonal_d_i8(matx_int64_t n, matx_int64_t nrhs,
+MATX_DENSE_SOLVE_API matx_status_t matx_solve_tridiagonal_d_i8(matx_int_t n, matx_int_t nrhs,
     double* lower, double* diag, double* upper, double* rhs);
-MATX_DENSE_SOLVE_API matx_status_t matx_solve_banded_d_i8(matx_int64_t n, matx_int64_t kl, matx_int64_t ku,
-    matx_int64_t nrhs, double* ab, matx_int64_t ldab, matx_int64_t* piv, double* rhs);
+MATX_DENSE_SOLVE_API matx_status_t matx_solve_banded_d_i8(matx_int_t n, matx_int_t kl, matx_int_t ku,
+    matx_int_t nrhs, double* ab, matx_int_t ldab, matx_int_t* piv, double* rhs);
 MATX_DENSE_SOLVE_API matx_status_t matx_solve_svd_d_i8(matx_dense_d_i8_t A, matx_dense_d_i8_t B, double* singular,
-    double cutoff, matx_int64_t* rank);
+    double cutoff, matx_int_t* rank);
 MATX_DENSE_SOLVE_API matx_status_t matx_schur_d_i8(matx_dense_d_i8_t A, matx_dense_d_i8_t Q,
     double* eigenvalues, double* imag);
 MATX_DENSE_SOLVE_API matx_status_t matx_ggev_d_i8(matx_dense_d_i8_t A, matx_dense_d_i8_t B,
@@ -607,12 +607,12 @@ MATX_DENSE_SOLVE_API matx_status_t matx_solve_ldl_z_i8_factor_mrhs(const matx_de
     const matx_factor_dense_z_i8_t* F, matx_dense_z_i8_t B, matx_dense_z_i8_t* X);
 MATX_DENSE_SOLVE_API matx_status_t matx_rcond_dense_z_i8(const matx_dense_linsolve_t* ls, matx_dense_z_i8_t A, double* result);
 MATX_DENSE_SOLVE_API matx_status_t matx_equilibrate_z_i8(matx_dense_z_i8_t A, double* row_scale, double* col_scale);
-MATX_DENSE_SOLVE_API matx_status_t matx_solve_tridiagonal_z_i8(matx_int64_t n, matx_int64_t nrhs,
+MATX_DENSE_SOLVE_API matx_status_t matx_solve_tridiagonal_z_i8(matx_int_t n, matx_int_t nrhs,
     matx_complex_d_t* lower, matx_complex_d_t* diag, matx_complex_d_t* upper, matx_complex_d_t* rhs);
-MATX_DENSE_SOLVE_API matx_status_t matx_solve_banded_z_i8(matx_int64_t n, matx_int64_t kl, matx_int64_t ku,
-    matx_int64_t nrhs, matx_complex_d_t* ab, matx_int64_t ldab, matx_int64_t* piv, matx_complex_d_t* rhs);
+MATX_DENSE_SOLVE_API matx_status_t matx_solve_banded_z_i8(matx_int_t n, matx_int_t kl, matx_int_t ku,
+    matx_int_t nrhs, matx_complex_d_t* ab, matx_int_t ldab, matx_int_t* piv, matx_complex_d_t* rhs);
 MATX_DENSE_SOLVE_API matx_status_t matx_solve_svd_z_i8(matx_dense_z_i8_t A, matx_dense_z_i8_t B, double* singular,
-    double cutoff, matx_int64_t* rank);
+    double cutoff, matx_int_t* rank);
 MATX_DENSE_SOLVE_API matx_status_t matx_schur_z_i8(matx_dense_z_i8_t A, matx_dense_z_i8_t Q,
     matx_complex_d_t* eigenvalues);
 MATX_DENSE_SOLVE_API matx_status_t matx_ggev_z_i8(matx_dense_z_i8_t A, matx_dense_z_i8_t B,
@@ -623,8 +623,8 @@ MATX_DENSE_SOLVE_API matx_status_t matx_solve_dense_z_i8_refined(const matx_dens
     matx_dense_z_i8_t A, matx_vec_z_i8_t b, matx_vec_z_i8_t x, double* backward_error);
 
 /* Mixed-precision LU with refinement. A may be overwritten. Negative iterations indicate a full-precision fallback. */
-MATX_DENSE_SOLVE_API matx_status_t matx_solve_mixed_d_i8(matx_dense_d_i8_t A, matx_dense_d_i8_t B, matx_dense_d_i8_t X, matx_int64_t* iterations);
-MATX_DENSE_SOLVE_API matx_status_t matx_solve_mixed_z_i8(matx_dense_z_i8_t A, matx_dense_z_i8_t B, matx_dense_z_i8_t X, matx_int64_t* iterations);
+MATX_DENSE_SOLVE_API matx_status_t matx_solve_mixed_d_i8(matx_dense_d_i8_t A, matx_dense_d_i8_t B, matx_dense_d_i8_t X, matx_int_t* iterations);
+MATX_DENSE_SOLVE_API matx_status_t matx_solve_mixed_z_i8(matx_dense_z_i8_t A, matx_dense_z_i8_t B, matx_dense_z_i8_t X, matx_int_t* iterations);
 
 #ifdef __cplusplus
 }

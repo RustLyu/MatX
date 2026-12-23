@@ -30,7 +30,7 @@ target_link_libraries(${PROJECT_NAME}
   PUBLIC MatX::core
 )
 
-# All direct solvers use the selected ILP64 provider.
+# All direct solvers use the selected BLAS integer ABI.
 target_link_libraries(${PROJECT_NAME} PRIVATE MatX::LAPACK)
 
 target_include_directories(${PROJECT_NAME}

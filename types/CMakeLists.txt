@@ -14,6 +14,7 @@ target_link_libraries(${PROJECT_NAME}
 target_include_directories(${PROJECT_NAME}
   PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+    $<BUILD_INTERFACE:${CMAKE_BINARY_DIR}/generate_dir/include>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
 
@@ -42,3 +43,5 @@ install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/include/
 install(TARGETS ${PROJECT_NAME}
   EXPORT MatXConfig
 )
+
+install(FILES "${MATX_INTEGER_HEADER}" DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/matx)

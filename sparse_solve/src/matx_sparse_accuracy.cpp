@@ -26,11 +26,11 @@ matx_status_t refine(M A, const T* b, T* x, double* error, Solve solve)
     long double accepted = std::numeric_limits<long double>::infinity();
     for (int step=0; step<=3; ++step) {
         if (status != MATX_OK) return status;
-        for (matx_int64_t i=0; i<n; ++i) {
+        for (matx_int_t i=0; i<n; ++i) {
             r[i] = wide(b[i]);
             scale[i] = std::abs(r[i]);
         }
-        for (matx_int64_t p=0; p<A->nnz; ++p) {
+        for (matx_int_t p=0; p<A->nnz; ++p) {
             const auto i = A->rows[p], j = A->columns[p];
             if (i<0 || j<0 || i>=n || j>=n) return MATX_ERR_INVALID_ARG;
             auto term = wide(A->values[p])*wide(trial[j]);
@@ -38,7 +38,7 @@ matx_status_t refine(M A, const T* b, T* x, double* error, Solve solve)
             scale[i] += std::abs(term);
         }
         long double err = 0;
-        for (matx_int64_t i=0; i<n; ++i) {
+        for (matx_int_t i=0; i<n; ++i) {
             if (!std::isfinite(scale[i]) || !std::isfinite(std::abs(r[i]))) return MATX_ERR_INTERNAL;
             if (scale[i]) err = std::max(err,std::abs(r[i])/scale[i]);
             rhs[i] = narrow(r[i]);
@@ -49,7 +49,7 @@ matx_status_t refine(M A, const T* b, T* x, double* error, Solve solve)
         if (step == 3 || err <= std::numeric_limits<double>::epsilon()/4) break;
         status = solve(MATX_NO_TRANS,rhs.data(),delta.data());
         if (status != MATX_OK) return status;
-        for (matx_int64_t i=0; i<n; ++i) trial[i] = narrow(wide(best[i])+wide(delta[i]));
+        for (matx_int_t i=0; i<n; ++i) trial[i] = narrow(wide(best[i])+wide(delta[i]));
     }
     std::copy(best.begin(),best.end(),x);
     if (error) *error = double(accepted);
@@ -64,19 +64,19 @@ matx_status_t condition(M A, double* result, Solve solve)
     const auto n = A->nrows;
     using V = decltype(wide(T{}));
     std::vector<long double> sums(n);
-    for (matx_int64_t k=0; k<A->nnz; ++k) {
+    for (matx_int_t k=0; k<A->nnz; ++k) {
         if (A->columns[k]<0 || A->columns[k]>=n) return MATX_ERR_INVALID_ARG;
         sums[A->columns[k]] += std::abs(wide(A->values[k]));
     }
     auto norm = *std::max_element(sums.begin(),sums.end());
     std::vector<T> x(n,narrow(V(1.0L/n))), y(n);
     long double inverse = 0;
-    matx_int64_t previous = -1;
+    matx_int_t previous = -1;
     for (int iter=0; iter<6; ++iter) {
         auto st = solve(MATX_NO_TRANS,x.data(),y.data());
         if (st != MATX_OK) return st;
         long double estimate = 0;
-        for (matx_int64_t j=0; j<n; ++j) {
+        for (matx_int_t j=0; j<n; ++j) {
             const auto v = wide(y[j]);
             auto mag = std::abs(v);
             if (!std::isfinite(mag)) return MATX_ERR_INTERNAL;
@@ -87,8 +87,8 @@ matx_status_t condition(M A, double* result, Solve solve)
         inverse = estimate;
         st = solve(MATX_CONJ_TRANS,x.data(),y.data());
         if (st != MATX_OK) return st;
-        matx_int64_t index = 0;
-        for (matx_int64_t j=1; j<n; ++j)
+        matx_int_t index = 0;
+        for (matx_int_t j=1; j<n; ++j)
             if (std::abs(wide(y[j])) > std::abs(wide(y[index]))) index = j;
         if (index == previous) break;
         previous = index;

@@ -209,7 +209,7 @@ matx_status_t matx_vec_asum_z_i8(const matx_vec_backend_t* blas, const matx_vec_
 	return blas->vt.dzasum(x->n, x->data, x->stride, result);
 }
 
-matx_status_t matx_vec_iamax_d_i8(const matx_vec_backend_t* blas, const matx_vec_d_i8_t x, matx_int64_t* result) {
+matx_status_t matx_vec_iamax_d_i8(const matx_vec_backend_t* blas, const matx_vec_d_i8_t x, matx_int_t* result) {
 	if (!blas || !x || !x->data || !result) {
 		MATX_ERROR("%s: invalid argument", __func__);
 		return MATX_ERR_INVALID_ARG;
@@ -221,7 +221,7 @@ matx_status_t matx_vec_iamax_d_i8(const matx_vec_backend_t* blas, const matx_vec
 	return blas->vt.idamax(x->n, x->data, x->stride, result);
 }
 
-matx_status_t matx_vec_iamax_z_i8(const matx_vec_backend_t* blas, const matx_vec_z_i8_t x, matx_int64_t* result) {
+matx_status_t matx_vec_iamax_z_i8(const matx_vec_backend_t* blas, const matx_vec_z_i8_t x, matx_int_t* result) {
 	if (!blas || !x || !x->data || !result) {
 		MATX_ERROR("%s: invalid argument", __func__);
 		return MATX_ERR_INVALID_ARG;

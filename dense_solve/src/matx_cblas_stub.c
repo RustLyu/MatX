@@ -20,10 +20,10 @@
 // Dense factorization
 struct matx_factor_dense_d_i8_t
 {
-    matx_int64_t n;
-    matx_int64_t lda;
+    matx_int_t n;
+    matx_int_t lda;
     matx_double* lu;
-    matx_int64_t* piv;
+    matx_int_t* piv;
     int is_ldl;
     matx_layout_t layout;
     matx_uplo_t uplo;
@@ -32,10 +32,10 @@ struct matx_factor_dense_d_i8_t
 
 struct matx_factor_dense_z_i8_t
 {
-    matx_int64_t n;
-    matx_int64_t lda;
+    matx_int_t n;
+    matx_int_t lda;
     matx_double* lu;
-    matx_int64_t* piv;
+    matx_int_t* piv;
     int is_ldl;
     matx_layout_t layout;
     matx_uplo_t uplo;
@@ -64,48 +64,48 @@ static void ss_factor_dense_z_i8_destroy(const matx_alloc_t* alloc, matx_factor_
 // Pack a strided dense matrix into a contiguous buffer with lda = min dimension.
 // Returns lda for the packed buffer.
 
-static matx_int64_t ss_packed_lda(matx_layout_t layout, matx_int64_t nrows, matx_int64_t ncols)
+static matx_int_t ss_packed_lda(matx_layout_t layout, matx_int_t nrows, matx_int_t ncols)
 {
     return (layout == MATX_COL_MAJOR) ? nrows : ncols;
 }
 
 static void ss_pack_d_i8(matx_layout_t layout,
-                         matx_int64_t nrows,
-                         matx_int64_t ncols,
-                         matx_int64_t src_stride,
+                         matx_int_t nrows,
+                         matx_int_t ncols,
+                         matx_int_t src_stride,
                          const matx_double* src,
                          matx_double* dst)
 {
-    matx_int64_t lda = ss_packed_lda(layout, nrows, ncols);
+    matx_int_t lda = ss_packed_lda(layout, nrows, ncols);
     if (src_stride == lda) {
         memcpy(dst, src, (size_t) nrows * (size_t) ncols * sizeof(matx_double));
     } else {
-        for (matx_int64_t j = 0; j < ncols; ++j)
-            for (matx_int64_t i = 0; i < nrows; ++i) {
-                matx_int64_t si = (layout == MATX_COL_MAJOR) ? i + j * src_stride
+        for (matx_int_t j = 0; j < ncols; ++j)
+            for (matx_int_t i = 0; i < nrows; ++i) {
+                matx_int_t si = (layout == MATX_COL_MAJOR) ? i + j * src_stride
                                                              : j + i * src_stride;
-                matx_int64_t di = (layout == MATX_COL_MAJOR) ? i + j * lda : j + i * lda;
+                matx_int_t di = (layout == MATX_COL_MAJOR) ? i + j * lda : j + i * lda;
                 dst[di] = src[si];
             }
     }
 }
 
 static void ss_pack_z_i8(matx_layout_t layout,
-                         matx_int64_t nrows,
-                         matx_int64_t ncols,
-                         matx_int64_t src_stride,
+                         matx_int_t nrows,
+                         matx_int_t ncols,
+                         matx_int_t src_stride,
                          const matx_complex_d_t* src,
                          matx_complex_d_t* dst)
 {
-    matx_int64_t lda = ss_packed_lda(layout, nrows, ncols);
+    matx_int_t lda = ss_packed_lda(layout, nrows, ncols);
     if (src_stride == lda) {
         memcpy(dst, src, (size_t) nrows * (size_t) ncols * sizeof(matx_complex_d_t));
     } else {
-        for (matx_int64_t j = 0; j < ncols; ++j)
-            for (matx_int64_t i = 0; i < nrows; ++i) {
-                matx_int64_t si = (layout == MATX_COL_MAJOR) ? i + j * src_stride
+        for (matx_int_t j = 0; j < ncols; ++j)
+            for (matx_int_t i = 0; i < nrows; ++i) {
+                matx_int_t si = (layout == MATX_COL_MAJOR) ? i + j * src_stride
                                                              : j + i * src_stride;
-                matx_int64_t di = (layout == MATX_COL_MAJOR) ? i + j * lda : j + i * lda;
+                matx_int_t di = (layout == MATX_COL_MAJOR) ? i + j * lda : j + i * lda;
                 dst[di] = src[si];
             }
     }
@@ -118,22 +118,22 @@ static int ss_layout_to_lapack(matx_layout_t layout)
 
 #define MATX_DENSE_SMALL_SOLVE_LIMIT 32
 
-static matx_int64_t ss_dense_index(matx_layout_t layout,
-                                   matx_int64_t lda,
-                                   matx_int64_t row,
-                                   matx_int64_t col)
+static matx_int_t ss_dense_index(matx_layout_t layout,
+                                   matx_int_t lda,
+                                   matx_int_t row,
+                                   matx_int_t col)
 {
     return (layout == MATX_COL_MAJOR) ? row + col * lda : row * lda + col;
 }
 
 static void ss_solve_small_lu_d(const matx_factor_dense_d_i8_t* F, matx_double* restrict rhs)
 {
-    const matx_int64_t n = F->n;
+    const matx_int_t n = F->n;
     const matx_double* restrict lu = F->lu;
-    const matx_int64_t lda = F->lda;
+    const matx_int_t lda = F->lda;
 
-    for (matx_int64_t i = 0; i < n; ++i) {
-        const matx_int64_t pivot = F->piv[i] - 1;
+    for (matx_int_t i = 0; i < n; ++i) {
+        const matx_int_t pivot = F->piv[i] - 1;
         if (pivot != i) {
             const matx_double tmp = rhs[i];
             rhs[i] = rhs[pivot];
@@ -142,31 +142,31 @@ static void ss_solve_small_lu_d(const matx_factor_dense_d_i8_t* F, matx_double* 
     }
 
     if (F->layout == MATX_COL_MAJOR) {
-        for (matx_int64_t col = 0; col < n; ++col) {
+        for (matx_int_t col = 0; col < n; ++col) {
             const matx_double rcol = rhs[col];
             #pragma omp simd
-            for (matx_int64_t row = col + 1; row < n; ++row)
+            for (matx_int_t row = col + 1; row < n; ++row)
                 rhs[row] -= lu[row + col * lda] * rcol;
         }
-        for (matx_int64_t col = n; col-- > 0;) {
+        for (matx_int_t col = n; col-- > 0;) {
             rhs[col] /= lu[col + col * lda];
             const matx_double rcol = rhs[col];
             #pragma omp simd
-            for (matx_int64_t row = 0; row < col; ++row)
+            for (matx_int_t row = 0; row < col; ++row)
                 rhs[row] -= lu[row + col * lda] * rcol;
         }
     } else {
-        for (matx_int64_t row = 0; row < n; ++row) {
+        for (matx_int_t row = 0; row < n; ++row) {
             matx_double sum = rhs[row];
             #pragma omp simd
-            for (matx_int64_t col = 0; col < row; ++col)
+            for (matx_int_t col = 0; col < row; ++col)
                 sum -= lu[row * lda + col] * rhs[col];
             rhs[row] = sum;
         }
-        for (matx_int64_t row = n; row-- > 0;) {
+        for (matx_int_t row = n; row-- > 0;) {
             matx_double sum = rhs[row];
             #pragma omp simd
-            for (matx_int64_t col = row + 1; col < n; ++col)
+            for (matx_int_t col = row + 1; col < n; ++col)
                 sum -= lu[row * lda + col] * rhs[col];
             rhs[row] = sum / lu[row * lda + row];
         }
@@ -206,71 +206,71 @@ static inline matx_complex_d_t ss_complex_conj(matx_complex_d_t a)
 
 static void ss_solve_small_chol_d(const matx_factor_dense_d_i8_t* F, matx_double* restrict rhs)
 {
-    const matx_int64_t n = F->n;
+    const matx_int_t n = F->n;
     const matx_double* restrict lu = F->lu;
-    const matx_int64_t lda = F->lda;
+    const matx_int_t lda = F->lda;
     const matx_layout_t layout = F->layout;
 
     if (F->uplo != MATX_UPPER) {
         if (layout == MATX_COL_MAJOR) {
-            for (matx_int64_t row = 0; row < n; ++row) {
+            for (matx_int_t row = 0; row < n; ++row) {
                 matx_double sum = rhs[row];
                 #pragma omp simd
-                for (matx_int64_t col = 0; col < row; ++col)
+                for (matx_int_t col = 0; col < row; ++col)
                     sum -= lu[row + col * lda] * rhs[col];
                 rhs[row] = sum / lu[row + row * lda];
             }
-            for (matx_int64_t row = n; row-- > 0;) {
+            for (matx_int_t row = n; row-- > 0;) {
                 matx_double sum = rhs[row];
                 #pragma omp simd
-                for (matx_int64_t col = row + 1; col < n; ++col)
+                for (matx_int_t col = row + 1; col < n; ++col)
                     sum -= lu[col + row * lda] * rhs[col];
                 rhs[row] = sum / lu[row + row * lda];
             }
         } else {
-            for (matx_int64_t row = 0; row < n; ++row) {
+            for (matx_int_t row = 0; row < n; ++row) {
                 matx_double sum = rhs[row];
                 #pragma omp simd
-                for (matx_int64_t col = 0; col < row; ++col)
+                for (matx_int_t col = 0; col < row; ++col)
                     sum -= lu[row * lda + col] * rhs[col];
                 rhs[row] = sum / lu[row * lda + row];
             }
-            for (matx_int64_t row = n; row-- > 0;) {
+            for (matx_int_t row = n; row-- > 0;) {
                 matx_double sum = rhs[row];
                 #pragma omp simd
-                for (matx_int64_t col = row + 1; col < n; ++col)
+                for (matx_int_t col = row + 1; col < n; ++col)
                     sum -= lu[col * lda + row] * rhs[col];
                 rhs[row] = sum / lu[row * lda + row];
             }
         }
     } else {
         if (layout == MATX_COL_MAJOR) {
-            for (matx_int64_t row = 0; row < n; ++row) {
+            for (matx_int_t row = 0; row < n; ++row) {
                 matx_double sum = rhs[row];
                 #pragma omp simd
-                for (matx_int64_t col = 0; col < row; ++col)
+                for (matx_int_t col = 0; col < row; ++col)
                     sum -= lu[col + row * lda] * rhs[col];
                 rhs[row] = sum / lu[row + row * lda];
             }
-            for (matx_int64_t row = n; row-- > 0;) {
+            for (matx_int_t row = n; row-- > 0;) {
                 matx_double sum = rhs[row];
                 #pragma omp simd
-                for (matx_int64_t col = row + 1; col < n; ++col)
+                for (matx_int_t col = row + 1; col < n; ++col)
                     sum -= lu[row + col * lda] * rhs[col];
                 rhs[row] = sum / lu[row + row * lda];
             }
         } else {
-            for (matx_int64_t row = 0; row < n; ++row) {
+            for (matx_int_t row = 0; row < n; ++row) {
                 matx_double sum = rhs[row];
                 #pragma omp simd
-                for (matx_int64_t col = 0; col < row; ++col)
+                for (matx_int_t col = 0; col < row; ++col)
                     sum -= lu[col * lda + row] * rhs[col];
                 rhs[row] = sum / lu[row * lda + row];
             }
-            for (matx_int64_t row = n; row-- > 0;) {
+            for (matx_int_t row = n; row-- > 0;) {
                 matx_double sum = rhs[row];
                 #pragma omp simd
-                for (matx_int64_t col = row + 1; col < n; ++col)
+                for (matx_int_t col = row + 1; col < n; ++col)
                     sum -= lu[row * lda + col] * rhs[col];
                 rhs[row] = sum / lu[row * lda + row];
             }
@@ -281,17 +281,17 @@ static void ss_solve_small_chol_d(const matx_factor_dense_d_i8_t* F, matx_double
 static void ss_solve_small_chol_z(const matx_factor_dense_z_i8_t* F,
                                   matx_complex_d_t* restrict rhs)
 {
-    const matx_int64_t n = F->n;
+    const matx_int_t n = F->n;
     const matx_complex_d_t* restrict factor = (const matx_complex_d_t*) F->lu;
-    const matx_int64_t lda = F->lda;
+    const matx_int_t lda = F->lda;
     const matx_layout_t layout = F->layout;
 
     if (F->uplo != MATX_UPPER) {
         if (layout == MATX_COL_MAJOR) {
-            for (matx_int64_t row = 0; row < n; ++row) {
+            for (matx_int_t row = 0; row < n; ++row) {
                 matx_double sum_re = rhs[row].real, sum_im = rhs[row].imag;
                 #pragma omp simd
-                for (matx_int64_t col = 0; col < row; ++col) {
+                for (matx_int_t col = 0; col < row; ++col) {
                     const matx_complex_d_t a = factor[row + col * lda];
                     const matx_complex_d_t b = rhs[col];
                     sum_re -= a.real * b.real - a.imag * b.imag;
@@ -300,10 +300,10 @@ static void ss_solve_small_chol_z(const matx_factor_dense_z_i8_t* F,
                 const matx_complex_d_t d = factor[row + row * lda];
                 rhs[row] = ss_complex_div((matx_complex_d_t){sum_re, sum_im}, d);
             }
-            for (matx_int64_t row = n; row-- > 0;) {
+            for (matx_int_t row = n; row-- > 0;) {
                 matx_double sum_re = rhs[row].real, sum_im = rhs[row].imag;
                 #pragma omp simd
-                for (matx_int64_t col = row + 1; col < n; ++col) {
+                for (matx_int_t col = row + 1; col < n; ++col) {
                     const matx_complex_d_t a = factor[col + row * lda];
                     const matx_complex_d_t b = rhs[col];
                     sum_re -= a.real * b.real + a.imag * b.imag;  /* conj(a) * b */
@@ -314,10 +314,10 @@ static void ss_solve_small_chol_z(const matx_factor_dense_z_i8_t* F,
                                           (matx_complex_d_t){d.real, -d.imag});
             }
         } else {
-            for (matx_int64_t row = 0; row < n; ++row) {
+            for (matx_int_t row = 0; row < n; ++row) {
                 matx_double sum_re = rhs[row].real, sum_im = rhs[row].imag;
                 #pragma omp simd
-                for (matx_int64_t col = 0; col < row; ++col) {
+                for (matx_int_t col = 0; col < row; ++col) {
                     const matx_complex_d_t a = factor[row * lda + col];
                     const matx_complex_d_t b = rhs[col];
                     sum_re -= a.real * b.real - a.imag * b.imag;
@@ -326,10 +326,10 @@ static void ss_solve_small_chol_z(const matx_factor_dense_z_i8_t* F,
                 const matx_complex_d_t d = factor[row * lda + row];
                 rhs[row] = ss_complex_div((matx_complex_d_t){sum_re, sum_im}, d);
             }
-            for (matx_int64_t row = n; row-- > 0;) {
+            for (matx_int_t row = n; row-- > 0;) {
                 matx_double sum_re = rhs[row].real, sum_im = rhs[row].imag;
                 #pragma omp simd
-                for (matx_int64_t col = row + 1; col < n; ++col) {
+                for (matx_int_t col = row + 1; col < n; ++col) {
                     const matx_complex_d_t a = factor[col * lda + row];
                     const matx_complex_d_t b = rhs[col];
                     sum_re -= a.real * b.real + a.imag * b.imag;
@@ -342,10 +342,10 @@ static void ss_solve_small_chol_z(const matx_factor_dense_z_i8_t* F,
         }
     } else {
         if (layout == MATX_COL_MAJOR) {
-            for (matx_int64_t row = 0; row < n; ++row) {
+            for (matx_int_t row = 0; row < n; ++row) {
                 matx_double sum_re = rhs[row].real, sum_im = rhs[row].imag;
                 #pragma omp simd
-                for (matx_int64_t col = 0; col < row; ++col) {
+                for (matx_int_t col = 0; col < row; ++col) {
                     const matx_complex_d_t a = factor[col + row * lda];
                     const matx_complex_d_t b = rhs[col];
                     sum_re -= a.real * b.real + a.imag * b.imag;
@@ -355,10 +355,10 @@ static void ss_solve_small_chol_z(const matx_factor_dense_z_i8_t* F,
                 rhs[row] = ss_complex_div((matx_complex_d_t){sum_re, sum_im},
                                           (matx_complex_d_t){d.real, -d.imag});
             }
-            for (matx_int64_t row = n; row-- > 0;) {
+            for (matx_int_t row = n; row-- > 0;) {
                 matx_double sum_re = rhs[row].real, sum_im = rhs[row].imag;
                 #pragma omp simd
-                for (matx_int64_t col = row + 1; col < n; ++col) {
+                for (matx_int_t col = row + 1; col < n; ++col) {
                     const matx_complex_d_t a = factor[row + col * lda];
                     const matx_complex_d_t b = rhs[col];
                     sum_re -= a.real * b.real - a.imag * b.imag;
@@ -368,10 +368,10 @@ static void ss_solve_small_chol_z(const matx_factor_dense_z_i8_t* F,
                 rhs[row] = ss_complex_div((matx_complex_d_t){sum_re, sum_im}, d);
             }
         } else {
-            for (matx_int64_t row = 0; row < n; ++row) {
+            for (matx_int_t row = 0; row < n; ++row) {
                 matx_double sum_re = rhs[row].real, sum_im = rhs[row].imag;
                 #pragma omp simd
-                for (matx_int64_t col = 0; col < row; ++col) {
+                for (matx_int_t col = 0; col < row; ++col) {
                     const matx_complex_d_t a = factor[col * lda + row];
                     const matx_complex_d_t b = rhs[col];
                     sum_re -= a.real * b.real + a.imag * b.imag;
@@ -381,10 +381,10 @@ static void ss_solve_small_chol_z(const matx_factor_dense_z_i8_t* F,
                 rhs[row] = ss_complex_div((matx_complex_d_t){sum_re, sum_im},
                                           (matx_complex_d_t){d.real, -d.imag});
             }
-            for (matx_int64_t row = n; row-- > 0;) {
+            for (matx_int_t row = n; row-- > 0;) {
                 matx_double sum_re = rhs[row].real, sum_im = rhs[row].imag;
                 #pragma omp simd
-                for (matx_int64_t col = row + 1; col < n; ++col) {
+                for (matx_int_t col = row + 1; col < n; ++col) {
                     const matx_complex_d_t a = factor[row * lda + col];
                     const matx_complex_d_t b = rhs[col];
                     sum_re -= a.real * b.real - a.imag * b.imag;
@@ -400,12 +400,12 @@ static void ss_solve_small_chol_z(const matx_factor_dense_z_i8_t* F,
 static void ss_solve_small_lu_z(const matx_factor_dense_z_i8_t* F,
                                 matx_complex_d_t* restrict rhs)
 {
-    const matx_int64_t n = F->n;
+    const matx_int_t n = F->n;
     const matx_complex_d_t* restrict lu = (const matx_complex_d_t*) F->lu;
-    const matx_int64_t lda = F->lda;
+    const matx_int_t lda = F->lda;
 
-    for (matx_int64_t i = 0; i < n; ++i) {
-        const matx_int64_t pivot = F->piv[i] - 1;
+    for (matx_int_t i = 0; i < n; ++i) {
+        const matx_int_t pivot = F->piv[i] - 1;
         if (pivot != i) {
             const matx_complex_d_t tmp = rhs[i];
             rhs[i] = rhs[pivot];
@@ -414,30 +414,30 @@ static void ss_solve_small_lu_z(const matx_factor_dense_z_i8_t* F,
     }
 
     if (F->layout == MATX_COL_MAJOR) {
-        for (matx_int64_t col = 0; col < n; ++col) {
+        for (matx_int_t col = 0; col < n; ++col) {
             const matx_complex_d_t rcol = rhs[col];
             #pragma omp simd
-            for (matx_int64_t row = col + 1; row < n; ++row) {
+            for (matx_int_t row = col + 1; row < n; ++row) {
                 const matx_complex_d_t a = lu[row + col * lda];
                 rhs[row].real -= a.real * rcol.real - a.imag * rcol.imag;
                 rhs[row].imag -= a.real * rcol.imag + a.imag * rcol.real;
             }
         }
-        for (matx_int64_t col = n; col-- > 0;) {
+        for (matx_int_t col = n; col-- > 0;) {
             rhs[col] = ss_complex_div(rhs[col], lu[col + col * lda]);
             const matx_complex_d_t rcol = rhs[col];
             #pragma omp simd
-            for (matx_int64_t row = 0; row < col; ++row) {
+            for (matx_int_t row = 0; row < col; ++row) {
                 const matx_complex_d_t a = lu[row + col * lda];
                 rhs[row].real -= a.real * rcol.real - a.imag * rcol.imag;
                 rhs[row].imag -= a.real * rcol.imag + a.imag * rcol.real;
             }
         }
     } else {
-        for (matx_int64_t row = 0; row < n; ++row) {
+        for (matx_int_t row = 0; row < n; ++row) {
             matx_double sum_re = rhs[row].real, sum_im = rhs[row].imag;
             #pragma omp simd
-            for (matx_int64_t col = 0; col < row; ++col) {
+            for (matx_int_t col = 0; col < row; ++col) {
                 const matx_complex_d_t a = lu[row * lda + col];
                 const matx_complex_d_t b = rhs[col];
                 sum_re -= a.real * b.real - a.imag * b.imag;
@@ -446,10 +446,10 @@ static void ss_solve_small_lu_z(const matx_factor_dense_z_i8_t* F,
             rhs[row].real = sum_re;
             rhs[row].imag = sum_im;
         }
-        for (matx_int64_t row = n; row-- > 0;) {
+        for (matx_int_t row = n; row-- > 0;) {
             matx_double sum_re = rhs[row].real, sum_im = rhs[row].imag;
             #pragma omp simd
-            for (matx_int64_t col = row + 1; col < n; ++col) {
+            for (matx_int_t col = row + 1; col < n; ++col) {
                 const matx_complex_d_t a = lu[row * lda + col];
                 const matx_complex_d_t b = rhs[col];
                 sum_re -= a.real * b.real - a.imag * b.imag;
@@ -480,8 +480,8 @@ static matx_status_t ss_factor_dense_d_i8(const matx_alloc_t* alloc,
     if (*out_F != NULL)
         ss_factor_dense_d_i8_destroy(alloc, *out_F);
 
-    const matx_int64_t n = A->nrows;
-    matx_int64_t lda = ss_packed_lda(A->layout, n, n);
+    const matx_int_t n = A->nrows;
+    matx_int_t lda = ss_packed_lda(A->layout, n, n);
 
     matx_factor_dense_d_i8_t* F = (matx_factor_dense_d_i8_t*) matx_malloc(alloc, sizeof(*F));
     if (!F) {
@@ -495,7 +495,7 @@ static matx_status_t ss_factor_dense_d_i8(const matx_alloc_t* alloc,
     F->alloc = *alloc;
 
     F->lu = (matx_double*) matx_malloc(alloc, (size_t) n * (size_t) n * sizeof(matx_double));
-    F->piv = (matx_int64_t*) matx_malloc(alloc, n * sizeof(matx_int64_t));
+    F->piv = (matx_int_t*) matx_malloc(alloc, n * sizeof(matx_int_t));
     if (!F->lu || !F->piv) {
         matx_free(alloc, F->lu);
         matx_free(alloc, F->piv);
@@ -506,7 +506,7 @@ static matx_status_t ss_factor_dense_d_i8(const matx_alloc_t* alloc,
 
     ss_pack_d_i8(A->layout, n, n, A->stride, A->data, F->lu);
 
-    matx_int64_t info = LAPACKE_dgetrf(ss_layout_to_lapack(A->layout), n, n, F->lu, lda, F->piv);
+    matx_int_t info = LAPACKE_dgetrf(ss_layout_to_lapack(A->layout), n, n, F->lu, lda, F->piv);
     if (info != 0) {
         MATX_ERROR("LAPACKE_dgetrf error:%d", info);
         matx_free(alloc, F->lu);
@@ -536,8 +536,8 @@ static matx_status_t ss_solve_dense_d_i8(const matx_alloc_t* alloc,
         return MATX_OK;
     }
 
-    matx_int64_t ldb = (F->layout == MATX_COL_MAJOR) ? F->n : 1;
-    matx_int64_t info
+    matx_int_t ldb = (F->layout == MATX_COL_MAJOR) ? F->n : 1;
+    matx_int_t info
         = LAPACKE_dgetrs(ss_layout_to_lapack(F->layout), 'N', F->n, 1, F->lu, F->lda, F->piv, x, ldb);
     if (info != 0) {
         MATX_ERROR("LAPACKE_dgetrs error:%d", info);
@@ -568,8 +568,8 @@ static matx_status_t ss_factor_dense_z_i8(const matx_alloc_t* alloc,
     if (*out_F != NULL)
         ss_factor_dense_z_i8_destroy(alloc, *out_F);
 
-    const matx_int64_t n = A->nrows;
-    matx_int64_t lda = ss_packed_lda(A->layout, n, n);
+    const matx_int_t n = A->nrows;
+    matx_int_t lda = ss_packed_lda(A->layout, n, n);
 
     matx_factor_dense_z_i8_t* F = (matx_factor_dense_z_i8_t*) matx_malloc(alloc, sizeof(*F));
     if (!F) {
@@ -583,7 +583,7 @@ static matx_status_t ss_factor_dense_z_i8(const matx_alloc_t* alloc,
     F->alloc = *alloc;
 
     F->lu = (matx_double*) matx_malloc(alloc, (size_t) n * (size_t) n * sizeof(matx_complex_d_t));
-    F->piv = (matx_int64_t*) matx_malloc(alloc, n * sizeof(matx_int64_t));
+    F->piv = (matx_int_t*) matx_malloc(alloc, n * sizeof(matx_int_t));
     if (!F->lu || !F->piv) {
         matx_free(alloc, F->lu);
         matx_free(alloc, F->piv);
@@ -594,7 +594,7 @@ static matx_status_t ss_factor_dense_z_i8(const matx_alloc_t* alloc,
 
     ss_pack_z_i8(A->layout, n, n, A->stride, A->data, (matx_complex_d_t*) F->lu);
 
-    matx_int64_t info = LAPACKE_zgetrf(ss_layout_to_lapack(A->layout),
+    matx_int_t info = LAPACKE_zgetrf(ss_layout_to_lapack(A->layout),
                                        n,
                                        n,
                                        (lapack_complex_double*) F->lu,
@@ -635,7 +635,7 @@ static matx_status_t ss_solve_dense_z_i8(const matx_alloc_t* alloc,
             if (b->stride == 1)
                 memmove(rhs, b->data, bytes);
             else {
-                for (matx_int64_t i = 0; i < F->n; ++i)
+                for (matx_int_t i = 0; i < F->n; ++i)
                     rhs[i] = b->data[i * b->stride];
             }
         }
@@ -646,22 +646,22 @@ static matx_status_t ss_solve_dense_z_i8(const matx_alloc_t* alloc,
             return MATX_ERR_OUT_OF_MEMORY;
         }
         allocated_rhs = 1;
-        for (matx_int64_t i = 0; i < F->n; ++i)
+        for (matx_int_t i = 0; i < F->n; ++i)
             rhs[i] = b->data[i * b->stride];
     }
 
     if (F->n <= MATX_DENSE_SMALL_SOLVE_LIMIT) {
         ss_solve_small_lu_z(F, rhs);
         if (allocated_rhs) {
-            for (matx_int64_t i = 0; i < F->n; ++i)
+            for (matx_int_t i = 0; i < F->n; ++i)
                 x->data[i * x->stride] = rhs[i];
             matx_free(alloc, rhs);
         }
         return MATX_OK;
     }
 
-    matx_int64_t ldb = (F->layout == MATX_COL_MAJOR) ? F->n : 1;
-    matx_int64_t info = LAPACKE_zgetrs(ss_layout_to_lapack(F->layout),
+    matx_int_t ldb = (F->layout == MATX_COL_MAJOR) ? F->n : 1;
+    matx_int_t info = LAPACKE_zgetrs(ss_layout_to_lapack(F->layout),
                                        'N',
                                        F->n,
                                        1,
@@ -677,7 +677,7 @@ static matx_status_t ss_solve_dense_z_i8(const matx_alloc_t* alloc,
         return MATX_ERR_INTERNAL;
     }
     if (allocated_rhs) {
-        for (matx_int64_t i = 0; i < F->n; ++i)
+        for (matx_int_t i = 0; i < F->n; ++i)
             x->data[i * x->stride] = rhs[i];
         matx_free(alloc, rhs);
     }
@@ -708,8 +708,8 @@ static matx_status_t ss_potrf_d_i8(const matx_alloc_t* alloc,
     if (*out_F)
         ss_factor_dense_d_i8_destroy(alloc, *out_F);
 
-    const matx_int64_t n = A->nrows;
-    matx_int64_t lda = ss_packed_lda(A->layout, n, n);
+    const matx_int_t n = A->nrows;
+    matx_int_t lda = ss_packed_lda(A->layout, n, n);
 
     matx_factor_dense_d_i8_t* F = (matx_factor_dense_d_i8_t*) matx_malloc(alloc, sizeof(*F));
     if (!F) {
@@ -732,7 +732,7 @@ static matx_status_t ss_potrf_d_i8(const matx_alloc_t* alloc,
 
     ss_pack_d_i8(A->layout, n, n, A->stride, A->data, F->lu);
 
-    matx_int64_t info = LAPACKE_dpotrf(ss_layout_to_lapack(A->layout),
+    matx_int_t info = LAPACKE_dpotrf(ss_layout_to_lapack(A->layout),
                                        matx_uplo_to_lapack(uplo),
                                        n,
                                        F->lu,
@@ -764,8 +764,8 @@ static matx_status_t ss_potrs_d_i8(const matx_alloc_t* alloc,
         return MATX_OK;
     }
 
-    matx_int64_t ldb = (F->layout == MATX_COL_MAJOR) ? F->n : 1;
-    matx_int64_t info = LAPACKE_dpotrs(ss_layout_to_lapack(F->layout),
+    matx_int_t ldb = (F->layout == MATX_COL_MAJOR) ? F->n : 1;
+    matx_int_t info = LAPACKE_dpotrs(ss_layout_to_lapack(F->layout),
                                        matx_uplo_to_lapack(F->uplo),
                                        F->n,
                                        1,
@@ -797,8 +797,8 @@ static matx_status_t ss_potrf_z_i8(const matx_alloc_t* alloc,
     if (*out_F)
         ss_factor_dense_z_i8_destroy(alloc, *out_F);
 
-    const matx_int64_t n = A->nrows;
-    matx_int64_t lda = ss_packed_lda(A->layout, n, n);
+    const matx_int_t n = A->nrows;
+    matx_int_t lda = ss_packed_lda(A->layout, n, n);
 
     matx_factor_dense_z_i8_t* F = (matx_factor_dense_z_i8_t*) matx_malloc(alloc, sizeof(*F));
     if (!F) {
@@ -821,7 +821,7 @@ static matx_status_t ss_potrf_z_i8(const matx_alloc_t* alloc,
 
     ss_pack_z_i8(A->layout, n, n, A->stride, A->data, (matx_complex_d_t*) F->lu);
 
-    matx_int64_t info = LAPACKE_zpotrf(ss_layout_to_lapack(A->layout),
+    matx_int_t info = LAPACKE_zpotrf(ss_layout_to_lapack(A->layout),
                                        matx_uplo_to_lapack(uplo),
                                        n,
                                        (lapack_complex_double*) F->lu,
@@ -858,7 +858,7 @@ static matx_status_t ss_potrs_z_i8(const matx_alloc_t* alloc,
             if (b->stride == 1)
                 memmove(rhs, b->data, bytes);
             else {
-                for (matx_int64_t i = 0; i < F->n; ++i)
+                for (matx_int_t i = 0; i < F->n; ++i)
                     rhs[i] = b->data[i * b->stride];
             }
         }
@@ -869,22 +869,22 @@ static matx_status_t ss_potrs_z_i8(const matx_alloc_t* alloc,
             return MATX_ERR_OUT_OF_MEMORY;
         }
         allocated_rhs = 1;
-        for (matx_int64_t i = 0; i < F->n; ++i)
+        for (matx_int_t i = 0; i < F->n; ++i)
             rhs[i] = b->data[i * b->stride];
     }
 
     if (F->n <= MATX_DENSE_SMALL_SOLVE_LIMIT) {
         ss_solve_small_chol_z(F, rhs);
         if (allocated_rhs) {
-            for (matx_int64_t i = 0; i < F->n; ++i)
+            for (matx_int_t i = 0; i < F->n; ++i)
                 x->data[i * x->stride] = rhs[i];
             matx_free(alloc, rhs);
         }
         return MATX_OK;
     }
 
-    matx_int64_t ldb = (F->layout == MATX_COL_MAJOR) ? F->n : 1;
-    matx_int64_t info = LAPACKE_zpotrs(ss_layout_to_lapack(F->layout),
+    matx_int_t ldb = (F->layout == MATX_COL_MAJOR) ? F->n : 1;
+    matx_int_t info = LAPACKE_zpotrs(ss_layout_to_lapack(F->layout),
                                        matx_uplo_to_lapack(F->uplo),
                                        F->n,
                                        1,
@@ -899,7 +899,7 @@ static matx_status_t ss_potrs_z_i8(const matx_alloc_t* alloc,
         return MATX_ERR_INTERNAL;
     }
     if (allocated_rhs) {
-        for (matx_int64_t i = 0; i < F->n; ++i)
+        for (matx_int_t i = 0; i < F->n; ++i)
             x->data[i * x->stride] = rhs[i];
         matx_free(alloc, rhs);
     }
@@ -914,10 +914,10 @@ static matx_status_t ss_gels_d_i8(const matx_alloc_t* alloc, const matx_dense_d_
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-    const matx_int64_t m = A->nrows, n = A->ncols;
-    const matx_int64_t lda = ss_packed_lda(A->layout, m, n);
-    const matx_int64_t blen = (m > n) ? m : n;
-    const matx_int64_t ldb = (A->layout == MATX_COL_MAJOR) ? blen : 1;
+    const matx_int_t m = A->nrows, n = A->ncols;
+    const matx_int_t lda = ss_packed_lda(A->layout, m, n);
+    const matx_int_t blen = (m > n) ? m : n;
+    const matx_int_t ldb = (A->layout == MATX_COL_MAJOR) ? blen : 1;
 
     matx_double* Acopy = (matx_double*) matx_malloc(alloc, (size_t) m * (size_t) n * sizeof(matx_double));
     matx_double* bcopy = (matx_double*) matx_malloc(alloc, blen * sizeof(matx_double));
@@ -932,7 +932,7 @@ static matx_status_t ss_gels_d_i8(const matx_alloc_t* alloc, const matx_dense_d_
     ss_pack_d_i8(A->layout, m, n, A->stride, A->data, Acopy);
     memcpy(bcopy, b, m * sizeof(matx_double));
 
-    matx_int64_t info
+    matx_int_t info
         = LAPACKE_dgels(ss_layout_to_lapack(A->layout), 'N', m, n, 1, Acopy, lda, bcopy, ldb);
     if (info != 0) {
         MATX_ERROR("LAPACKE_dgels error: %d", info);
@@ -958,10 +958,10 @@ static matx_status_t ss_gels_z_i8(const matx_alloc_t* alloc,
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-    const matx_int64_t m = A->nrows, n = A->ncols;
-    const matx_int64_t lda = ss_packed_lda(A->layout, m, n);
-    const matx_int64_t blen = (m > n) ? m : n;
-    const matx_int64_t ldb = (A->layout == MATX_COL_MAJOR) ? blen : 1;
+    const matx_int_t m = A->nrows, n = A->ncols;
+    const matx_int_t lda = ss_packed_lda(A->layout, m, n);
+    const matx_int_t blen = (m > n) ? m : n;
+    const matx_int_t ldb = (A->layout == MATX_COL_MAJOR) ? blen : 1;
 
     if ((uint64_t) m > SIZE_MAX / (uint64_t) n
         || (size_t) m * (size_t) n > SIZE_MAX / sizeof(matx_complex_d_t)
@@ -981,10 +981,10 @@ static matx_status_t ss_gels_z_i8(const matx_alloc_t* alloc,
     memset(bcopy, 0, blen * sizeof(matx_complex_d_t));
 
     ss_pack_z_i8(A->layout, m, n, A->stride, A->data, Acopy);
-    for (matx_int64_t i = 0; i < m; ++i)
+    for (matx_int_t i = 0; i < m; ++i)
         bcopy[i] = b->data[i * b->stride];
 
-    matx_int64_t info = LAPACKE_zgels(ss_layout_to_lapack(A->layout),
+    matx_int_t info = LAPACKE_zgels(ss_layout_to_lapack(A->layout),
                                       'N',
                                       m,
                                       n,
@@ -999,7 +999,7 @@ static matx_status_t ss_gels_z_i8(const matx_alloc_t* alloc,
         matx_free(alloc, bcopy);
         return MATX_ERR_INTERNAL;
     }
-    for (matx_int64_t i = 0; i < n; ++i)
+    for (matx_int_t i = 0; i < n; ++i)
         x->data[i * x->stride] = bcopy[i];
     matx_free(alloc, Acopy);
     matx_free(alloc, bcopy);
@@ -1021,14 +1021,14 @@ static matx_status_t ss_syev_d_i8(const matx_alloc_t* alloc,
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-    const matx_int64_t n = A->nrows;
+    const matx_int_t n = A->nrows;
     if (eigenvalues->n != n) {
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
 
     const char jobz = eigenvectors ? 'V' : 'N';
-    matx_int64_t lda = ss_packed_lda(A->layout, n, n);
+    matx_int_t lda = ss_packed_lda(A->layout, n, n);
 
     matx_double* Acopy = (matx_double*) matx_malloc(alloc, (size_t) n * (size_t) n * sizeof(matx_double));
     if (!Acopy) {
@@ -1038,7 +1038,7 @@ static matx_status_t ss_syev_d_i8(const matx_alloc_t* alloc,
 
     ss_pack_d_i8(A->layout, n, n, A->stride, A->data, Acopy);
 
-    matx_int64_t info
+    matx_int_t info
         = LAPACKE_dsyev(ss_layout_to_lapack(A->layout), jobz, 'L', n, Acopy, lda, eigenvalues->data);
     if (info != 0) {
         MATX_ERROR("LAPACKE_dsyev error: %d", info);
@@ -1085,14 +1085,14 @@ static matx_status_t ss_gesvd_d_i8(const matx_alloc_t* alloc,
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-    const matx_int64_t m = A->nrows, n = A->ncols;
-    const matx_int64_t k = (m < n) ? m : n;
+    const matx_int_t m = A->nrows, n = A->ncols;
+    const matx_int_t k = (m < n) ? m : n;
     if (S->n != k) {
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
 
-    matx_int64_t lda = ss_packed_lda(A->layout, m, n);
+    matx_int_t lda = ss_packed_lda(A->layout, m, n);
 
     matx_double* Acopy = (matx_double*) matx_malloc(alloc, (size_t) m * (size_t) n * sizeof(matx_double));
     matx_double* u_data = U ? (matx_double*) matx_malloc(alloc, (size_t) m * (size_t) m * sizeof(matx_double))
@@ -1113,8 +1113,8 @@ static matx_status_t ss_gesvd_d_i8(const matx_alloc_t* alloc,
 
     const char jobu = U ? 'A' : 'N';
     const char jobvt = Vt ? 'A' : 'N';
-    matx_int64_t ldu = m, ldvt = n;
-    matx_int64_t info = LAPACKE_dgesvd(ss_layout_to_lapack(A->layout),
+    matx_int_t ldu = m, ldvt = n;
+    matx_int_t info = LAPACKE_dgesvd(ss_layout_to_lapack(A->layout),
                                        jobu,
                                        jobvt,
                                        m,
@@ -1136,7 +1136,7 @@ static matx_status_t ss_gesvd_d_i8(const matx_alloc_t* alloc,
         return MATX_ERR_INTERNAL;
     }
     if (U) {
-        matx_int64_t u_lda = ss_packed_lda(A->layout, m, m);
+        matx_int_t u_lda = ss_packed_lda(A->layout, m, m);
         matx_dense_d_i8_opaque_t* ev = (matx_dense_d_i8_opaque_t*) matx_malloc(alloc,
             sizeof(matx_dense_d_i8_opaque_t));
         if (!ev) {
@@ -1161,7 +1161,7 @@ static matx_status_t ss_gesvd_d_i8(const matx_alloc_t* alloc,
         *U = ev;
     }
     if (Vt) {
-        matx_int64_t vt_lda = ss_packed_lda(A->layout, n, n);
+        matx_int_t vt_lda = ss_packed_lda(A->layout, n, n);
         matx_dense_d_i8_opaque_t* ev = (matx_dense_d_i8_opaque_t*) matx_malloc(alloc,
             sizeof(matx_dense_d_i8_opaque_t));
         if (!ev) {
@@ -1197,14 +1197,14 @@ static matx_status_t ss_gesvd_z_i8(const matx_alloc_t* alloc,
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-    const matx_int64_t m = A->nrows, n = A->ncols;
-    const matx_int64_t k = (m < n) ? m : n;
+    const matx_int_t m = A->nrows, n = A->ncols;
+    const matx_int_t k = (m < n) ? m : n;
     if (S->n != k) {
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
 
-    matx_int64_t lda = ss_packed_lda(A->layout, m, n);
+    matx_int_t lda = ss_packed_lda(A->layout, m, n);
 
     matx_complex_d_t* Acopy = (matx_complex_d_t*) matx_malloc(alloc, (size_t) m * (size_t) n
                                                          * sizeof(matx_complex_d_t));
@@ -1228,8 +1228,8 @@ static matx_status_t ss_gesvd_z_i8(const matx_alloc_t* alloc,
 
     const char jobu = U ? 'A' : 'N';
     const char jobvt = Vt ? 'A' : 'N';
-    matx_int64_t ldu = m, ldvt = n;
-    matx_int64_t info = LAPACKE_zgesvd(ss_layout_to_lapack(A->layout),
+    matx_int_t ldu = m, ldvt = n;
+    matx_int_t info = LAPACKE_zgesvd(ss_layout_to_lapack(A->layout),
                                        jobu,
                                        jobvt,
                                        m,
@@ -1251,7 +1251,7 @@ static matx_status_t ss_gesvd_z_i8(const matx_alloc_t* alloc,
         return MATX_ERR_INTERNAL;
     }
     if (U) {
-        matx_int64_t u_lda = ss_packed_lda(A->layout, m, m);
+        matx_int_t u_lda = ss_packed_lda(A->layout, m, m);
         matx_dense_z_i8_opaque_t* ev = (matx_dense_z_i8_opaque_t*) matx_malloc(alloc,
             sizeof(matx_dense_z_i8_opaque_t));
         if (!ev) {
@@ -1276,7 +1276,7 @@ static matx_status_t ss_gesvd_z_i8(const matx_alloc_t* alloc,
         *U = ev;
     }
     if (Vt) {
-        matx_int64_t vt_lda = ss_packed_lda(A->layout, n, n);
+        matx_int_t vt_lda = ss_packed_lda(A->layout, n, n);
         matx_dense_z_i8_opaque_t* ev = (matx_dense_z_i8_opaque_t*) matx_malloc(alloc,
             sizeof(matx_dense_z_i8_opaque_t));
         if (!ev) {
@@ -1317,14 +1317,14 @@ static matx_status_t ss_syev_z_i8(const matx_alloc_t* alloc,
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-    const matx_int64_t n = A->nrows;
+    const matx_int_t n = A->nrows;
     if (eigenvalues->n != n) {
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
 
     const char jobz = eigenvectors ? 'V' : 'N';
-    matx_int64_t lda = ss_packed_lda(A->layout, n, n);
+    matx_int_t lda = ss_packed_lda(A->layout, n, n);
 
     matx_complex_d_t* Acopy = (matx_complex_d_t*) matx_malloc(alloc, (size_t) n * (size_t) n
                                                          * sizeof(matx_complex_d_t));
@@ -1335,7 +1335,7 @@ static matx_status_t ss_syev_z_i8(const matx_alloc_t* alloc,
 
     ss_pack_z_i8(A->layout, n, n, A->stride, A->data, Acopy);
 
-    matx_int64_t info = LAPACKE_zheev(ss_layout_to_lapack(A->layout),
+    matx_int_t info = LAPACKE_zheev(ss_layout_to_lapack(A->layout),
                                       jobz,
                                       'L',
                                       n,
@@ -1390,7 +1390,7 @@ static matx_status_t ss_geev_d_i8(const matx_alloc_t* alloc,
         MATX_ERROR("%s: matrix must be square", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-    const matx_int64_t n = A->nrows;
+    const matx_int_t n = A->nrows;
     if (eigenvalues->n != n) {
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
@@ -1398,7 +1398,7 @@ static matx_status_t ss_geev_d_i8(const matx_alloc_t* alloc,
 
     const char jobvl = vl ? 'V' : 'N';
     const char jobvr = vr ? 'V' : 'N';
-    matx_int64_t lda = ss_packed_lda(A->layout, n, n);
+    matx_int_t lda = ss_packed_lda(A->layout, n, n);
 
     matx_double* Acopy = (matx_double*) matx_malloc(alloc, (size_t) n * (size_t) n * sizeof(matx_double));
     matx_double* wr = (matx_double*) matx_malloc(alloc, (size_t) n * sizeof(matx_double));
@@ -1419,7 +1419,7 @@ static matx_status_t ss_geev_d_i8(const matx_alloc_t* alloc,
 
     ss_pack_d_i8(A->layout, n, n, A->stride, A->data, Acopy);
 
-    matx_int64_t info = LAPACKE_dgeev(
+    matx_int_t info = LAPACKE_dgeev(
         ss_layout_to_lapack(A->layout), jobvl, jobvr, n, Acopy, lda, wr, wi, vl_data, n, vr_data, n);
     if (info != 0) {
         MATX_ERROR("LAPACKE_dgeev error: %d", (int) info);
@@ -1432,7 +1432,7 @@ static matx_status_t ss_geev_d_i8(const matx_alloc_t* alloc,
     }
 
     /* Pack wr + wi into complex eigenvalues */
-    for (matx_int64_t i = 0; i < n; ++i) {
+    for (matx_int_t i = 0; i < n; ++i) {
         eigenvalues->data[i * eigenvalues->stride].real = wr[i];
         eigenvalues->data[i * eigenvalues->stride].imag = wi[i];
     }
@@ -1513,7 +1513,7 @@ static matx_status_t ss_geev_z_i8(const matx_alloc_t* alloc,
         MATX_ERROR("%s: matrix must be square", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-    const matx_int64_t n = A->nrows;
+    const matx_int_t n = A->nrows;
     if (eigenvalues->n != n) {
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
@@ -1521,7 +1521,7 @@ static matx_status_t ss_geev_z_i8(const matx_alloc_t* alloc,
 
     const char jobvl = vl ? 'V' : 'N';
     const char jobvr = vr ? 'V' : 'N';
-    matx_int64_t lda = ss_packed_lda(A->layout, n, n);
+    matx_int_t lda = ss_packed_lda(A->layout, n, n);
 
     matx_complex_d_t* Acopy = (matx_complex_d_t*) matx_malloc(alloc, (size_t) n * (size_t) n
                                                          * sizeof(matx_complex_d_t));
@@ -1543,7 +1543,7 @@ static matx_status_t ss_geev_z_i8(const matx_alloc_t* alloc,
 
     ss_pack_z_i8(A->layout, n, n, A->stride, A->data, Acopy);
 
-    matx_int64_t info = LAPACKE_zgeev(ss_layout_to_lapack(A->layout),
+    matx_int_t info = LAPACKE_zgeev(ss_layout_to_lapack(A->layout),
                                       jobvl,
                                       jobvr,
                                       n,
@@ -1563,7 +1563,7 @@ static matx_status_t ss_geev_z_i8(const matx_alloc_t* alloc,
         return MATX_ERR_INTERNAL;
     }
 
-    for (matx_int64_t i = 0; i < n; ++i)
+    for (matx_int_t i = 0; i < n; ++i)
         eigenvalues->data[i * eigenvalues->stride] = w[i];
 
     if (vr) {
@@ -1633,10 +1633,10 @@ static matx_status_t ss_qr_d_i8(const matx_alloc_t* alloc,
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-    const matx_int64_t m = A->nrows, n = A->ncols;
-    const matx_int64_t k = (m < n) ? m : n;
+    const matx_int_t m = A->nrows, n = A->ncols;
+    const matx_int_t k = (m < n) ? m : n;
 
-    matx_int64_t lda = ss_packed_lda(A->layout, m, n);
+    matx_int_t lda = ss_packed_lda(A->layout, m, n);
 
     matx_double* Acopy = (matx_double*) matx_malloc(alloc, (size_t) m * (size_t) n * sizeof(matx_double));
     matx_double* tau = (matx_double*) matx_malloc(alloc, (size_t) k * sizeof(matx_double));
@@ -1649,7 +1649,7 @@ static matx_status_t ss_qr_d_i8(const matx_alloc_t* alloc,
 
     ss_pack_d_i8(A->layout, m, n, A->stride, A->data, Acopy);
 
-    matx_int64_t info = LAPACKE_dgeqrf(ss_layout_to_lapack(A->layout), m, n, Acopy, lda, tau);
+    matx_int_t info = LAPACKE_dgeqrf(ss_layout_to_lapack(A->layout), m, n, Acopy, lda, tau);
     if (info != 0) {
         MATX_ERROR("LAPACKE_dgeqrf error: %d", (int) info);
         matx_free(alloc, Acopy);
@@ -1666,10 +1666,10 @@ static matx_status_t ss_qr_d_i8(const matx_alloc_t* alloc,
         return MATX_ERR_OUT_OF_MEMORY;
     }
     memset(r_data, 0, (size_t) n * (size_t) n * sizeof(matx_double));
-    for (matx_int64_t j = 0; j < n; ++j)
-        for (matx_int64_t i = 0; i <= j && i < m; ++i) {
-            matx_int64_t idx = (A->layout == MATX_COL_MAJOR) ? i + j * lda : j + i * lda;
-            matx_int64_t ridx = (A->layout == MATX_COL_MAJOR) ? i + j * n : j + i * n;
+    for (matx_int_t j = 0; j < n; ++j)
+        for (matx_int_t i = 0; i <= j && i < m; ++i) {
+            matx_int_t idx = (A->layout == MATX_COL_MAJOR) ? i + j * lda : j + i * lda;
+            matx_int_t ridx = (A->layout == MATX_COL_MAJOR) ? i + j * n : j + i * n;
             r_data[ridx] = Acopy[idx];
         }
 
@@ -1746,10 +1746,10 @@ static matx_status_t ss_qr_z_i8(const matx_alloc_t* alloc,
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-    const matx_int64_t m = A->nrows, n = A->ncols;
-    const matx_int64_t k = (m < n) ? m : n;
+    const matx_int_t m = A->nrows, n = A->ncols;
+    const matx_int_t k = (m < n) ? m : n;
 
-    matx_int64_t lda = ss_packed_lda(A->layout, m, n);
+    matx_int_t lda = ss_packed_lda(A->layout, m, n);
 
     matx_complex_d_t* Acopy = (matx_complex_d_t*) matx_malloc(alloc, (size_t) m * (size_t) n
                                                          * sizeof(matx_complex_d_t));
@@ -1763,7 +1763,7 @@ static matx_status_t ss_qr_z_i8(const matx_alloc_t* alloc,
 
     ss_pack_z_i8(A->layout, m, n, A->stride, A->data, Acopy);
 
-    matx_int64_t info = LAPACKE_zgeqrf(ss_layout_to_lapack(A->layout),
+    matx_int_t info = LAPACKE_zgeqrf(ss_layout_to_lapack(A->layout),
                                        m,
                                        n,
                                        (lapack_complex_double*) Acopy,
@@ -1785,10 +1785,10 @@ static matx_status_t ss_qr_z_i8(const matx_alloc_t* alloc,
         return MATX_ERR_OUT_OF_MEMORY;
     }
     memset(r_data, 0, (size_t) n * (size_t) n * sizeof(matx_complex_d_t));
-    for (matx_int64_t j = 0; j < n; ++j)
-        for (matx_int64_t i = 0; i <= j && i < m; ++i) {
-            matx_int64_t idx = (A->layout == MATX_COL_MAJOR) ? i + j * lda : j + i * lda;
-            matx_int64_t ridx = (A->layout == MATX_COL_MAJOR) ? i + j * n : j + i * n;
+    for (matx_int_t j = 0; j < n; ++j)
+        for (matx_int_t i = 0; i <= j && i < m; ++i) {
+            matx_int_t idx = (A->layout == MATX_COL_MAJOR) ? i + j * lda : j + i * lda;
+            matx_int_t ridx = (A->layout == MATX_COL_MAJOR) ? i + j * n : j + i * n;
             r_data[ridx] = Acopy[idx];
         }
 
@@ -1869,7 +1869,7 @@ static matx_status_t ss_det_dense_d_i8(const matx_alloc_t* alloc, const matx_den
         MATX_ERROR("%s: matrix must be square", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-    const matx_int64_t n = A->nrows;
+    const matx_int_t n = A->nrows;
 
     /* Small-n explicit formulas avoid LAPACK allocation overhead. */
     if (n == 2) {
@@ -1885,7 +1885,7 @@ static matx_status_t ss_det_dense_d_i8(const matx_alloc_t* alloc, const matx_den
         return MATX_OK;
     }
     if (n == 3) {
-        const matx_int64_t s = A->stride;
+        const matx_int_t s = A->stride;
         const matx_double a00 = (A->layout == MATX_COL_MAJOR) ? A->data[0]      : A->data[0];
         const matx_double a01 = (A->layout == MATX_COL_MAJOR) ? A->data[s]      : A->data[1];
         const matx_double a02 = (A->layout == MATX_COL_MAJOR) ? A->data[2*s]    : A->data[2];
@@ -1900,10 +1900,10 @@ static matx_status_t ss_det_dense_d_i8(const matx_alloc_t* alloc, const matx_den
              + a02 * (a10 * a21 - a11 * a20);
         return MATX_OK;
     }
-    matx_int64_t lda = ss_packed_lda(A->layout, n, n);
+    matx_int_t lda = ss_packed_lda(A->layout, n, n);
 
     matx_double* Acopy = (matx_double*) matx_malloc(alloc, (size_t) n * (size_t) n * sizeof(matx_double));
-    matx_int64_t* piv = (matx_int64_t*) matx_malloc(alloc, (size_t) n * sizeof(matx_int64_t));
+    matx_int_t* piv = (matx_int_t*) matx_malloc(alloc, (size_t) n * sizeof(matx_int_t));
     if (!Acopy || !piv) {
         matx_free(alloc, Acopy);
         matx_free(alloc, piv);
@@ -1913,7 +1913,7 @@ static matx_status_t ss_det_dense_d_i8(const matx_alloc_t* alloc, const matx_den
 
     ss_pack_d_i8(A->layout, n, n, A->stride, A->data, Acopy);
 
-    matx_int64_t info = LAPACKE_dgetrf(ss_layout_to_lapack(A->layout), n, n, Acopy, lda, piv);
+    matx_int_t info = LAPACKE_dgetrf(ss_layout_to_lapack(A->layout), n, n, Acopy, lda, piv);
     if (info < 0) {
         MATX_ERROR("LAPACKE_dgetrf error: %d", (int) info);
         matx_free(alloc, Acopy);
@@ -1929,8 +1929,8 @@ static matx_status_t ss_det_dense_d_i8(const matx_alloc_t* alloc, const matx_den
     }
 
     matx_double d = 1.0;
-    matx_int64_t sign = 1;
-    for (matx_int64_t i = 0; i < n; ++i) {
+    matx_int_t sign = 1;
+    for (matx_int_t i = 0; i < n; ++i) {
         if (piv[i] != i + 1)
             sign = -sign;
         d *= Acopy[i + i * lda];
@@ -1953,7 +1953,7 @@ static matx_status_t ss_det_dense_z_i8(const matx_alloc_t* alloc, const matx_den
         MATX_ERROR("%s: matrix must be square", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-    const matx_int64_t n = A->nrows;
+    const matx_int_t n = A->nrows;
 
     /* Small-n explicit formulas avoid LAPACK allocation overhead. */
     if (n == 2) {
@@ -1971,11 +1971,11 @@ static matx_status_t ss_det_dense_z_i8(const matx_alloc_t* alloc, const matx_den
                   - (a01.real * a10.imag + a01.imag * a10.real);
         return MATX_OK;
     }
-    matx_int64_t lda = ss_packed_lda(A->layout, n, n);
+    matx_int_t lda = ss_packed_lda(A->layout, n, n);
 
     matx_complex_d_t* Acopy = (matx_complex_d_t*) matx_malloc(alloc, (size_t) n * (size_t) n
                                                          * sizeof(matx_complex_d_t));
-    matx_int64_t* piv = (matx_int64_t*) matx_malloc(alloc, (size_t) n * sizeof(matx_int64_t));
+    matx_int_t* piv = (matx_int_t*) matx_malloc(alloc, (size_t) n * sizeof(matx_int_t));
     if (!Acopy || !piv) {
         matx_free(alloc, Acopy);
         matx_free(alloc, piv);
@@ -1985,7 +1985,7 @@ static matx_status_t ss_det_dense_z_i8(const matx_alloc_t* alloc, const matx_den
 
     ss_pack_z_i8(A->layout, n, n, A->stride, A->data, Acopy);
 
-    matx_int64_t info = LAPACKE_zgetrf(ss_layout_to_lapack(A->layout),
+    matx_int_t info = LAPACKE_zgetrf(ss_layout_to_lapack(A->layout),
                                        n,
                                        n,
                                        (lapack_complex_double*) Acopy,
@@ -2007,7 +2007,7 @@ static matx_status_t ss_det_dense_z_i8(const matx_alloc_t* alloc, const matx_den
 
     matx_complex_d_t d = {1.0, 0.0};
     matx_double sign = 1.0;
-    for (matx_int64_t i = 0; i < n; ++i) {
+    for (matx_int_t i = 0; i < n; ++i) {
         if (piv[i] != i + 1)
             sign = -sign;
         matx_double re = d.real, im = d.imag;
@@ -2035,14 +2035,14 @@ static matx_status_t ss_cond_dense_d_i8(const matx_alloc_t* alloc, const matx_de
         MATX_ERROR("%s: matrix must be square", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-    const matx_int64_t n = A->nrows;
-    matx_int64_t lda = ss_packed_lda(A->layout, n, n);
+    const matx_int_t n = A->nrows;
+    matx_int_t lda = ss_packed_lda(A->layout, n, n);
 
     /* Compute 1-norm of A */
     matx_double anorm = LAPACKE_dlange(ss_layout_to_lapack(A->layout), '1', n, n, A->data, A->stride);
 
     matx_double* Acopy = (matx_double*) matx_malloc(alloc, (size_t) n * (size_t) n * sizeof(matx_double));
-    matx_int64_t* piv = (matx_int64_t*) matx_malloc(alloc, (size_t) n * sizeof(matx_int64_t));
+    matx_int_t* piv = (matx_int_t*) matx_malloc(alloc, (size_t) n * sizeof(matx_int_t));
     if (!Acopy || !piv) {
         matx_free(alloc, Acopy);
         matx_free(alloc, piv);
@@ -2052,7 +2052,7 @@ static matx_status_t ss_cond_dense_d_i8(const matx_alloc_t* alloc, const matx_de
 
     ss_pack_d_i8(A->layout, n, n, A->stride, A->data, Acopy);
 
-    matx_int64_t info = LAPACKE_dgetrf(ss_layout_to_lapack(A->layout), n, n, Acopy, lda, piv);
+    matx_int_t info = LAPACKE_dgetrf(ss_layout_to_lapack(A->layout), n, n, Acopy, lda, piv);
     if (info != 0) {
         MATX_ERROR("LAPACKE_dgetrf error: %d", (int) info);
         matx_free(alloc, Acopy);
@@ -2087,8 +2087,8 @@ static matx_status_t ss_cond_dense_z_i8(const matx_alloc_t* alloc, const matx_de
         MATX_ERROR("%s: matrix must be square", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-    const matx_int64_t n = A->nrows;
-    matx_int64_t lda = ss_packed_lda(A->layout, n, n);
+    const matx_int_t n = A->nrows;
+    matx_int_t lda = ss_packed_lda(A->layout, n, n);
 
     matx_double anorm = LAPACKE_zlange(ss_layout_to_lapack(A->layout),
                                        '1',
@@ -2099,7 +2099,7 @@ static matx_status_t ss_cond_dense_z_i8(const matx_alloc_t* alloc, const matx_de
 
     matx_complex_d_t* Acopy = (matx_complex_d_t*) matx_malloc(alloc, (size_t) n * (size_t) n
                                                          * sizeof(matx_complex_d_t));
-    matx_int64_t* piv = (matx_int64_t*) matx_malloc(alloc, (size_t) n * sizeof(matx_int64_t));
+    matx_int_t* piv = (matx_int_t*) matx_malloc(alloc, (size_t) n * sizeof(matx_int_t));
     if (!Acopy || !piv) {
         matx_free(alloc, Acopy);
         matx_free(alloc, piv);
@@ -2109,7 +2109,7 @@ static matx_status_t ss_cond_dense_z_i8(const matx_alloc_t* alloc, const matx_de
 
     ss_pack_z_i8(A->layout, n, n, A->stride, A->data, Acopy);
 
-    matx_int64_t info = LAPACKE_zgetrf(ss_layout_to_lapack(A->layout),
+    matx_int_t info = LAPACKE_zgetrf(ss_layout_to_lapack(A->layout),
                                        n,
                                        n,
                                        (lapack_complex_double*) Acopy,
@@ -2154,13 +2154,13 @@ static matx_status_t ss_mrhs_d(const matx_alloc_t* alloc,
         || (chol == 1 ? F->piv != NULL : F->piv == NULL) || (chol == 2) != !!F->is_ldl)
         return MATX_ERR_INVALID_ARG;
 
-    const matx_int64_t n = F->n, nrhs = B->ncols;
+    const matx_int_t n = F->n, nrhs = B->ncols;
     matx_dense_d_i8_t result = NULL;
     matx_status_t st = matx_dense_d_i8_create(alloc, &result, B->layout, n, nrhs, NULL);
     if (st != MATX_OK)
         return st;
 
-    const matx_int64_t ldb = ss_packed_lda(F->layout, n, nrhs);
+    const matx_int_t ldb = ss_packed_lda(F->layout, n, nrhs);
     matx_double* rhs = result->data;
     if (F->layout == B->layout) {
         ss_pack_d_i8(B->layout, n, nrhs, B->stride, B->data, rhs);
@@ -2170,14 +2170,14 @@ static matx_status_t ss_mrhs_d(const matx_alloc_t* alloc,
             matx_dense_d_i8_destroy(alloc, result);
             return MATX_ERR_OUT_OF_MEMORY;
         }
-        for (matx_int64_t i = 0; i < n; ++i)
-            for (matx_int64_t j = 0; j < nrhs; ++j)
+        for (matx_int_t i = 0; i < n; ++i)
+            for (matx_int_t j = 0; j < nrhs; ++j)
                 rhs[ss_dense_index(F->layout, ldb, i, j)] =
                     B->data[ss_dense_index(B->layout, B->stride, i, j)];
     }
 
     const int layout = ss_layout_to_lapack(F->layout);
-    matx_int64_t info = chol == 2
+    matx_int_t info = chol == 2
         ? LAPACKE_dsytrs(layout, matx_uplo_to_lapack(F->uplo), n, nrhs,
                          F->lu, F->lda, F->piv, rhs, ldb)
         : chol == 1
@@ -2187,8 +2187,8 @@ static matx_status_t ss_mrhs_d(const matx_alloc_t* alloc,
                          F->lda, F->piv, rhs, ldb);
     if (rhs != result->data) {
         if (!info) {
-            for (matx_int64_t i = 0; i < n; ++i)
-                for (matx_int64_t j = 0; j < nrhs; ++j)
+            for (matx_int_t i = 0; i < n; ++i)
+                for (matx_int_t j = 0; j < nrhs; ++j)
                     result->data[ss_dense_index(B->layout, result->stride, i, j)] =
                         rhs[ss_dense_index(F->layout, ldb, i, j)];
         }
@@ -2229,13 +2229,13 @@ static matx_status_t ss_mrhs_z(const matx_alloc_t* alloc,
         || (chol == 1 ? F->piv != NULL : F->piv == NULL) || (chol == 2) != !!F->is_ldl)
         return MATX_ERR_INVALID_ARG;
 
-    const matx_int64_t n = F->n, nrhs = B->ncols;
+    const matx_int_t n = F->n, nrhs = B->ncols;
     matx_dense_z_i8_t result = NULL;
     matx_status_t st = matx_dense_z_i8_create(alloc, &result, B->layout, n, nrhs, NULL);
     if (st != MATX_OK)
         return st;
 
-    const matx_int64_t ldb = ss_packed_lda(F->layout, n, nrhs);
+    const matx_int_t ldb = ss_packed_lda(F->layout, n, nrhs);
     matx_complex_d_t* rhs = result->data;
     if (F->layout == B->layout) {
         ss_pack_z_i8(B->layout, n, nrhs, B->stride, B->data, rhs);
@@ -2245,14 +2245,14 @@ static matx_status_t ss_mrhs_z(const matx_alloc_t* alloc,
             matx_dense_z_i8_destroy(alloc, result);
             return MATX_ERR_OUT_OF_MEMORY;
         }
-        for (matx_int64_t i = 0; i < n; ++i)
-            for (matx_int64_t j = 0; j < nrhs; ++j)
+        for (matx_int_t i = 0; i < n; ++i)
+            for (matx_int_t j = 0; j < nrhs; ++j)
                 rhs[ss_dense_index(F->layout, ldb, i, j)] =
                     B->data[ss_dense_index(B->layout, B->stride, i, j)];
     }
 
     const int layout = ss_layout_to_lapack(F->layout);
-    matx_int64_t info = chol == 2
+    matx_int_t info = chol == 2
         ? LAPACKE_zhetrs(layout, matx_uplo_to_lapack(F->uplo), n, nrhs,
                          (lapack_complex_double*)F->lu, F->lda, F->piv, (lapack_complex_double*)rhs, ldb)
         : chol == 1
@@ -2262,8 +2262,8 @@ static matx_status_t ss_mrhs_z(const matx_alloc_t* alloc,
                          F->lda, F->piv, (lapack_complex_double*) rhs, ldb);
     if (rhs != result->data) {
         if (!info) {
-            for (matx_int64_t i = 0; i < n; ++i)
-                for (matx_int64_t j = 0; j < nrhs; ++j)
+            for (matx_int_t i = 0; i < n; ++i)
+                for (matx_int_t j = 0; j < nrhs; ++j)
                     result->data[ss_dense_index(B->layout, result->stride, i, j)] =
                         rhs[ss_dense_index(F->layout, ldb, i, j)];
         }
@@ -2314,8 +2314,8 @@ static matx_status_t ss_sytrf_d_i8(const matx_alloc_t* alloc,
     if (*out_F)
         ss_factor_dense_d_i8_destroy(alloc, *out_F);
 
-    const matx_int64_t n = A->nrows;
-    matx_int64_t lda = ss_packed_lda(A->layout, n, n);
+    const matx_int_t n = A->nrows;
+    matx_int_t lda = ss_packed_lda(A->layout, n, n);
 
     matx_factor_dense_d_i8_t* F = (matx_factor_dense_d_i8_t*) matx_malloc(alloc, sizeof(*F));
     if (!F) {
@@ -2331,7 +2331,7 @@ static matx_status_t ss_sytrf_d_i8(const matx_alloc_t* alloc,
     F->alloc = *alloc;
 
     F->lu = (matx_double*) matx_malloc(alloc, (size_t) n * (size_t) n * sizeof(matx_double));
-    F->piv = (matx_int64_t*) matx_malloc(alloc, (size_t) n * sizeof(matx_int64_t));
+    F->piv = (matx_int_t*) matx_malloc(alloc, (size_t) n * sizeof(matx_int_t));
     if (!F->lu || !F->piv) {
         MATX_ERROR("%s: out of memory", __func__);
         matx_free(alloc, F->lu);
@@ -2342,7 +2342,7 @@ static matx_status_t ss_sytrf_d_i8(const matx_alloc_t* alloc,
 
     ss_pack_d_i8(A->layout, n, n, A->stride, A->data, F->lu);
 
-    matx_int64_t info = LAPACKE_dsytrf(ss_layout_to_lapack(A->layout),
+    matx_int_t info = LAPACKE_dsytrf(ss_layout_to_lapack(A->layout),
                                        matx_uplo_to_lapack(uplo),
                                        n,
                                        F->lu,
@@ -2371,8 +2371,8 @@ static matx_status_t ss_sytrs_d_i8(const matx_alloc_t* alloc,
     if (x != b)
         memmove(x, b, (size_t) F->n * sizeof(matx_double));
 
-    matx_int64_t ldb = (F->layout == MATX_COL_MAJOR) ? F->n : 1;
-    matx_int64_t info = LAPACKE_dsytrs(ss_layout_to_lapack(F->layout),
+    matx_int_t ldb = (F->layout == MATX_COL_MAJOR) ? F->n : 1;
+    matx_int_t info = LAPACKE_dsytrs(ss_layout_to_lapack(F->layout),
                                        matx_uplo_to_lapack(F->uplo),
                                        F->n,
                                        1,
@@ -2410,8 +2410,8 @@ static matx_status_t ss_sytrf_z_i8(const matx_alloc_t* alloc,
     if (*out_F)
         ss_factor_dense_z_i8_destroy(alloc, *out_F);
 
-    const matx_int64_t n = A->nrows;
-    matx_int64_t lda = ss_packed_lda(A->layout, n, n);
+    const matx_int_t n = A->nrows;
+    matx_int_t lda = ss_packed_lda(A->layout, n, n);
 
     matx_factor_dense_z_i8_t* F = (matx_factor_dense_z_i8_t*) matx_malloc(alloc, sizeof(*F));
     if (!F) {
@@ -2427,7 +2427,7 @@ static matx_status_t ss_sytrf_z_i8(const matx_alloc_t* alloc,
     F->alloc = *alloc;
 
     F->lu = (matx_double*) matx_malloc(alloc, (size_t) n * (size_t) n * sizeof(matx_complex_d_t));
-    F->piv = (matx_int64_t*) matx_malloc(alloc, (size_t) n * sizeof(matx_int64_t));
+    F->piv = (matx_int_t*) matx_malloc(alloc, (size_t) n * sizeof(matx_int_t));
     if (!F->lu || !F->piv) {
         MATX_ERROR("%s: out of memory", __func__);
         matx_free(alloc, F->lu);
@@ -2438,7 +2438,7 @@ static matx_status_t ss_sytrf_z_i8(const matx_alloc_t* alloc,
 
     ss_pack_z_i8(A->layout, n, n, A->stride, A->data, (matx_complex_d_t*) F->lu);
 
-    matx_int64_t info = LAPACKE_zhetrf(ss_layout_to_lapack(A->layout),
+    matx_int_t info = LAPACKE_zhetrf(ss_layout_to_lapack(A->layout),
                                        matx_uplo_to_lapack(uplo),
                                        n,
                                        (lapack_complex_double*) F->lu,
@@ -2469,11 +2469,11 @@ static matx_status_t ss_sytrs_z_i8(const matx_alloc_t* alloc,
         MATX_ERROR("%s: out of memory", __func__);
         return MATX_ERR_OUT_OF_MEMORY;
     }
-    for (matx_int64_t i = 0; i < F->n; ++i)
+    for (matx_int_t i = 0; i < F->n; ++i)
         rhs[i] = b->data[i * b->stride];
 
-    matx_int64_t ldb = (F->layout == MATX_COL_MAJOR) ? F->n : 1;
-    matx_int64_t info = LAPACKE_zhetrs(ss_layout_to_lapack(F->layout),
+    matx_int_t ldb = (F->layout == MATX_COL_MAJOR) ? F->n : 1;
+    matx_int_t info = LAPACKE_zhetrs(ss_layout_to_lapack(F->layout),
                                        matx_uplo_to_lapack(F->uplo),
                                        F->n,
                                        1,
@@ -2487,7 +2487,7 @@ static matx_status_t ss_sytrs_z_i8(const matx_alloc_t* alloc,
         matx_free(alloc, rhs);
         return MATX_ERR_INTERNAL;
     }
-    for (matx_int64_t i = 0; i < F->n; ++i)
+    for (matx_int_t i = 0; i < F->n; ++i)
         x->data[i * x->stride] = rhs[i];
     matx_free(alloc, rhs);
     return MATX_OK;
@@ -2500,6 +2500,20 @@ static void ss_sytrf_destroy_z(const matx_alloc_t* alloc, matx_factor_dense_z_i8
 
 // ---- QR with column pivoting ----
 
+/* LAPACK owns the integer representation. The public permutation vector
+ * stores zero-based doubles and must never alias the pivot buffer. */
+static matx_status_t export_qrp_permutation(const matx_alloc_t* alloc, matx_int_t n,
+                                            matx_blas_int_t* piv, matx_vec_d_i8_t* out)
+{
+    matx_status_t status = matx_vec_d_i8_create(alloc, out, NULL, n);
+    if (status == MATX_OK) {
+        for (matx_int_t i = 0; i < n; ++i)
+            (*out)->data[i] = (matx_double)(piv[i] - 1);
+    }
+    matx_free(alloc, piv);
+    return status;
+}
+
 static matx_status_t ss_qrp_d_i8(const matx_alloc_t* alloc,
                                  const matx_dense_d_i8_t A,
                                  matx_dense_d_i8_t* Q,
@@ -2510,14 +2524,14 @@ static matx_status_t ss_qrp_d_i8(const matx_alloc_t* alloc,
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-    const matx_int64_t m = A->nrows, n = A->ncols;
-    const matx_int64_t k = (m < n) ? m : n;
+    const matx_int_t m = A->nrows, n = A->ncols;
+    const matx_int_t k = (m < n) ? m : n;
 
-    matx_int64_t lda = ss_packed_lda(A->layout, m, n);
+    matx_int_t lda = ss_packed_lda(A->layout, m, n);
 
     matx_double* Acopy = (matx_double*) matx_malloc(alloc, (size_t) m * (size_t) n * sizeof(matx_double));
     matx_double* tau = (matx_double*) matx_malloc(alloc, (size_t) k * sizeof(matx_double));
-    matx_int64_t* jpvt_buf = (matx_int64_t*) matx_malloc(alloc, (size_t) n * sizeof(matx_int64_t));
+    matx_int_t* jpvt_buf = (matx_int_t*) matx_malloc(alloc, (size_t) n * sizeof(matx_int_t));
     if (!Acopy || !tau || !jpvt_buf) {
         matx_free(alloc, Acopy);
         matx_free(alloc, tau);
@@ -2525,12 +2539,12 @@ static matx_status_t ss_qrp_d_i8(const matx_alloc_t* alloc,
         MATX_ERROR("%s: out of memory", __func__);
         return MATX_ERR_OUT_OF_MEMORY;
     }
-    for (matx_int64_t i = 0; i < n; ++i)
+    for (matx_int_t i = 0; i < n; ++i)
         jpvt_buf[i] = 0;
 
     ss_pack_d_i8(A->layout, m, n, A->stride, A->data, Acopy);
 
-    matx_int64_t info = LAPACKE_dgeqp3(ss_layout_to_lapack(A->layout), m, n, Acopy, lda, jpvt_buf, tau);
+    matx_int_t info = LAPACKE_dgeqp3(ss_layout_to_lapack(A->layout), m, n, Acopy, lda, jpvt_buf, tau);
     if (info != 0) {
         MATX_ERROR("LAPACKE_dgeqp3 error: %d", (int) info);
         matx_free(alloc, Acopy);
@@ -2548,10 +2562,10 @@ static matx_status_t ss_qrp_d_i8(const matx_alloc_t* alloc,
         return MATX_ERR_OUT_OF_MEMORY;
     }
     memset(r_data, 0, (size_t) k * (size_t) n * sizeof(matx_double));
-    for (matx_int64_t j = 0; j < n; ++j)
-        for (matx_int64_t i = 0; i <= j && i < m; ++i) {
-            matx_int64_t idx = (A->layout == MATX_COL_MAJOR) ? i + j * lda : j + i * lda;
-            matx_int64_t ridx = (A->layout == MATX_COL_MAJOR) ? i + j * k : j + i * k;
+    for (matx_int_t j = 0; j < n; ++j)
+        for (matx_int_t i = 0; i <= j && i < m; ++i) {
+            matx_int_t idx = (A->layout == MATX_COL_MAJOR) ? i + j * lda : j + i * lda;
+            matx_int_t ridx = (A->layout == MATX_COL_MAJOR) ? i + j * k : j + i * k;
             r_data[ridx] = Acopy[idx];
         }
 
@@ -2617,31 +2631,7 @@ static matx_status_t ss_qrp_d_i8(const matx_alloc_t* alloc,
         *R = re;
     }
 
-    /* jpvt output */
-    {
-        matx_vec_d_i8_opaque_t* jv = (matx_vec_d_i8_opaque_t*) matx_malloc(alloc,
-            sizeof(matx_vec_d_i8_opaque_t));
-        if (!jv) {
-            matx_free(alloc, jpvt_buf);
-            return MATX_ERR_OUT_OF_MEMORY;
-        }
-        memset(jv, 0, sizeof(*jv));
-        jv->alloc = *alloc;
-        jv->n = n;
-        jv->stride = 1;
-        jv->flags = 1u;
-        jv->data = (matx_double*) jpvt_buf;
-        /* Convert jpvt indices from Fortran 1-based to C 0-based */
-        for (matx_int64_t i = 0; i < n; ++i)
-            jv->data[i] = (matx_double) (jpvt_buf[i] - 1);
-        if (*jpvt) {
-            if ((*jpvt)->flags & 1u)
-                matx_free(alloc, (*jpvt)->data);
-            matx_free(alloc, *jpvt);
-        }
-        *jpvt = jv;
-    }
-    return MATX_OK;
+    return export_qrp_permutation(alloc, n, jpvt_buf, jpvt);
 }
 
 static matx_status_t ss_qrp_z_i8(const matx_alloc_t* alloc,
@@ -2654,16 +2644,16 @@ static matx_status_t ss_qrp_z_i8(const matx_alloc_t* alloc,
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-    const matx_int64_t m = A->nrows, n = A->ncols;
-    const matx_int64_t k = (m < n) ? m : n;
+    const matx_int_t m = A->nrows, n = A->ncols;
+    const matx_int_t k = (m < n) ? m : n;
 
-    matx_int64_t lda = ss_packed_lda(A->layout, m, n);
+    matx_int_t lda = ss_packed_lda(A->layout, m, n);
 
     matx_complex_d_t* Acopy = (matx_complex_d_t*) matx_malloc(alloc,
         (size_t) m * (size_t) n * sizeof(matx_complex_d_t));
     matx_complex_d_t* tau_c = (matx_complex_d_t*) matx_malloc(alloc,
         (size_t) k * sizeof(matx_complex_d_t));
-    matx_int64_t* jpvt_buf = (matx_int64_t*) matx_malloc(alloc, (size_t) n * sizeof(matx_int64_t));
+    matx_int_t* jpvt_buf = (matx_int_t*) matx_malloc(alloc, (size_t) n * sizeof(matx_int_t));
     if (!Acopy || !tau_c || !jpvt_buf) {
         matx_free(alloc, Acopy);
         matx_free(alloc, tau_c);
@@ -2671,12 +2661,12 @@ static matx_status_t ss_qrp_z_i8(const matx_alloc_t* alloc,
         MATX_ERROR("%s: out of memory", __func__);
         return MATX_ERR_OUT_OF_MEMORY;
     }
-    for (matx_int64_t i = 0; i < n; ++i)
+    for (matx_int_t i = 0; i < n; ++i)
         jpvt_buf[i] = 0;
 
     ss_pack_z_i8(A->layout, m, n, A->stride, A->data, Acopy);
 
-    matx_int64_t info = LAPACKE_zgeqp3(ss_layout_to_lapack(A->layout), m, n,
+    matx_int_t info = LAPACKE_zgeqp3(ss_layout_to_lapack(A->layout), m, n,
                                        (lapack_complex_double*) Acopy, lda, jpvt_buf,
                                        (lapack_complex_double*) tau_c);
     if (info != 0) {
@@ -2697,10 +2687,10 @@ static matx_status_t ss_qrp_z_i8(const matx_alloc_t* alloc,
         return MATX_ERR_OUT_OF_MEMORY;
     }
     memset(r_data, 0, (size_t) k * (size_t) n * sizeof(matx_complex_d_t));
-    for (matx_int64_t j = 0; j < n; ++j)
-        for (matx_int64_t i = 0; i <= j && i < m; ++i) {
-            matx_int64_t idx = (A->layout == MATX_COL_MAJOR) ? i + j * lda : j + i * lda;
-            matx_int64_t ridx = (A->layout == MATX_COL_MAJOR) ? i + j * k : j + i * k;
+    for (matx_int_t j = 0; j < n; ++j)
+        for (matx_int_t i = 0; i <= j && i < m; ++i) {
+            matx_int_t idx = (A->layout == MATX_COL_MAJOR) ? i + j * lda : j + i * lda;
+            matx_int_t ridx = (A->layout == MATX_COL_MAJOR) ? i + j * k : j + i * k;
             r_data[ridx] = Acopy[idx];
         }
 
@@ -2768,30 +2758,7 @@ static matx_status_t ss_qrp_z_i8(const matx_alloc_t* alloc,
         *R = re;
     }
 
-    /* jpvt output */
-    {
-        matx_vec_d_i8_opaque_t* jv = (matx_vec_d_i8_opaque_t*) matx_malloc(alloc,
-            sizeof(matx_vec_d_i8_opaque_t));
-        if (!jv) {
-            matx_free(alloc, jpvt_buf);
-            return MATX_ERR_OUT_OF_MEMORY;
-        }
-        memset(jv, 0, sizeof(*jv));
-        jv->alloc = *alloc;
-        jv->n = n;
-        jv->stride = 1;
-        jv->flags = 1u;
-        jv->data = (matx_double*) jpvt_buf;
-        for (matx_int64_t i = 0; i < n; ++i)
-            jv->data[i] = (matx_double) (jpvt_buf[i] - 1);
-        if (*jpvt) {
-            if ((*jpvt)->flags & 1u)
-                matx_free(alloc, (*jpvt)->data);
-            matx_free(alloc, *jpvt);
-        }
-        *jpvt = jv;
-    }
-    return MATX_OK;
+    return export_qrp_permutation(alloc, n, jpvt_buf, jpvt);
 }
 
 // ---- Pseudo-inverse (via SVD) ----
@@ -2805,10 +2772,10 @@ static matx_status_t ss_pinv_d_i8(const matx_alloc_t* alloc,
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-    const matx_int64_t m = A->nrows, n = A->ncols;
-    const matx_int64_t k = (m < n) ? m : n;
+    const matx_int_t m = A->nrows, n = A->ncols;
+    const matx_int_t k = (m < n) ? m : n;
 
-    matx_int64_t lda = ss_packed_lda(A->layout, m, n);
+    matx_int_t lda = ss_packed_lda(A->layout, m, n);
 
     matx_double* Acopy = (matx_double*) matx_malloc(alloc, (size_t) m * (size_t) n * sizeof(matx_double));
     matx_double* u_data = (matx_double*) matx_malloc(alloc, (size_t) m * (size_t) m * sizeof(matx_double));
@@ -2827,7 +2794,7 @@ static matx_status_t ss_pinv_d_i8(const matx_alloc_t* alloc,
 
     ss_pack_d_i8(A->layout, m, n, A->stride, A->data, Acopy);
 
-    matx_int64_t info = LAPACKE_dgesvd(ss_layout_to_lapack(A->layout),
+    matx_int_t info = LAPACKE_dgesvd(ss_layout_to_lapack(A->layout),
                                        'A', 'A', m, n, Acopy, lda,
                                        S, u_data, m, vt_data, n, superb);
     matx_free(alloc, Acopy);
@@ -2842,7 +2809,7 @@ static matx_status_t ss_pinv_d_i8(const matx_alloc_t* alloc,
 
     /* Compute threshold */
     matx_double smax = 0.0;
-    for (matx_int64_t i = 0; i < k; ++i)
+    for (matx_int_t i = 0; i < k; ++i)
         if (S[i] > smax) smax = S[i];
     const matx_double tol = rcond * smax;
 
@@ -2872,17 +2839,17 @@ static matx_status_t ss_pinv_d_i8(const matx_alloc_t* alloc,
             matx_free(alloc, pinv_data);
             return MATX_ERR_OUT_OF_MEMORY;
         }
-        for (matx_int64_t i = 0; i < n; ++i) {
-            for (matx_int64_t j = 0; j < k; ++j) {
+        for (matx_int_t i = 0; i < n; ++i) {
+            for (matx_int_t j = 0; j < k; ++j) {
                 const matx_double sinv = (S[j] > tol) ? (1.0 / S[j]) : 0.0;
                 temp[i + j * n] = vt_data[j + i * n] * sinv; /* Vt[j][i] = vt_data[j + i*n] in col-major */
             }
         }
         /* pinv[n][m] = temp * U^T; pinv[i][j] = sum_l temp[i][l] * U[j][l] */
-        for (matx_int64_t i = 0; i < n; ++i) {
-            for (matx_int64_t j = 0; j < m; ++j) {
+        for (matx_int_t i = 0; i < n; ++i) {
+            for (matx_int_t j = 0; j < m; ++j) {
                 matx_double s = 0.0;
-                for (matx_int64_t l = 0; l < k; ++l) {
+                for (matx_int_t l = 0; l < k; ++l) {
                     s += temp[i + l * n] * u_data[j + l * m]; /* U[j][l] in col-major */
                 }
                 pinv_data[i + j * n] = s;
@@ -2927,10 +2894,10 @@ static matx_status_t ss_pinv_z_i8(const matx_alloc_t* alloc,
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-    const matx_int64_t m = A->nrows, n = A->ncols;
-    const matx_int64_t k = (m < n) ? m : n;
+    const matx_int_t m = A->nrows, n = A->ncols;
+    const matx_int_t k = (m < n) ? m : n;
 
-    matx_int64_t lda = ss_packed_lda(A->layout, m, n);
+    matx_int_t lda = ss_packed_lda(A->layout, m, n);
 
     matx_complex_d_t* Acopy = (matx_complex_d_t*) matx_malloc(alloc,
         (size_t) m * (size_t) n * sizeof(matx_complex_d_t));
@@ -2952,7 +2919,7 @@ static matx_status_t ss_pinv_z_i8(const matx_alloc_t* alloc,
 
     ss_pack_z_i8(A->layout, m, n, A->stride, A->data, Acopy);
 
-    matx_int64_t info = LAPACKE_zgesvd(ss_layout_to_lapack(A->layout),
+    matx_int_t info = LAPACKE_zgesvd(ss_layout_to_lapack(A->layout),
                                        'A', 'A', m, n,
                                        (lapack_complex_double*) Acopy, lda,
                                        S,
@@ -2970,7 +2937,7 @@ static matx_status_t ss_pinv_z_i8(const matx_alloc_t* alloc,
     }
 
     matx_double smax = 0.0;
-    for (matx_int64_t i = 0; i < k; ++i)
+    for (matx_int_t i = 0; i < k; ++i)
         if (S[i] > smax) smax = S[i];
     const matx_double tol = rcond * smax;
 
@@ -2994,8 +2961,8 @@ static matx_status_t ss_pinv_z_i8(const matx_alloc_t* alloc,
             matx_free(alloc, pinv_data);
             return MATX_ERR_OUT_OF_MEMORY;
         }
-        for (matx_int64_t i = 0; i < n; ++i) {
-            for (matx_int64_t j = 0; j < k; ++j) {
+        for (matx_int_t i = 0; i < n; ++i) {
+            for (matx_int_t j = 0; j < k; ++j) {
                 const matx_double sinv = (S[j] > tol) ? (1.0 / S[j]) : 0.0;
                 /* Vt[j][i] = conj(V[i][j]) — for real SVD of complex, V^H, not V^T */
                 matx_complex_d_t vh = vt_data[j + i * n]; /* V^H stored as V^T for ZGESVD */
@@ -3004,10 +2971,10 @@ static matx_status_t ss_pinv_z_i8(const matx_alloc_t* alloc,
             }
         }
         /* pinv[n][m] = temp * U^H; pinv[i][j] = sum_l temp[i][l] * conj(U[j][l]) */
-        for (matx_int64_t i = 0; i < n; ++i) {
-            for (matx_int64_t j = 0; j < m; ++j) {
+        for (matx_int_t i = 0; i < n; ++i) {
+            for (matx_int_t j = 0; j < m; ++j) {
                 matx_double sr = 0.0, si = 0.0;
-                for (matx_int64_t l = 0; l < k; ++l) {
+                for (matx_int_t l = 0; l < k; ++l) {
                     matx_complex_d_t t = temp[i + l * n];
                     matx_complex_d_t u_jl = u_data[j + l * m];
                     /* t * conj(u_jl) */
@@ -3053,16 +3020,16 @@ static matx_status_t ss_pinv_z_i8(const matx_alloc_t* alloc,
 static matx_status_t ss_rank_d_i8(const matx_alloc_t* alloc,
                                   const matx_dense_d_i8_t A,
                                   matx_double tol,
-                                  matx_int64_t* rank)
+                                  matx_int_t* rank)
 {
     if (!A || !rank) {
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-    const matx_int64_t m = A->nrows, n = A->ncols;
-    const matx_int64_t k = (m < n) ? m : n;
+    const matx_int_t m = A->nrows, n = A->ncols;
+    const matx_int_t k = (m < n) ? m : n;
 
-    matx_int64_t lda = ss_packed_lda(A->layout, m, n);
+    matx_int_t lda = ss_packed_lda(A->layout, m, n);
 
     matx_double* Acopy = (matx_double*) matx_malloc(alloc, (size_t) m * (size_t) n * sizeof(matx_double));
     matx_double* S = (matx_double*) matx_malloc(alloc, (size_t) k * sizeof(matx_double));
@@ -3077,7 +3044,7 @@ static matx_status_t ss_rank_d_i8(const matx_alloc_t* alloc,
 
     ss_pack_d_i8(A->layout, m, n, A->stride, A->data, Acopy);
 
-    matx_int64_t info = LAPACKE_dgesvd(ss_layout_to_lapack(A->layout),
+    matx_int_t info = LAPACKE_dgesvd(ss_layout_to_lapack(A->layout),
                                        'N', 'N', m, n, Acopy, lda,
                                        S, NULL, m, NULL, n, superb);
     matx_free(alloc, Acopy);
@@ -3089,12 +3056,12 @@ static matx_status_t ss_rank_d_i8(const matx_alloc_t* alloc,
     }
 
     matx_double smax = 0.0;
-    for (matx_int64_t i = 0; i < k; ++i)
+    for (matx_int_t i = 0; i < k; ++i)
         if (S[i] > smax) smax = S[i];
 
     const matx_double threshold = (tol > 0.0) ? tol * smax : smax * (matx_double) k * DBL_EPSILON;
-    matx_int64_t r = 0;
-    for (matx_int64_t i = 0; i < k; ++i)
+    matx_int_t r = 0;
+    for (matx_int_t i = 0; i < k; ++i)
         if (S[i] > threshold) ++r;
 
     *rank = r;
@@ -3105,16 +3072,16 @@ static matx_status_t ss_rank_d_i8(const matx_alloc_t* alloc,
 static matx_status_t ss_rank_z_i8(const matx_alloc_t* alloc,
                                   const matx_dense_z_i8_t A,
                                   matx_double tol,
-                                  matx_int64_t* rank)
+                                  matx_int_t* rank)
 {
     if (!A || !rank) {
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-    const matx_int64_t m = A->nrows, n = A->ncols;
-    const matx_int64_t k = (m < n) ? m : n;
+    const matx_int_t m = A->nrows, n = A->ncols;
+    const matx_int_t k = (m < n) ? m : n;
 
-    matx_int64_t lda = ss_packed_lda(A->layout, m, n);
+    matx_int_t lda = ss_packed_lda(A->layout, m, n);
 
     matx_complex_d_t* Acopy = (matx_complex_d_t*) matx_malloc(alloc,
         (size_t) m * (size_t) n * sizeof(matx_complex_d_t));
@@ -3130,7 +3097,7 @@ static matx_status_t ss_rank_z_i8(const matx_alloc_t* alloc,
 
     ss_pack_z_i8(A->layout, m, n, A->stride, A->data, Acopy);
 
-    matx_int64_t info = LAPACKE_zgesvd(ss_layout_to_lapack(A->layout),
+    matx_int_t info = LAPACKE_zgesvd(ss_layout_to_lapack(A->layout),
                                        'N', 'N', m, n,
                                        (lapack_complex_double*) Acopy, lda,
                                        S, NULL, m, NULL, n, superb);
@@ -3143,12 +3110,12 @@ static matx_status_t ss_rank_z_i8(const matx_alloc_t* alloc,
     }
 
     matx_double smax = 0.0;
-    for (matx_int64_t i = 0; i < k; ++i)
+    for (matx_int_t i = 0; i < k; ++i)
         if (S[i] > smax) smax = S[i];
 
     const matx_double threshold = (tol > 0.0) ? tol * smax : smax * (matx_double) k * DBL_EPSILON;
-    matx_int64_t r = 0;
-    for (matx_int64_t i = 0; i < k; ++i)
+    matx_int_t r = 0;
+    for (matx_int_t i = 0; i < k; ++i)
         if (S[i] > threshold) ++r;
 
     *rank = r;
@@ -3172,15 +3139,15 @@ static matx_status_t ss_sygv_d_i8(const matx_alloc_t* alloc,
         MATX_ERROR("%s: dimension mismatch", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-    const matx_int64_t n = A->nrows;
+    const matx_int_t n = A->nrows;
     if (eigenvalues->n != n) {
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
 
     const char jobz = eigenvectors ? 'V' : 'N';
-    matx_int64_t lda = ss_packed_lda(A->layout, n, n);
-    matx_int64_t ldb = ss_packed_lda(B->layout, n, n);
+    matx_int_t lda = ss_packed_lda(A->layout, n, n);
+    matx_int_t ldb = ss_packed_lda(B->layout, n, n);
 
     matx_double* Acopy = (matx_double*) matx_malloc(alloc, (size_t) n * (size_t) n * sizeof(matx_double));
     matx_double* Bcopy = (matx_double*) matx_malloc(alloc, (size_t) n * (size_t) n * sizeof(matx_double));
@@ -3195,7 +3162,7 @@ static matx_status_t ss_sygv_d_i8(const matx_alloc_t* alloc,
     ss_pack_d_i8(B->layout, n, n, B->stride, B->data, Bcopy);
 
     /* itype=1: A*v = lambda*B*v */
-    matx_int64_t info = LAPACKE_dsygv(ss_layout_to_lapack(A->layout),
+    matx_int_t info = LAPACKE_dsygv(ss_layout_to_lapack(A->layout),
                                       1, jobz, 'L', n,
                                       Acopy, lda,
                                       Bcopy, ldb,
@@ -3248,15 +3215,15 @@ static matx_status_t ss_sygv_z_i8(const matx_alloc_t* alloc,
         MATX_ERROR("%s: dimension mismatch", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-    const matx_int64_t n = A->nrows;
+    const matx_int_t n = A->nrows;
     if (eigenvalues->n != n) {
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
 
     const char jobz = eigenvectors ? 'V' : 'N';
-    matx_int64_t lda = ss_packed_lda(A->layout, n, n);
-    matx_int64_t ldb = ss_packed_lda(B->layout, n, n);
+    matx_int_t lda = ss_packed_lda(A->layout, n, n);
+    matx_int_t ldb = ss_packed_lda(B->layout, n, n);
 
     matx_complex_d_t* Acopy = (matx_complex_d_t*) matx_malloc(alloc,
         (size_t) n * (size_t) n * sizeof(matx_complex_d_t));
@@ -3273,7 +3240,7 @@ static matx_status_t ss_sygv_z_i8(const matx_alloc_t* alloc,
     ss_pack_z_i8(B->layout, n, n, B->stride, B->data, Bcopy);
 
     /* itype=1: A*v = lambda*B*v */
-    matx_int64_t info = LAPACKE_zhegv(ss_layout_to_lapack(A->layout),
+    matx_int_t info = LAPACKE_zhegv(ss_layout_to_lapack(A->layout),
                                       1, jobz, 'L', n,
                                       (lapack_complex_double*) Acopy, lda,
                                       (lapack_complex_double*) Bcopy, ldb,
@@ -3323,10 +3290,10 @@ static matx_status_t ss_lq_d_i8(const matx_alloc_t* alloc,
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-    const matx_int64_t m = A->nrows, n = A->ncols;
-    const matx_int64_t k = (m < n) ? m : n;
+    const matx_int_t m = A->nrows, n = A->ncols;
+    const matx_int_t k = (m < n) ? m : n;
 
-    matx_int64_t lda = ss_packed_lda(A->layout, m, n);
+    matx_int_t lda = ss_packed_lda(A->layout, m, n);
 
     matx_double* Acopy = (matx_double*) matx_malloc(alloc, (size_t) m * (size_t) n * sizeof(matx_double));
     matx_double* tau = (matx_double*) matx_malloc(alloc, (size_t) k * sizeof(matx_double));
@@ -3339,7 +3306,7 @@ static matx_status_t ss_lq_d_i8(const matx_alloc_t* alloc,
 
     ss_pack_d_i8(A->layout, m, n, A->stride, A->data, Acopy);
 
-    matx_int64_t info = LAPACKE_dgelqf(ss_layout_to_lapack(A->layout), m, n, Acopy, lda, tau);
+    matx_int_t info = LAPACKE_dgelqf(ss_layout_to_lapack(A->layout), m, n, Acopy, lda, tau);
     if (info != 0) {
         MATX_ERROR("LAPACKE_dgelqf error: %d", (int) info);
         matx_free(alloc, Acopy);
@@ -3356,10 +3323,10 @@ static matx_status_t ss_lq_d_i8(const matx_alloc_t* alloc,
         return MATX_ERR_OUT_OF_MEMORY;
     }
     memset(l_data, 0, (size_t) m * (size_t) n * sizeof(matx_double));
-    for (matx_int64_t j = 0; j < n; ++j)
-        for (matx_int64_t i = j; i < m; ++i) {
-            matx_int64_t idx = (A->layout == MATX_COL_MAJOR) ? i + j * lda : j + i * lda;
-            matx_int64_t lidx = (A->layout == MATX_COL_MAJOR) ? i + j * m : j + i * m;
+    for (matx_int_t j = 0; j < n; ++j)
+        for (matx_int_t i = j; i < m; ++i) {
+            matx_int_t idx = (A->layout == MATX_COL_MAJOR) ? i + j * lda : j + i * lda;
+            matx_int_t lidx = (A->layout == MATX_COL_MAJOR) ? i + j * m : j + i * m;
             l_data[lidx] = Acopy[idx];
         }
 
@@ -3434,10 +3401,10 @@ static matx_status_t ss_lq_z_i8(const matx_alloc_t* alloc,
         MATX_ERROR("%s: invalid argument", __func__);
         return MATX_ERR_INVALID_ARG;
     }
-    const matx_int64_t m = A->nrows, n = A->ncols;
-    const matx_int64_t k = (m < n) ? m : n;
+    const matx_int_t m = A->nrows, n = A->ncols;
+    const matx_int_t k = (m < n) ? m : n;
 
-    matx_int64_t lda = ss_packed_lda(A->layout, m, n);
+    matx_int_t lda = ss_packed_lda(A->layout, m, n);
 
     matx_complex_d_t* Acopy = (matx_complex_d_t*) matx_malloc(alloc,
         (size_t) m * (size_t) n * sizeof(matx_complex_d_t));
@@ -3452,7 +3419,7 @@ static matx_status_t ss_lq_z_i8(const matx_alloc_t* alloc,
 
     ss_pack_z_i8(A->layout, m, n, A->stride, A->data, Acopy);
 
-    matx_int64_t info = LAPACKE_zgelqf(ss_layout_to_lapack(A->layout), m, n,
+    matx_int_t info = LAPACKE_zgelqf(ss_layout_to_lapack(A->layout), m, n,
                                        (lapack_complex_double*) Acopy, lda,
                                        (lapack_complex_double*) tau_c);
     if (info != 0) {
@@ -3471,10 +3438,10 @@ static matx_status_t ss_lq_z_i8(const matx_alloc_t* alloc,
         return MATX_ERR_OUT_OF_MEMORY;
     }
     memset(l_data, 0, (size_t) m * (size_t) n * sizeof(matx_complex_d_t));
-    for (matx_int64_t j = 0; j < n; ++j)
-        for (matx_int64_t i = j; i < m; ++i) {
-            matx_int64_t idx = (A->layout == MATX_COL_MAJOR) ? i + j * lda : j + i * lda;
-            matx_int64_t lidx = (A->layout == MATX_COL_MAJOR) ? i + j * m : j + i * m;
+    for (matx_int_t j = 0; j < n; ++j)
+        for (matx_int_t i = j; i < m; ++i) {
+            matx_int_t idx = (A->layout == MATX_COL_MAJOR) ? i + j * lda : j + i * lda;
+            matx_int_t lidx = (A->layout == MATX_COL_MAJOR) ? i + j * m : j + i * m;
             l_data[lidx] = Acopy[idx];
         }
 
@@ -3629,7 +3596,7 @@ matx_status_t matx_equilibrate_d_i8(matx_dense_d_i8_t A, double* row_scale, doub
         ? MATX_ERR_INTERNAL : MATX_OK;
 }
 
-matx_status_t matx_solve_tridiagonal_d_i8(matx_int64_t n, matx_int64_t nrhs,
+matx_status_t matx_solve_tridiagonal_d_i8(matx_int_t n, matx_int_t nrhs,
     double* lower, double* diag, double* upper, double* rhs)
 {
     if (!diag || !rhs || n <= 0 || nrhs <= 0 || (n > 1 && (!lower || !upper)))
@@ -3639,8 +3606,8 @@ matx_status_t matx_solve_tridiagonal_d_i8(matx_int64_t n, matx_int64_t nrhs,
         upper, rhs, n) ? MATX_ERR_INTERNAL : MATX_OK;
 }
 
-matx_status_t matx_solve_banded_d_i8(matx_int64_t n, matx_int64_t kl, matx_int64_t ku,
-    matx_int64_t nrhs, double* ab, matx_int64_t ldab, matx_int64_t* piv, double* rhs)
+matx_status_t matx_solve_banded_d_i8(matx_int_t n, matx_int_t kl, matx_int_t ku,
+    matx_int_t nrhs, double* ab, matx_int_t ldab, matx_int_t* piv, double* rhs)
 {
     if (!ab || !piv || !rhs || n <= 0 || nrhs <= 0 || kl < 0 || ku < 0 ||
         kl >= n || ku >= n || ldab <= ku || kl > (ldab - ku - 1) / 2)
@@ -3650,7 +3617,7 @@ matx_status_t matx_solve_banded_d_i8(matx_int64_t n, matx_int64_t kl, matx_int64
 }
 
 matx_status_t matx_solve_svd_d_i8(matx_dense_d_i8_t A, matx_dense_d_i8_t B, double* singular,
-    double cutoff, matx_int64_t* rank)
+    double cutoff, matx_int_t* rank)
 {
     if (!A || !B || !A->data || !B->data || !rank || !singular ||
         A->layout != B->layout || B->nrows < A->nrows || B->nrows < A->ncols)
@@ -3719,7 +3686,7 @@ matx_status_t matx_equilibrate_z_i8(matx_dense_z_i8_t A, double* row_scale, doub
         ? MATX_ERR_INTERNAL : MATX_OK;
 }
 
-matx_status_t matx_solve_tridiagonal_z_i8(matx_int64_t n, matx_int64_t nrhs,
+matx_status_t matx_solve_tridiagonal_z_i8(matx_int_t n, matx_int_t nrhs,
     matx_complex_d_t* lower, matx_complex_d_t* diag, matx_complex_d_t* upper, matx_complex_d_t* rhs)
 {
     if (!diag || !rhs || n <= 0 || nrhs <= 0 || (n > 1 && (!lower || !upper)))
@@ -3729,8 +3696,8 @@ matx_status_t matx_solve_tridiagonal_z_i8(matx_int64_t n, matx_int64_t nrhs,
         (lapack_complex_double*)upper, (lapack_complex_double*)rhs, n) ? MATX_ERR_INTERNAL : MATX_OK;
 }
 
-matx_status_t matx_solve_banded_z_i8(matx_int64_t n, matx_int64_t kl, matx_int64_t ku,
-    matx_int64_t nrhs, matx_complex_d_t* ab, matx_int64_t ldab, matx_int64_t* piv, matx_complex_d_t* rhs)
+matx_status_t matx_solve_banded_z_i8(matx_int_t n, matx_int_t kl, matx_int_t ku,
+    matx_int_t nrhs, matx_complex_d_t* ab, matx_int_t ldab, matx_int_t* piv, matx_complex_d_t* rhs)
 {
     if (!ab || !piv || !rhs || n <= 0 || nrhs <= 0 || kl < 0 || ku < 0 ||
         kl >= n || ku >= n || ldab <= ku || kl > (ldab - ku - 1) / 2)
@@ -3740,7 +3707,7 @@ matx_status_t matx_solve_banded_z_i8(matx_int64_t n, matx_int64_t kl, matx_int64
 }
 
 matx_status_t matx_solve_svd_z_i8(matx_dense_z_i8_t A, matx_dense_z_i8_t B, double* singular,
-    double cutoff, matx_int64_t* rank)
+    double cutoff, matx_int_t* rank)
 {
     if (!A || !B || !A->data || !B->data || !rank || !singular ||
         A->layout != B->layout || B->nrows < A->nrows || B->nrows < A->ncols)
@@ -3796,13 +3763,13 @@ matx_status_t matx_solve_dense_z_i8_refined(const matx_dense_linsolve_t* ls,
     matx_factor_dense_z_i8_t* F = NULL;
     matx_status_t st = matx_factor_dense_z_i8(ls, A, &F);
     if (st != MATX_OK) return st;
-    const matx_int64_t n = F->n, ld = F->layout == MATX_COL_MAJOR ? n : 1;
+    const matx_int_t n = F->n, ld = F->layout == MATX_COL_MAJOR ? n : 1;
     lapack_complex_double* rhs = matx_malloc(&ls->alloc, 2 * (size_t)n * sizeof(*rhs));
     if (!rhs) {
         matx_factor_dense_z_i8_destroy(ls, F);
         return MATX_ERR_OUT_OF_MEMORY;
     }
-    for (matx_int64_t i = 0; i < n; ++i)
+    for (matx_int_t i = 0; i < n; ++i)
         memcpy(rhs+i, &b->data[i*b->stride], sizeof(*rhs));
     memcpy(rhs+n, rhs, n*sizeof(*rhs));
     const int layout = ss_layout_to_lapack(F->layout);
@@ -3814,7 +3781,7 @@ matx_status_t matx_solve_dense_z_i8_refined(const matx_dense_linsolve_t* ls,
                        rhs, ld, rhs+n, ld, &ferr, &berr) || !isfinite(berr)) {
         st = MATX_ERR_INTERNAL;
     } else {
-        for (matx_int64_t i = 0; i < n; ++i)
+        for (matx_int_t i = 0; i < n; ++i)
             memcpy(&x->data[i*x->stride], rhs+n+i, sizeof(*rhs));
         if (backward_error) *backward_error = berr;
     }
@@ -3823,7 +3790,7 @@ matx_status_t matx_solve_dense_z_i8_refined(const matx_dense_linsolve_t* ls,
     return st;
 }
 
-matx_status_t matx_solve_mixed_d_i8(matx_dense_d_i8_t A, matx_dense_d_i8_t B, matx_dense_d_i8_t X, matx_int64_t* iterations)
+matx_status_t matx_solve_mixed_d_i8(matx_dense_d_i8_t A, matx_dense_d_i8_t B, matx_dense_d_i8_t X, matx_int_t* iterations)
 {
     if (!A || !B || !X || !iterations || !A->data || !B->data || !X->data ||
         A->data == B->data || A->data == X->data || B->data == X->data ||
@@ -3843,7 +3810,7 @@ matx_status_t matx_solve_mixed_d_i8(matx_dense_d_i8_t A, matx_dense_d_i8_t B, ma
 #endif
 }
 
-matx_status_t matx_solve_mixed_z_i8(matx_dense_z_i8_t A, matx_dense_z_i8_t B, matx_dense_z_i8_t X, matx_int64_t* iterations)
+matx_status_t matx_solve_mixed_z_i8(matx_dense_z_i8_t A, matx_dense_z_i8_t B, matx_dense_z_i8_t X, matx_int_t* iterations)
 {
     if (!A || !B || !X || !iterations || !A->data || !B->data || !X->data ||
         A->data == B->data || A->data == X->data || B->data == X->data ||

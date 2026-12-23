@@ -73,12 +73,16 @@ extern "C" {
 #define MATX_VERSION_MAJOR 0
 #define MATX_VERSION_MINOR 1
 #define MATX_VERSION_PATCH 0
-//#define OPENBLAS_USE64BITINT
-#define aoclsparse_ILP64
+#include "matx/matx_integer.h"
 #define HAVE_LAPACK_CONFIG_H
-//#define __EMSCRIPTEN__
+#if MATX_INTEGER_SIZE == 64
+#define aoclsparse_ILP64
+#ifndef LAPACK_ILP64
 #define LAPACK_ILP64
-//#define FLA_ENABLE_ILP64 1
+#endif
+#elif defined(LAPACK_ILP64) || defined(OPENBLAS_USE64BITINT) || defined(aoclsparse_ILP64)
+#error "The selected BLAS integer ABI does not match the MatX LP64 SDK"
+#endif
 #define LAPACK_COMPLEX_STRUCTURE
 
 #ifndef INT_MAX
@@ -91,15 +95,18 @@ typedef enum matx_status_t {
     MATX_ERR_NOT_SUPPORTED = 3,
     MATX_ERR_INTERNAL = 4
 } matx_status_t;
-#ifdef _WIN32
-typedef long long matx_int64_t;
-typedef double matx_double;
-typedef bool matx_bool;
-#elif __linux__
+typedef int32_t matx_int32_t;
 typedef int64_t matx_int64_t;
+#if MATX_INTEGER_SIZE == 32
+typedef matx_int32_t matx_int_t;
+#define MATX_INT_MAX INT32_MAX
+#else
+typedef matx_int64_t matx_int_t;
+#define MATX_INT_MAX INT64_MAX
+#endif
+typedef matx_int_t matx_blas_int_t;
 typedef double matx_double;
 typedef bool matx_bool;
-#endif
 
 #if defined(_MSC_VER)
 #define MATX_ALIGNED(x) __declspec(align(x))

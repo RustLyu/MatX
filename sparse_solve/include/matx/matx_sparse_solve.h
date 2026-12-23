@@ -34,7 +34,7 @@ typedef struct {
  * symmetric/Hermitian positive definite inputs. Reuse means changing
  * values with a fixed pattern and requires numeric refactorization. */
 MATX_SPARSE_SOLVE_API matx_status_t matx_sparse_solver_select(
-    matx_int64_t n, matx_int64_t nnz, bool positive_definite,
+    matx_int_t n, matx_int_t nnz, bool positive_definite,
     bool reuse_pattern, matx_sparse_solver_plan_t* plan);
 
 // Opaque factorization handles
@@ -54,7 +54,7 @@ typedef struct matx_factor_sparse_z_i8_t
 
 typedef enum { MATX_ORDER_AMD = 0, MATX_ORDER_COLAMD = 1 } matx_ordering_t;
 typedef struct {
-    matx_int64_t n, nnz_l, nnz_u;
+    matx_int_t n, nnz_l, nnz_u;
     double pivot_ratio; /* min |Uii| / max |Uii|, not a norm condition estimate */
     size_t memory_bytes;
 } matx_sparse_factor_stats_t;
@@ -93,13 +93,13 @@ typedef struct matx_sparse_linsolve_vtable_t
     matx_status_t (*refactor_csc_d_i8)(const matx_alloc_t* alloc, matx_coo_d_i8_t A, matx_factor_sparse_d_i8_t* F);
 
     matx_status_t (*analyze_d)(const matx_alloc_t*, matx_coo_d_i8_t, matx_ordering_t, matx_factor_sparse_d_i8_t*);
-    matx_status_t (*solve_ex_d)(matx_factor_sparse_d_i8_t*, matx_trans_t, matx_int64_t, matx_int64_t, const double*, double*);
+    matx_status_t (*solve_ex_d)(matx_factor_sparse_d_i8_t*, matx_trans_t, matx_int_t, matx_int_t, const double*, double*);
     matx_status_t (*stats_d)(matx_factor_sparse_d_i8_t*, matx_sparse_factor_stats_t*);
-    matx_status_t (*chol_batch_d)(matx_factor_sparse_d_i8_t*, matx_int64_t, matx_int64_t, const double*, double*);
+    matx_status_t (*chol_batch_d)(matx_factor_sparse_d_i8_t*, matx_int_t, matx_int_t, const double*, double*);
     matx_status_t (*analyze_z)(const matx_alloc_t*, matx_coo_z_i8_t, matx_ordering_t, matx_factor_sparse_z_i8_t*);
-    matx_status_t (*solve_ex_z)(matx_factor_sparse_z_i8_t*, matx_trans_t, matx_int64_t, matx_int64_t, const matx_complex_d_t*, matx_complex_d_t*);
+    matx_status_t (*solve_ex_z)(matx_factor_sparse_z_i8_t*, matx_trans_t, matx_int_t, matx_int_t, const matx_complex_d_t*, matx_complex_d_t*);
     matx_status_t (*stats_z)(matx_factor_sparse_z_i8_t*, matx_sparse_factor_stats_t*);
-    matx_status_t (*chol_batch_z)(matx_factor_sparse_z_i8_t*, matx_int64_t, matx_int64_t, const matx_complex_d_t*, matx_complex_d_t*);
+    matx_status_t (*chol_batch_z)(matx_factor_sparse_z_i8_t*, matx_int_t, matx_int_t, const matx_complex_d_t*, matx_complex_d_t*);
     matx_status_t (*refactor_csc_z_i8)(const matx_alloc_t*, matx_coo_z_i8_t, matx_factor_sparse_z_i8_t*);
 } matx_sparse_linsolve_vtable_t;
 
@@ -268,10 +268,10 @@ MATX_SPARSE_SOLVE_API matx_status_t matx_sparse_factor_stats_d_i8(const matx_spa
     matx_factor_sparse_d_i8_t* F, matx_sparse_factor_stats_t* stats);
 /* B and X are column-major arrays of n * nrhs elements. In-place is supported. */
 MATX_SPARSE_SOLVE_API matx_status_t matx_solve_csc_d_i8_factor_mrhs(const matx_sparse_linsolve_t* ls,
-    matx_factor_sparse_d_i8_t* F, matx_trans_t trans, matx_int64_t n, matx_int64_t nrhs,
+    matx_factor_sparse_d_i8_t* F, matx_trans_t trans, matx_int_t n, matx_int_t nrhs,
     const double* B, double* X);
 MATX_SPARSE_SOLVE_API matx_status_t matx_solve_chol_coo_d_i8_factor_mrhs(const matx_sparse_linsolve_t* ls,
-    matx_factor_sparse_d_i8_t* F, matx_int64_t n, matx_int64_t nrhs, const double* B, double* X);
+    matx_factor_sparse_d_i8_t* F, matx_int_t n, matx_int_t nrhs, const double* B, double* X);
 
 /* Initialize F to zero. Analyze once, then refactor before the first solve.
  * The selected solver must also be used to release the factor. */
@@ -281,10 +281,10 @@ MATX_SPARSE_SOLVE_API matx_status_t matx_sparse_factor_stats_z_i8(const matx_spa
     matx_factor_sparse_z_i8_t* F, matx_sparse_factor_stats_t* stats);
 /* B and X are column-major arrays of n * nrhs elements. In-place is supported. */
 MATX_SPARSE_SOLVE_API matx_status_t matx_solve_csc_z_i8_factor_mrhs(const matx_sparse_linsolve_t* ls,
-    matx_factor_sparse_z_i8_t* F, matx_trans_t trans, matx_int64_t n, matx_int64_t nrhs,
+    matx_factor_sparse_z_i8_t* F, matx_trans_t trans, matx_int_t n, matx_int_t nrhs,
     const matx_complex_d_t* B, matx_complex_d_t* X);
 MATX_SPARSE_SOLVE_API matx_status_t matx_solve_chol_coo_z_i8_factor_mrhs(const matx_sparse_linsolve_t* ls,
-    matx_factor_sparse_z_i8_t* F, matx_int64_t n, matx_int64_t nrhs, const matx_complex_d_t* B, matx_complex_d_t* X);
+    matx_factor_sparse_z_i8_t* F, matx_int_t n, matx_int_t nrhs, const matx_complex_d_t* B, matx_complex_d_t* X);
 
 MATX_SPARSE_SOLVE_API matx_status_t matx_refactor_csc_z_i8(const matx_sparse_linsolve_t* ls,
     matx_coo_z_i8_t A, matx_factor_sparse_z_i8_t* F);

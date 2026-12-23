@@ -141,7 +141,7 @@ bool valid_coo(const Matrix* A)
         A->nnz < 0 || (A->nnz > 0 && (!A->rows || !A->columns || !A->values))) {
         return false;
     }
-    for (matx_int64_t k = 0; k < A->nnz; ++k) {
+    for (matx_int_t k = 0; k < A->nnz; ++k) {
         if (A->rows[k] < 0 || A->rows[k] >= A->nrows ||
             A->columns[k] < 0 || A->columns[k] >= A->ncols) {
             return false;
@@ -182,7 +182,7 @@ matx_status_t solve(SolverState* state,
 
     std::vector<T> b(static_cast<std::size_t>(b_handle->n));
     std::vector<T> x(static_cast<std::size_t>(x_handle->n));
-    for (matx_int64_t i = 0; i < b_handle->n; ++i) {
+    for (matx_int_t i = 0; i < b_handle->n; ++i) {
         if constexpr (std::is_same_v<T, double>) {
             b[static_cast<std::size_t>(i)] = b_handle->data[i * b_handle->stride];
             x[static_cast<std::size_t>(i)] = state->options.use_initial_guess
@@ -242,7 +242,7 @@ matx_status_t solve(SolverState* state,
         out->relative_residual = rel;
         out->reason = reason;
     }
-    for (matx_int64_t i = 0; i < x_handle->n; ++i) {
+    for (matx_int_t i = 0; i < x_handle->n; ++i) {
         if constexpr (std::is_same_v<T, double>) {
             x_handle->data[i * x_handle->stride] = x[static_cast<std::size_t>(i)];
         } else {
@@ -410,7 +410,7 @@ matx_status_t matx_sparse_iterative_setup_z_i8(
             matrix.col.assign(A->columns, A->columns + A->nnz);
         }
         matrix.value.reserve(static_cast<std::size_t>(A->nnz));
-        for (matx_int64_t k = 0; k < A->nnz; ++k) {
+        for (matx_int_t k = 0; k < A->nnz; ++k) {
             matrix.value.emplace_back(A->values[k].real, A->values[k].imag);
         }
     } catch (...) {

@@ -353,7 +353,7 @@ TEST(vec_blas, iamax_d_i8)
     x->data[4] = 4.0;
 
     matx_vec_backend_t blas = matx_vec_default();
-    matx_int64_t result = -1;
+    matx_int_t result = -1;
     matx_status_t st = matx_vec_iamax_d_i8(&blas, x, &result);
     if (st == MATX_ERR_NOT_SUPPORTED) {
         matx_vec_d_i8_destroy(&a, x);
@@ -374,7 +374,7 @@ TEST(vec_blas, iamax_z_i8)
     x->data[2] = {3.0, 0.0};
 
     matx_vec_backend_t blas = matx_vec_default();
-    matx_int64_t result = -1;
+    matx_int_t result = -1;
     matx_status_t st = matx_vec_iamax_z_i8(&blas, x, &result);
     if (st == MATX_ERR_NOT_SUPPORTED) {
         matx_vec_z_i8_destroy(&a, x);

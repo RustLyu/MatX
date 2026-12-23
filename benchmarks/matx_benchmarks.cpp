@@ -41,20 +41,20 @@ extern "C" {
 }
 
 typedef struct {
-    matx_int64_t nrows;
-    matx_int64_t ncols;
-    matx_int64_t nnz;
-    matx_int64_t* row_ptr;
-    matx_int64_t* col_ind;
+    matx_int_t nrows;
+    matx_int_t ncols;
+    matx_int_t nnz;
+    matx_int_t* row_ptr;
+    matx_int_t* col_ind;
     matx_double* val;
 } matx_benchmark_csr_matrix_t;
 
 extern "C" int coo_to_csr_optimized(const matx_alloc_t* alloc,
-                                     matx_int64_t nrows,
-                                     matx_int64_t ncols,
-                                     matx_int64_t nnz,
-                                     const matx_int64_t* coo_row,
-                                     const matx_int64_t* coo_col,
+                                     matx_int_t nrows,
+                                     matx_int_t ncols,
+                                     matx_int_t nnz,
+                                     const matx_int_t* coo_row,
+                                     const matx_int_t* coo_col,
                                      const matx_double* coo_val,
                                      matx_benchmark_csr_matrix_t* csr);
 
@@ -310,12 +310,12 @@ double elapsed_us(Clock::time_point start)
 void csv_row(const char* operation,
              const char* type,
              const char* backend,
-             matx_int64_t m,
-             matx_int64_t n,
-             matx_int64_t k,
-             matx_int64_t nnz,
+             matx_int_t m,
+             matx_int_t n,
+             matx_int_t k,
+             matx_int_t nnz,
              double density,
-             matx_int64_t rhs,
+             matx_int_t rhs,
              double setup_us,
              const Timing& timing,
              double flops,
@@ -363,8 +363,8 @@ struct Ops<double>
 
     static matx_status_t dense_create(const matx_alloc_t* alloc,
                                       Dense* out,
-                                      matx_int64_t rows,
-                                      matx_int64_t cols,
+                                      matx_int_t rows,
+                                      matx_int_t cols,
                                       matx_layout_t layout = MATX_COL_MAJOR)
     {
         return matx_dense_d_i8_create(alloc, out, layout, rows, cols, nullptr);
@@ -394,10 +394,10 @@ struct Ops<double>
     }
     static matx_status_t sparse_create(const matx_alloc_t* alloc,
                                        Sparse* out,
-                                       matx_int64_t n,
-                                       matx_int64_t nnz,
-                                       matx_int64_t* rows,
-                                       matx_int64_t* cols,
+                                       matx_int_t n,
+                                       matx_int_t nnz,
+                                       matx_int_t* rows,
+                                       matx_int_t* cols,
                                        double* values)
     {
         return matx_coo_sparse_d_i8_create(alloc, out, n, n, nnz, rows, cols, values);
@@ -414,7 +414,7 @@ struct Ops<double>
     {
         return matx_read_sparse_mtx_d_i8(alloc, out, path);
     }
-    static matx_status_t vector_create(const matx_alloc_t* alloc, Vector* out, matx_int64_t n)
+    static matx_status_t vector_create(const matx_alloc_t* alloc, Vector* out, matx_int_t n)
     {
         return matx_vec_d_i8_create(alloc, out, nullptr, n);
     }
@@ -530,8 +530,8 @@ struct Ops<matx_complex_d_t>
 
     static matx_status_t dense_create(const matx_alloc_t* alloc,
                                       Dense* out,
-                                      matx_int64_t rows,
-                                      matx_int64_t cols,
+                                      matx_int_t rows,
+                                      matx_int_t cols,
                                       matx_layout_t layout = MATX_COL_MAJOR)
     {
         return matx_dense_z_i8_create(alloc, out, layout, rows, cols, nullptr);
@@ -562,10 +562,10 @@ struct Ops<matx_complex_d_t>
     }
     static matx_status_t sparse_create(const matx_alloc_t* alloc,
                                        Sparse* out,
-                                       matx_int64_t n,
-                                       matx_int64_t nnz,
-                                       matx_int64_t* rows,
-                                       matx_int64_t* cols,
+                                       matx_int_t n,
+                                       matx_int_t nnz,
+                                       matx_int_t* rows,
+                                       matx_int_t* cols,
                                        matx_complex_d_t* values)
     {
         return matx_coo_sparse_z_i8_create(alloc, out, n, n, nnz, rows, cols, values);
@@ -582,7 +582,7 @@ struct Ops<matx_complex_d_t>
     {
         return matx_read_sparse_mtx_z_i8(alloc, out, path);
     }
-    static matx_status_t vector_create(const matx_alloc_t* alloc, Vector* out, matx_int64_t n)
+    static matx_status_t vector_create(const matx_alloc_t* alloc, Vector* out, matx_int_t n)
     {
         return matx_vec_z_i8_create(alloc, out, nullptr, n);
     }
@@ -675,7 +675,7 @@ T generated_value(uint64_t index, uint64_t salt)
 
 template <typename T>
 void run_dense_lu_case(const matx_dense_linsolve_t& solver,
-                       matx_int64_t n,
+                       matx_int_t n,
                        bool solve_only = false)
 {
     using O = Ops<T>;
@@ -690,9 +690,9 @@ void run_dense_lu_case(const matx_dense_linsolve_t& solver,
     check_status(O::dense_create(&alloc, &a, n, n), "create LU matrix");
     check_status(O::vector_create(&alloc, &b, n), "create LU right-hand side");
     check_status(O::vector_create(&alloc, &x, n), "create LU solution");
-    for (matx_int64_t col = 0; col < n; ++col) {
-        for (matx_int64_t row = 0; row < n; ++row) {
-            const matx_int64_t source_row = n > 1 && row < 2 ? 1 - row : row;
+    for (matx_int_t col = 0; col < n; ++col) {
+        for (matx_int_t row = 0; row < n; ++row) {
+            const matx_int_t source_row = n > 1 && row < 2 ? 1 - row : row;
             const uint64_t index = (uint64_t) source_row + (uint64_t) col * n;
             const double value = seeded_value(index, 91) * 0.01;
             const T diagonal = O::make(n + 1.0 + value, 0.0);
@@ -701,7 +701,7 @@ void run_dense_lu_case(const matx_dense_linsolve_t& solver,
                 = source_row == col ? diagonal : off_diagonal;
         }
     }
-    for (matx_int64_t row = 0; row < n; ++row)
+    for (matx_int_t row = 0; row < n; ++row)
         b->data[row * b->stride] = generated_value<T>((uint64_t) row, 117);
     const double setup = elapsed_us(setup_start);
 
@@ -722,9 +722,9 @@ void run_dense_lu_case(const matx_dense_linsolve_t& solver,
     auto residual_error = [&]() {
         double max_rhs = 0.0;
         double max_residual = 0.0;
-        for (matx_int64_t row = 0; row < n; ++row) {
+        for (matx_int_t row = 0; row < n; ++row) {
             T product = O::zero();
-            for (matx_int64_t col = 0; col < n; ++col) {
+            for (matx_int_t col = 0; col < n; ++col) {
                 product = O::add(product,
                                  O::multiply(a->data[row + col * a->stride],
                                              x->data[col * x->stride]));
@@ -773,7 +773,7 @@ void run_dense_lu_case(const matx_dense_linsolve_t& solver,
 
 template <typename T>
 void run_sparse_lu_case(const matx_sparse_linsolve_t& solver,
-                        matx_int64_t n,
+                        matx_int_t n,
                         bool solve_only = false)
 {
     using O = Ops<T>;
@@ -781,13 +781,13 @@ void run_sparse_lu_case(const matx_sparse_linsolve_t& solver,
     using Vector = typename O::Vector;
     using Factor = typename O::SparseFactor;
     matx_alloc_t alloc = matx_alloc_default();
-    std::vector<matx_int64_t> rows;
-    std::vector<matx_int64_t> columns;
+    std::vector<matx_int_t> rows;
+    std::vector<matx_int_t> columns;
     std::vector<T> values;
     rows.reserve((size_t) n * 3);
     columns.reserve((size_t) n * 3);
     values.reserve((size_t) n * 3);
-    for (matx_int64_t row = 0; row < n; ++row) {
+    for (matx_int_t row = 0; row < n; ++row) {
         rows.push_back(row);
         columns.push_back(row);
         values.push_back(O::make(4.0, 0.0));
@@ -806,7 +806,7 @@ void run_sparse_lu_case(const matx_sparse_linsolve_t& solver,
     Sparse a_factor = nullptr, a_oneshot = nullptr, a_probe = nullptr;
     Vector b = nullptr, x = nullptr;
     const auto setup_start = Clock::now();
-    const matx_int64_t nnz = (matx_int64_t) values.size();
+    const matx_int_t nnz = (matx_int_t) values.size();
     check_status(O::sparse_create(&alloc, &a_factor, n, nnz,
                                   rows.data(), columns.data(), values.data()),
                  "create sparse LU matrix");
@@ -816,7 +816,7 @@ void run_sparse_lu_case(const matx_sparse_linsolve_t& solver,
                      "create one-shot sparse LU matrix");
     check_status(O::vector_create(&alloc, &b, n), "create sparse LU right-hand side");
     check_status(O::vector_create(&alloc, &x, n), "create sparse LU solution");
-    for (matx_int64_t row = 0; row < n; ++row)
+    for (matx_int_t row = 0; row < n; ++row)
         b->data[row * b->stride] = generated_value<T>((uint64_t) row, 129);
     const double setup = elapsed_us(setup_start);
 
@@ -868,16 +868,16 @@ void run_sparse_lu_case(const matx_sparse_linsolve_t& solver,
     std::vector<T> product((size_t) n, O::zero());
     auto residual_error = [&]() {
         std::fill(product.begin(), product.end(), O::zero());
-        for (matx_int64_t k = 0; k < nnz; ++k) {
-            const matx_int64_t row = rows[(size_t) k];
-            const matx_int64_t col = columns[(size_t) k];
+        for (matx_int_t k = 0; k < nnz; ++k) {
+            const matx_int_t row = rows[(size_t) k];
+            const matx_int_t col = columns[(size_t) k];
             product[(size_t) row]
                 = O::add(product[(size_t) row],
                          O::multiply(values[(size_t) k], x->data[col * x->stride]));
         }
         double max_rhs = 0.0;
         double max_residual = 0.0;
-        for (matx_int64_t row = 0; row < n; ++row) {
+        for (matx_int_t row = 0; row < n; ++row) {
             const T rhs = b->data[row * b->stride];
             max_rhs = std::max(max_rhs, O::magnitude(rhs));
             max_residual = std::max(max_residual,
@@ -929,7 +929,7 @@ std::string benchmark_file_path(const std::string& category)
 }
 
 template <typename T>
-void run_core_case(matx_int64_t n)
+void run_core_case(matx_int_t n)
 {
     using O = Ops<T>;
     using Dense = typename O::Dense;
@@ -939,13 +939,13 @@ void run_core_case(matx_int64_t n)
     Vector vector = nullptr;
     Dense dense = nullptr;
     Sparse sparse = nullptr;
-    const matx_int64_t nnz = n * 3 - 2;
-    std::vector<matx_int64_t> rows, columns;
+    const matx_int_t nnz = n * 3 - 2;
+    std::vector<matx_int_t> rows, columns;
     std::vector<T> values;
     rows.reserve((size_t) nnz);
     columns.reserve((size_t) nnz);
     values.reserve((size_t) nnz);
-    for (matx_int64_t row = 0; row < n; ++row) {
+    for (matx_int_t row = 0; row < n; ++row) {
         rows.push_back(row);
         columns.push_back(row);
         values.push_back(O::one());
@@ -1011,7 +1011,7 @@ void run_core_case(matx_int64_t n)
             setup, dense_alloc_timing, 0.0, 0.0, (double) n * n * sizeof(T));
     csv_row("core_sparse_alloc_free", O::name, "ALLOCATOR", n, n, 0, nnz, density, 1,
             setup, sparse_alloc_timing, 0.0, 0.0,
-            (double) nnz * (2 * sizeof(matx_int64_t) + sizeof(T)));
+            (double) nnz * (2 * sizeof(matx_int_t) + sizeof(T)));
     csv_row("core_vector_fill", O::name, "CORE", n, 1, 0, 0, 0.0, 1,
             setup, vector_fill_timing, 0.0, 0.0, 2.0 * n * sizeof(T));
     csv_row("core_dense_fill", O::name, "CORE", n, n, 0, 0, 0.0, 1,
@@ -1023,7 +1023,7 @@ void run_core_case(matx_int64_t n)
 }
 
 template <typename T>
-void run_dense_scalar_case(matx_int64_t n, matx_layout_t layout)
+void run_dense_scalar_case(matx_int_t n, matx_layout_t layout)
 {
     using O = Ops<T>;
     using Dense = typename O::Dense;
@@ -1135,7 +1135,7 @@ void run_dense_scalar_case(matx_int64_t n, matx_layout_t layout)
                          "dense uniform random fill");
         };
         random_timing = measure(random_fill);
-        for (matx_int64_t i = 0; i < n * n; ++i) {
+        for (matx_int_t i = 0; i < n * n; ++i) {
             if (matrix->data[i] < -1.0 || matrix->data[i] > 1.0)
                 throw std::runtime_error("dense random fill range check failed");
         }
@@ -1188,7 +1188,7 @@ void run_dense_scalar_case(matx_int64_t n, matx_layout_t layout)
     O::dense_destroy(&alloc, matrix);
 }
 
-void run_core_unary_case(matx_int64_t n, matx_layout_t layout)
+void run_core_unary_case(matx_int_t n, matx_layout_t layout)
 {
     matx_alloc_t alloc = matx_alloc_default();
     matx_vec_d_i8_t vector_d = nullptr;
@@ -1201,14 +1201,14 @@ void run_core_unary_case(matx_int64_t n, matx_layout_t layout)
                  "create unary real matrix");
     check_status(matx_dense_z_i8_create(&alloc, &dense_z, layout, n, n, nullptr),
                  "create unary complex matrix");
-    auto dense_index = [=](matx_int64_t row, matx_int64_t col, matx_int64_t stride) {
+    auto dense_index = [=](matx_int_t row, matx_int_t col, matx_int_t stride) {
         return layout == MATX_COL_MAJOR ? row + col * stride : row * stride + col;
     };
-    for (matx_int64_t i = 0; i < n; ++i) {
+    for (matx_int_t i = 0; i < n; ++i) {
         const double real = 0.2 + 0.001 * (i % 37);
         vector_d->data[i] = real;
         vector_z->data[i] = {real, 0.05 + 0.001 * (i % 13)};
-        for (matx_int64_t j = 0; j < n; ++j) {
+        for (matx_int_t j = 0; j < n; ++j) {
             const double matrix_real = 0.2 + 0.001 * ((i + j) % 37);
             dense_d->data[dense_index(i, j, dense_d->stride)] = matrix_real;
             dense_z->data[dense_index(i, j, dense_z->stride)]
@@ -1216,7 +1216,7 @@ void run_core_unary_case(matx_int64_t n, matx_layout_t layout)
         }
     }
     const char* layout_name = layout == MATX_COL_MAJOR ? "COL_MAJOR" : "ROW_MAJOR";
-    const matx_int64_t samples[3] = {0, n / 2, n - 1};
+    const matx_int_t samples[3] = {0, n / 2, n - 1};
     const double vector_bytes = 2.0 * (double) n * sizeof(double);
     const double matrix_bytes = 2.0 * (double) n * (double) n * sizeof(double);
 
@@ -1225,7 +1225,7 @@ void run_core_unary_case(matx_int64_t n, matx_layout_t layout)
         auto invoke = [&]() { check_status(function(&alloc, vector_d, &output), operation); };
         const Timing timing = measure(invoke);
         double error = 0.0;
-        for (matx_int64_t i : samples)
+        for (matx_int_t i : samples)
             error = std::max(error, std::abs(output->data[i] - reference(vector_d->data[i])));
         if (!std::isfinite(error) || error > 1e-11)
             throw std::runtime_error(std::string(operation) + " reference check failed");
@@ -1238,7 +1238,7 @@ void run_core_unary_case(matx_int64_t n, matx_layout_t layout)
         auto invoke = [&]() { check_status(function(&alloc, vector_z, &output), operation); };
         const Timing timing = measure(invoke);
         double error = 0.0;
-        for (matx_int64_t i : samples) {
+        for (matx_int_t i : samples) {
             const auto input = vector_z->data[i * vector_z->stride];
             const auto actual = output->data[i * output->stride];
             const std::complex<double> expected = reference({input.real, input.imag});
@@ -1256,7 +1256,7 @@ void run_core_unary_case(matx_int64_t n, matx_layout_t layout)
         auto invoke = [&]() { check_status(function(&alloc, vector_z, &output), operation); };
         const Timing timing = measure(invoke);
         double error = 0.0;
-        for (matx_int64_t i : samples) {
+        for (matx_int_t i : samples) {
             const auto input = vector_z->data[i * vector_z->stride];
             error = std::max(error, std::abs(output->data[i * output->stride]
                                              - reference({input.real, input.imag})));
@@ -1272,9 +1272,9 @@ void run_core_unary_case(matx_int64_t n, matx_layout_t layout)
         auto invoke = [&]() { check_status(function(&alloc, dense_d, &output), operation); };
         const Timing timing = measure(invoke);
         double error = 0.0;
-        const matx_int64_t coords[3][2] = {{0, 0}, {n / 2, n / 2}, {n - 1, n - 1}};
+        const matx_int_t coords[3][2] = {{0, 0}, {n / 2, n / 2}, {n - 1, n - 1}};
         for (const auto& coordinate : coords) {
-            const matx_int64_t row = coordinate[0], col = coordinate[1];
+            const matx_int_t row = coordinate[0], col = coordinate[1];
             const auto input = dense_d->data[dense_index(row, col, dense_d->stride)];
             const auto actual = output->data[dense_index(row, col, output->stride)];
             error = std::max(error, std::abs(actual - reference(input)));
@@ -1290,9 +1290,9 @@ void run_core_unary_case(matx_int64_t n, matx_layout_t layout)
         auto invoke = [&]() { check_status(function(&alloc, dense_z, &output), operation); };
         const Timing timing = measure(invoke);
         double error = 0.0;
-        const matx_int64_t coords[3][2] = {{0, 0}, {n / 2, n / 2}, {n - 1, n - 1}};
+        const matx_int_t coords[3][2] = {{0, 0}, {n / 2, n / 2}, {n - 1, n - 1}};
         for (const auto& coordinate : coords) {
-            const matx_int64_t row = coordinate[0], col = coordinate[1];
+            const matx_int_t row = coordinate[0], col = coordinate[1];
             const auto input = dense_z->data[dense_index(row, col, dense_z->stride)];
             const auto actual = output->data[dense_index(row, col, output->stride)];
             const std::complex<double> expected = reference({input.real, input.imag});
@@ -1310,9 +1310,9 @@ void run_core_unary_case(matx_int64_t n, matx_layout_t layout)
         auto invoke = [&]() { check_status(function(&alloc, dense_z, &output), operation); };
         const Timing timing = measure(invoke);
         double error = 0.0;
-        const matx_int64_t coords[3][2] = {{0, 0}, {n / 2, n / 2}, {n - 1, n - 1}};
+        const matx_int_t coords[3][2] = {{0, 0}, {n / 2, n / 2}, {n - 1, n - 1}};
         for (const auto& coordinate : coords) {
-            const matx_int64_t row = coordinate[0], col = coordinate[1];
+            const matx_int_t row = coordinate[0], col = coordinate[1];
             const auto input = dense_z->data[dense_index(row, col, dense_z->stride)];
             const auto actual = output->data[dense_index(row, col, output->stride)];
             error = std::max(error, std::abs(actual - reference({input.real, input.imag})));
@@ -1374,7 +1374,7 @@ void run_core_unary_case(matx_int64_t n, matx_layout_t layout)
     matx_vec_d_i8_destroy(&alloc, vector_d);
 }
 
-void run_core_vector_api_case(matx_int64_t n)
+void run_core_vector_api_case(matx_int_t n)
 {
     matx_alloc_t alloc = matx_alloc_default();
     matx_vec_d_i8_t a = nullptr, b = nullptr, out_d = nullptr;
@@ -1383,18 +1383,18 @@ void run_core_vector_api_case(matx_int64_t n)
     check_status(matx_vec_d_i8_create(&alloc, &b, nullptr, n), "create core API real vector B");
     check_status(matx_vec_z_i8_create(&alloc, &za, nullptr, n), "create core API complex vector A");
     check_status(matx_vec_z_i8_create(&alloc, &zb, nullptr, n), "create core API complex vector B");
-    for (matx_int64_t i = 0; i < n; ++i) {
+    for (matx_int_t i = 0; i < n; ++i) {
         a->data[i] = 1.0 + 0.001 * i;
         b->data[i] = 2.0 + 0.001 * i;
         za->data[i] = {a->data[i], 0.25};
         zb->data[i] = {b->data[i], -0.5};
     }
-    const matx_int64_t samples[3] = {0, n / 2, n - 1};
+    const matx_int_t samples[3] = {0, n / 2, n - 1};
     auto run_d_binary = [&](const char* operation, auto function, auto reference) {
         auto invoke = [&]() { check_status(function(&alloc, a, b, &out_d), operation); };
         const Timing timing = measure(invoke);
         double error = 0.0;
-        for (matx_int64_t i : samples)
+        for (matx_int_t i : samples)
             error = std::max(error, std::abs(out_d->data[i] - reference(a->data[i], b->data[i])));
         if (!std::isfinite(error) || error > 1e-11)
             throw std::runtime_error(std::string(operation) + " reference check failed");
@@ -1407,7 +1407,7 @@ void run_core_vector_api_case(matx_int64_t n)
         auto invoke = [&]() { check_status(function(&alloc, za, zb, &out_z), operation); };
         const Timing timing = measure(invoke);
         double error = 0.0;
-        for (matx_int64_t i : samples) {
+        for (matx_int_t i : samples) {
             const auto actual = out_z->data[i * out_z->stride];
             const auto expected = reference(za->data[i * za->stride], zb->data[i * zb->stride]);
             error = std::max(error, std::hypot(actual.real - expected.real,
@@ -1444,7 +1444,7 @@ void run_core_vector_api_case(matx_int64_t n)
 
     std::vector<double> original_d((size_t) n);
     std::vector<matx_complex_d_t> original_z((size_t) n);
-    for (matx_int64_t i = 0; i < n; ++i) {
+    for (matx_int_t i = 0; i < n; ++i) {
         original_d[(size_t) i] = a->data[i];
         original_z[(size_t) i] = za->data[i];
     }
@@ -1483,12 +1483,12 @@ void run_core_vector_api_case(matx_int64_t n)
                      "vector normal random fill");
     };
     const Timing random_uniform_timing = measure(random_uniform);
-    for (matx_int64_t i = 0; i < n; ++i) {
+    for (matx_int_t i = 0; i < n; ++i) {
         if (a->data[i] < -1.0 || a->data[i] > 1.0)
             throw std::runtime_error("vector uniform random range check failed");
     }
     const Timing random_normal_timing = measure(random_normal);
-    for (matx_int64_t i = 0; i < n; ++i) {
+    for (matx_int_t i = 0; i < n; ++i) {
         if (!std::isfinite(a->data[i]))
             throw std::runtime_error("vector normal random finite check failed");
     }
@@ -1515,7 +1515,7 @@ void run_core_vector_api_case(matx_int64_t n)
     auto cumsum = [&]() { check_status(matx_vec_d_i8_cumsum(&alloc, a, &out_d), "vector cumsum"); };
     const Timing cumsum_timing = measure(cumsum);
     double expected_sum = 0.0;
-    for (matx_int64_t i = 0; i < n; ++i) expected_sum += a->data[i];
+    for (matx_int_t i = 0; i < n; ++i) expected_sum += a->data[i];
     if (std::abs(out_d->data[n - 1] - expected_sum) > 1e-10)
         throw std::runtime_error("vector cumsum reference check failed");
     csv_row("core_vec_cumsum_f64", "f64", "CORE", n, 1, 0, 0, 0.0, 1,
@@ -1537,7 +1537,7 @@ void run_core_vector_api_case(matx_int64_t n)
     matx_vec_d_i8_destroy(&alloc, a);
 }
 
-void run_core_dense_api_case(matx_int64_t n, matx_layout_t layout)
+void run_core_dense_api_case(matx_int_t n, matx_layout_t layout)
 {
     matx_alloc_t alloc = matx_alloc_default();
     matx_dense_d_i8_t a = nullptr, duplicate = nullptr, block = nullptr, diagonal_matrix = nullptr;
@@ -1549,15 +1549,15 @@ void run_core_dense_api_case(matx_int64_t n, matx_layout_t layout)
     check_status(matx_dense_z_i8_create(&alloc, &za, layout, n, n, nullptr), "create core API dense complex input");
     check_status(matx_vec_d_i8_create(&alloc, &diagonal, nullptr, n), "create core API real diagonal vector");
     check_status(matx_vec_z_i8_create(&alloc, &zdiagonal, nullptr, n), "create core API complex diagonal vector");
-    auto index = [=](matx_int64_t row, matx_int64_t col, matx_int64_t stride) {
+    auto index = [=](matx_int_t row, matx_int_t col, matx_int_t stride) {
         return layout == MATX_COL_MAJOR ? row + col * stride : row * stride + col;
     };
     double expected_trace = 0.0;
     matx_complex_d_t expected_ztrace{0.0, 0.0};
-    for (matx_int64_t row = 0; row < n; ++row) {
+    for (matx_int_t row = 0; row < n; ++row) {
         diagonal->data[row] = 1.0 + row;
         zdiagonal->data[row] = {1.0 + row, -0.25 * row};
-        for (matx_int64_t col = 0; col < n; ++col) {
+        for (matx_int_t col = 0; col < n; ++col) {
             const double real = 1.0 + row + col * 0.01;
             a->data[index(row, col, a->stride)] = real;
             za->data[index(row, col, za->stride)] = {real, -0.5 * real};
@@ -1570,7 +1570,7 @@ void run_core_dense_api_case(matx_int64_t n, matx_layout_t layout)
     }
     const char* layout_name = layout == MATX_COL_MAJOR ? "COL_MAJOR" : "ROW_MAJOR";
     const double setup = 0.0;
-    const matx_int64_t half = std::max<matx_int64_t>(1, n / 2);
+    const matx_int_t half = std::max<matx_int_t>(1, n / 2);
     auto duplicate_d = [&]() { check_status(matx_dense_d_i8_dup(&alloc, a, &duplicate), "dense real duplicate"); };
     auto duplicate_z = [&]() { check_status(matx_dense_z_i8_dup(&alloc, za, &zduplicate), "dense complex duplicate"); };
     const Timing duplicate_d_timing = measure(duplicate_d);
@@ -1687,7 +1687,7 @@ void run_core_dense_api_case(matx_int64_t n, matx_layout_t layout)
     matx_dense_d_i8_destroy(&alloc, a);
 }
 
-void run_core_lifecycle_api_case(matx_int64_t n)
+void run_core_lifecycle_api_case(matx_int_t n)
 {
     matx_alloc_t alloc = matx_alloc_default();
     matx_vec_d_i8_t vd = nullptr, vd_dup = nullptr, vd_wrap = nullptr;
@@ -1700,8 +1700,8 @@ void run_core_lifecycle_api_case(matx_int64_t n)
     check_status(matx_vec_z_i8_create(&alloc, &vz, nullptr, n), "create duplicate complex vector input");
     check_status(matx_dense_d_i8_create(&alloc, &md, MATX_COL_MAJOR, n, n, nullptr), "create duplicate real dense input");
     check_status(matx_dense_z_i8_create(&alloc, &mz, MATX_COL_MAJOR, n, n, nullptr), "create duplicate complex dense input");
-    matx_int64_t rows[3] = {0, 1, 2};
-    matx_int64_t cols[3] = {0, 1, 2};
+    matx_int_t rows[3] = {0, 1, 2};
+    matx_int_t cols[3] = {0, 1, 2};
     double vals_d[3] = {1.0, 2.0, 3.0};
     matx_complex_d_t vals_z[3] = {{1.0, 0.5}, {2.0, -0.5}, {3.0, 1.0}};
     check_status(matx_coo_sparse_d_i8_create(&alloc, &sd, 3, 3, 3, rows, cols, vals_d),
@@ -1740,9 +1740,9 @@ void run_core_lifecycle_api_case(matx_int64_t n)
     csv_row("core_dense_dup", "c64", "ALLOCATOR", n, n, 0, 0, 0.0, 1,
             0.0, duplicate_mz_timing, 0.0, 0.0, 2.0 * n * n * sizeof(matx_complex_d_t));
     csv_row("core_sparse_dup", "f64", "ALLOCATOR", 3, 3, 0, 3, 1.0 / 3.0, 1,
-            0.0, duplicate_sd_timing, 0.0, 0.0, 2.0 * 3 * (2 * sizeof(matx_int64_t) + sizeof(double)));
+            0.0, duplicate_sd_timing, 0.0, 0.0, 2.0 * 3 * (2 * sizeof(matx_int_t) + sizeof(double)));
     csv_row("core_sparse_dup", "c64", "ALLOCATOR", 3, 3, 0, 3, 1.0 / 3.0, 1,
-            0.0, duplicate_sz_timing, 0.0, 0.0, 2.0 * 3 * (2 * sizeof(matx_int64_t) + sizeof(matx_complex_d_t)));
+            0.0, duplicate_sz_timing, 0.0, 0.0, 2.0 * 3 * (2 * sizeof(matx_int_t) + sizeof(matx_complex_d_t)));
 
     auto wrap_vd = [&]() {
         vd_wrap = nullptr;
@@ -1790,12 +1790,12 @@ void run_core_lifecycle_api_case(matx_int64_t n)
 
     matx_csc_d_i8_t csc_d = nullptr, csc_d_wrap = nullptr;
     matx_csc_z_i8_t csc_z = nullptr;
-    std::vector<matx_int64_t> col_ptr((size_t) n + 1, 3);
+    std::vector<matx_int_t> col_ptr((size_t) n + 1, 3);
     col_ptr[0] = 0;
     if (n > 0) col_ptr[1] = 1;
     if (n > 1) col_ptr[2] = 2;
-    for (matx_int64_t i = 3; i <= n; ++i) col_ptr[(size_t) i] = 3;
-    matx_int64_t csc_rows[3] = {0, 1, 2};
+    for (matx_int_t i = 3; i <= n; ++i) col_ptr[(size_t) i] = 3;
+    matx_int_t csc_rows[3] = {0, 1, 2};
     const double csc_values[3] = {1.0, 2.0, 3.0};
     auto create_csc_d = [&]() {
         csc_d = nullptr;
@@ -1818,9 +1818,9 @@ void run_core_lifecycle_api_case(matx_int64_t n)
     const Timing csc_z_timing = measure(create_csc_z);
     const Timing csc_wrap_timing = measure(wrap_csc_d);
     csv_row("core_csc_create_destroy", "f64", "ALLOCATOR", n, n, 0, 3, 3.0 / (n * n), 1,
-            0.0, csc_d_timing, 0.0, 0.0, 3.0 * (2 * sizeof(matx_int64_t) + sizeof(double)));
+            0.0, csc_d_timing, 0.0, 0.0, 3.0 * (2 * sizeof(matx_int_t) + sizeof(double)));
     csv_row("core_csc_create_destroy", "c64", "ALLOCATOR", n, n, 0, 3, 3.0 / (n * n), 1,
-            0.0, csc_z_timing, 0.0, 0.0, 3.0 * (2 * sizeof(matx_int64_t) + sizeof(matx_complex_d_t)));
+            0.0, csc_z_timing, 0.0, 0.0, 3.0 * (2 * sizeof(matx_int_t) + sizeof(matx_complex_d_t)));
     csv_row("core_csc_wrap_destroy", "f64", "ALLOCATOR", n, n, 0, 3, 3.0 / (n * n), 1,
             0.0, csc_wrap_timing, 0.0, 0.0, 0.0);
 
@@ -1926,7 +1926,7 @@ void run_system_api_case(const std::string& log_directory)
 }
 
 template <typename T>
-void run_io_dense_case(matx_int64_t n)
+void run_io_dense_case(matx_int_t n)
 {
     using O = Ops<T>;
     using Dense = typename O::Dense;
@@ -1934,8 +1934,8 @@ void run_io_dense_case(matx_int64_t n)
     Dense matrix = nullptr;
     const auto setup_start = Clock::now();
     check_status(O::dense_create(&alloc, &matrix, n, n), "create Matrix Market dense input");
-    for (matx_int64_t row = 0; row < n; ++row) {
-        for (matx_int64_t col = 0; col < n; ++col) {
+    for (matx_int_t row = 0; row < n; ++row) {
+        for (matx_int_t col = 0; col < n; ++col) {
             matrix->data[row + col * matrix->stride]
                 = generated_value<T>((uint64_t) row + (uint64_t) col * n, 173);
         }
@@ -1956,8 +1956,8 @@ void run_io_dense_case(matx_int64_t n)
     Dense loaded = nullptr;
     check_status(O::dense_read(&alloc, &loaded, path.c_str()), "verify Matrix Market dense input");
     double max_error = 0.0;
-    for (matx_int64_t row = 0; row < n; ++row) {
-        for (matx_int64_t col = 0; col < n; ++col) {
+    for (matx_int_t row = 0; row < n; ++row) {
+        for (matx_int_t col = 0; col < n; ++col) {
             const T expected = matrix->data[row + col * matrix->stride];
             max_error = std::max(max_error,
                                  O::difference(loaded->data[row + col * loaded->stride], expected));
@@ -1975,7 +1975,7 @@ void run_io_dense_case(matx_int64_t n)
 }
 
 template <typename T>
-void run_io_vector_case(matx_int64_t n)
+void run_io_vector_case(matx_int_t n)
 {
     using O = Ops<T>;
     using Vector = typename O::Vector;
@@ -1983,7 +1983,7 @@ void run_io_vector_case(matx_int64_t n)
     Vector vector = nullptr;
     const auto setup_start = Clock::now();
     check_status(O::vector_create(&alloc, &vector, n), "create Matrix Market vector input");
-    for (matx_int64_t i = 0; i < n; ++i)
+    for (matx_int_t i = 0; i < n; ++i)
         vector->data[i * vector->stride] = generated_value<T>((uint64_t) i, 167);
     const double setup = elapsed_us(setup_start);
     const std::string path = benchmark_file_path("vector_" + std::string(O::name));
@@ -2005,7 +2005,7 @@ void run_io_vector_case(matx_int64_t n)
     if (loaded->n != n)
         throw std::runtime_error("Matrix Market vector length changed");
     double max_error = 0.0;
-    for (matx_int64_t i = 0; i < n; ++i)
+    for (matx_int_t i = 0; i < n; ++i)
         max_error = std::max(max_error,
                              O::difference(loaded->data[i * loaded->stride],
                                            vector->data[i * vector->stride]));
@@ -2022,17 +2022,17 @@ void run_io_vector_case(matx_int64_t n)
 }
 
 template <typename T>
-void run_io_sparse_case(matx_int64_t n)
+void run_io_sparse_case(matx_int_t n)
 {
     using O = Ops<T>;
     using Sparse = typename O::Sparse;
     matx_alloc_t alloc = matx_alloc_default();
-    std::vector<matx_int64_t> rows, columns;
+    std::vector<matx_int_t> rows, columns;
     std::vector<T> values;
     rows.reserve((size_t) n * 3);
     columns.reserve((size_t) n * 3);
     values.reserve((size_t) n * 3);
-    for (matx_int64_t row = 0; row < n; ++row) {
+    for (matx_int_t row = 0; row < n; ++row) {
         rows.push_back(row);
         columns.push_back(row);
         values.push_back(generated_value<T>((uint64_t) row, 181));
@@ -2047,7 +2047,7 @@ void run_io_sparse_case(matx_int64_t n)
             values.push_back(generated_value<T>((uint64_t) row, 199));
         }
     }
-    const matx_int64_t nnz = (matx_int64_t) values.size();
+    const matx_int_t nnz = (matx_int_t) values.size();
     Sparse matrix = nullptr;
     const auto setup_start = Clock::now();
     check_status(O::sparse_create(&alloc, &matrix, n, nnz,
@@ -2071,7 +2071,7 @@ void run_io_sparse_case(matx_int64_t n)
     double max_error = 0.0;
     if (loaded->nrows != n || loaded->ncols != n || loaded->nnz != nnz)
         throw std::runtime_error("sparse Matrix Market dimensions changed");
-    for (matx_int64_t i = 0; i < nnz; ++i) {
+    for (matx_int_t i = 0; i < nnz; ++i) {
         const size_t index = (size_t) i;
         if (loaded->rows[index] != rows[index] || loaded->columns[index] != columns[index])
             throw std::runtime_error("sparse Matrix Market coordinates changed");
@@ -2090,7 +2090,7 @@ void run_io_sparse_case(matx_int64_t n)
 }
 
 template <typename T>
-void run_dense_extended_case(const matx_dense_backend_t& backend, matx_int64_t n)
+void run_dense_extended_case(const matx_dense_backend_t& backend, matx_int_t n)
 {
     using O = Ops<T>;
     using Dense = typename O::Dense;
@@ -2099,7 +2099,7 @@ void run_dense_extended_case(const matx_dense_backend_t& backend, matx_int64_t n
     Dense a = nullptr, b = nullptr, c = nullptr, inverse = nullptr, exponential = nullptr;
     Dense triangular = nullptr;
     Vector tri_x = nullptr, ger_x = nullptr, ger_y = nullptr;
-    const matx_int64_t k = std::max<matx_int64_t>(2, n / 2);
+    const matx_int_t k = std::max<matx_int_t>(2, n / 2);
     auto setup_start = Clock::now();
     check_status(O::dense_create(&alloc, &a, n, n), "create extended dense A");
     check_status(O::dense_create(&alloc, &b, n, k), "create extended dense B");
@@ -2111,8 +2111,8 @@ void run_dense_extended_case(const matx_dense_backend_t& backend, matx_int64_t n
     check_status(O::vector_create(&alloc, &ger_y, n), "create GER y vector");
     if constexpr (std::is_same_v<T, double>)
         check_status(O::dense_create(&alloc, &exponential, n, n), "create dense exponential");
-    for (matx_int64_t col = 0; col < n; ++col) {
-        for (matx_int64_t row = 0; row < n; ++row) {
+    for (matx_int_t col = 0; col < n; ++col) {
+        for (matx_int_t row = 0; row < n; ++row) {
             const double perturbation
                 = seeded_value((uint64_t) row + (uint64_t) col * n, 227) * 1e-3;
             a->data[row + col * a->stride]
@@ -2127,8 +2127,8 @@ void run_dense_extended_case(const matx_dense_backend_t& backend, matx_int64_t n
                 = O::make(tri_value, row == col ? 0.0 : tri_value * 0.1);
         }
     }
-    for (matx_int64_t col = 0; col < k; ++col) {
-        for (matx_int64_t row = 0; row < n; ++row) {
+    for (matx_int_t col = 0; col < k; ++col) {
+        for (matx_int_t row = 0; row < n; ++row) {
             const uint64_t index = (uint64_t) row + (uint64_t) col * n;
             b->data[row + col * b->stride]
                 = O::make(seeded_value(index, 233) * 0.1,
@@ -2136,12 +2136,12 @@ void run_dense_extended_case(const matx_dense_backend_t& backend, matx_int64_t n
         }
     }
     std::vector<T> a_backup((size_t) n * (size_t) n);
-    for (matx_int64_t col = 0; col < n; ++col)
-        for (matx_int64_t row = 0; row < n; ++row)
+    for (matx_int_t col = 0; col < n; ++col)
+        for (matx_int_t row = 0; row < n; ++row)
             a_backup[(size_t) row + (size_t) col * n] = a->data[row + col * a->stride];
-    for (matx_int64_t row = 0; row < n; ++row)
+    for (matx_int_t row = 0; row < n; ++row)
         ger_x->data[row * ger_x->stride] = generated_value<T>((uint64_t) row, 241);
-    for (matx_int64_t col = 0; col < n; ++col)
+    for (matx_int_t col = 0; col < n; ++col)
         ger_y->data[col * ger_y->stride] = generated_value<T>((uint64_t) col, 251);
     const double setup = elapsed_us(setup_start);
 
@@ -2172,10 +2172,10 @@ void run_dense_extended_case(const matx_dense_backend_t& backend, matx_int64_t n
     };
     const Timing inverse_timing = measure(invert);
     double inverse_error = 0.0;
-    for (matx_int64_t col = 0; col < n; ++col) {
-        for (matx_int64_t row = 0; row < n; ++row) {
+    for (matx_int_t col = 0; col < n; ++col) {
+        for (matx_int_t row = 0; row < n; ++row) {
             T value = O::zero();
-            for (matx_int64_t inner = 0; inner < n; ++inner)
+            for (matx_int_t inner = 0; inner < n; ++inner)
                 value = O::add(value, O::multiply(a->data[row + inner * a->stride],
                                                   inverse->data[inner + col * inverse->stride]));
             const T expected = row == col ? O::one() : O::zero();
@@ -2186,12 +2186,12 @@ void run_dense_extended_case(const matx_dense_backend_t& backend, matx_int64_t n
         throw std::runtime_error("dense inverse reference check failed");
 
     std::vector<T> trsv_rhs((size_t) n, O::zero());
-    for (matx_int64_t row = 0; row < n; ++row)
-        for (matx_int64_t col = 0; col <= row; ++col)
+    for (matx_int_t row = 0; row < n; ++row)
+        for (matx_int_t col = 0; col <= row; ++col)
             trsv_rhs[(size_t) row] = O::add(trsv_rhs[(size_t) row],
                                              triangular->data[row + col * triangular->stride]);
     auto reset_trsv = [&]() {
-        for (matx_int64_t row = 0; row < n; ++row)
+        for (matx_int_t row = 0; row < n; ++row)
             tri_x->data[row * tri_x->stride] = trsv_rhs[(size_t) row];
     };
     auto trsv = [&]() {
@@ -2204,24 +2204,24 @@ void run_dense_extended_case(const matx_dense_backend_t& backend, matx_int64_t n
     };
     const Timing trsv_timing = measure_reinitialized(reset_trsv, trsv);
     double trsv_error = 0.0;
-    for (matx_int64_t row = 0; row < n; ++row)
+    for (matx_int_t row = 0; row < n; ++row)
         trsv_error = std::max(trsv_error,
                               O::difference(tri_x->data[row * tri_x->stride], O::one()));
     if (trsv_error > 1e-8) throw std::runtime_error("TRSV reference check failed");
 
     std::vector<T> trsm_rhs((size_t) n * (size_t) k, O::zero());
-    for (matx_int64_t col = 0; col < k; ++col) {
+    for (matx_int_t col = 0; col < k; ++col) {
         const T expected = O::make((double) (col + 1));
-        for (matx_int64_t row = 0; row < n; ++row) {
+        for (matx_int_t row = 0; row < n; ++row) {
             T value = O::zero();
-            for (matx_int64_t inner = 0; inner <= row; ++inner)
+            for (matx_int_t inner = 0; inner <= row; ++inner)
                 value = O::add(value, O::multiply(triangular->data[row + inner * triangular->stride], expected));
             trsm_rhs[(size_t) row + (size_t) col * n] = value;
         }
     }
     auto reset_trsm = [&]() {
-        for (matx_int64_t col = 0; col < k; ++col)
-            for (matx_int64_t row = 0; row < n; ++row)
+        for (matx_int_t col = 0; col < k; ++col)
+            for (matx_int_t row = 0; row < n; ++row)
                 b->data[row + col * b->stride] = trsm_rhs[(size_t) row + (size_t) col * n];
     };
     auto trsm = [&]() {
@@ -2234,16 +2234,16 @@ void run_dense_extended_case(const matx_dense_backend_t& backend, matx_int64_t n
     };
     const Timing trsm_timing = measure_reinitialized(reset_trsm, trsm);
     double trsm_error = 0.0;
-    for (matx_int64_t col = 0; col < k; ++col)
-        for (matx_int64_t row = 0; row < n; ++row)
+    for (matx_int_t col = 0; col < k; ++col)
+        for (matx_int_t row = 0; row < n; ++row)
             trsm_error = std::max(trsm_error,
                                   O::difference(b->data[row + col * b->stride],
                                                 O::make((double) (col + 1))));
     if (trsm_error > 1e-8) throw std::runtime_error("TRSM reference check failed");
 
     auto restore_a = [&]() {
-        for (matx_int64_t col = 0; col < n; ++col)
-            for (matx_int64_t row = 0; row < n; ++row)
+        for (matx_int_t col = 0; col < n; ++col)
+            for (matx_int_t row = 0; row < n; ++row)
                 a->data[row + col * a->stride] = a_backup[(size_t) row + (size_t) col * n];
     };
     auto ger = [&]() {
@@ -2255,8 +2255,8 @@ void run_dense_extended_case(const matx_dense_backend_t& backend, matx_int64_t n
     const Timing ger_timing = measure_reinitialized(restore_a, ger);
     double ger_error = 0.0;
     if constexpr (std::is_same_v<T, double>) {
-        for (matx_int64_t col = 0; col < n; ++col) {
-            for (matx_int64_t row = 0; row < n; ++row) {
+        for (matx_int_t col = 0; col < n; ++col) {
+            for (matx_int_t row = 0; row < n; ++row) {
                 const T update = O::multiply(O::make(0.5),
                                              O::multiply(ger_x->data[row * ger_x->stride],
                                                          ger_y->data[col * ger_y->stride]));
@@ -2270,8 +2270,8 @@ void run_dense_extended_case(const matx_dense_backend_t& backend, matx_int64_t n
             check_status(matx_gerc_z_i8(&backend, O::make(0.5), ger_x, ger_y, a), "GERC");
         };
         const Timing gerc_timing = measure_reinitialized(restore_a, gerc);
-        for (matx_int64_t col = 0; col < n; ++col)
-            for (matx_int64_t row = 0; row < n; ++row)
+        for (matx_int_t col = 0; col < n; ++col)
+            for (matx_int_t row = 0; row < n; ++row)
                 if (!std::isfinite(O::magnitude(a->data[row + col * a->stride]))) ger_error = 1.0;
         csv_row("dense_gerc", O::name, matx_blas_backend_name(backend.kind), n, n, 1, 0,
                 0.0, 1, setup, gerc_timing, 8.0 * n * n, ger_error,
@@ -2324,20 +2324,20 @@ void run_dense_extended_case(const matx_dense_backend_t& backend, matx_int64_t n
 }
 
 template <typename T>
-void run_sparse_utility_case(const matx_sparse_backend_t& backend, matx_int64_t n)
+void run_sparse_utility_case(const matx_sparse_backend_t& backend, matx_int_t n)
 {
     using O = Ops<T>;
     using Sparse = typename O::Sparse;
     using Dense = typename O::Dense;
     using Vector = typename O::Vector;
     matx_alloc_t alloc = matx_alloc_default();
-    const matx_int64_t nnz = n * 3 - 2;
-    std::vector<matx_int64_t> rows, columns;
+    const matx_int_t nnz = n * 3 - 2;
+    std::vector<matx_int_t> rows, columns;
     std::vector<T> values;
     rows.reserve((size_t) nnz);
     columns.reserve((size_t) nnz);
     values.reserve((size_t) nnz);
-    for (matx_int64_t row = 0; row < n; ++row) {
+    for (matx_int_t row = 0; row < n; ++row) {
         rows.push_back(row);
         columns.push_back(row);
         values.push_back(O::make(2.0 + row * 0.01, row * 0.001));
@@ -2501,14 +2501,14 @@ void run_sparse_utility_case(const matx_sparse_backend_t& backend, matx_int64_t 
     std::unordered_map<uint64_t, T> transpose_values;
     sum_values.reserve((size_t) nnz);
     transpose_values.reserve((size_t) nnz);
-    for (matx_int64_t i = 0; i < nnz; ++i) {
+    for (matx_int_t i = 0; i < nnz; ++i) {
         const size_t index = (size_t) i;
         sum_values[(uint64_t) sum->rows[index] * (uint64_t) n + (uint64_t) sum->columns[index]]
             = sum->values[index];
         transpose_values[(uint64_t) transposed->rows[index] * (uint64_t) n
                          + (uint64_t) transposed->columns[index]] = transposed->values[index];
     }
-    for (matx_int64_t i = 0; i < nnz; ++i) {
+    for (matx_int_t i = 0; i < nnz; ++i) {
         const uint64_t key = (uint64_t) rows[(size_t) i] * (uint64_t) n
                              + (uint64_t) columns[(size_t) i];
         const uint64_t transposed_key = (uint64_t) columns[(size_t) i] * (uint64_t) n
@@ -2523,13 +2523,13 @@ void run_sparse_utility_case(const matx_sparse_backend_t& backend, matx_int64_t 
             throw std::runtime_error("sparse conjugate transpose nonzero count changed");
         std::unordered_map<uint64_t, T> conjugate_values;
         conjugate_values.reserve((size_t) nnz);
-        for (matx_int64_t i = 0; i < nnz; ++i) {
+        for (matx_int_t i = 0; i < nnz; ++i) {
             const size_t index = (size_t) i;
             const uint64_t key = (uint64_t) conjugated->rows[index] * (uint64_t) n
                                  + (uint64_t) conjugated->columns[index];
             conjugate_values[key] = conjugated->values[index];
         }
-        for (matx_int64_t i = 0; i < nnz; ++i) {
+        for (matx_int_t i = 0; i < nnz; ++i) {
             const uint64_t key = (uint64_t) columns[(size_t) i] * (uint64_t) n
                                  + (uint64_t) rows[(size_t) i];
             T expected = values[(size_t) i];
@@ -2546,7 +2546,7 @@ void run_sparse_utility_case(const matx_sparse_backend_t& backend, matx_int64_t 
     if (max_error > 1e-12) throw std::runtime_error("sparse addition reference check failed");
 
     const double density = (double) nnz / ((double) n * (double) n);
-    const double sparse_bytes = (double) nnz * (2 * sizeof(matx_int64_t) + sizeof(T));
+    const double sparse_bytes = (double) nnz * (2 * sizeof(matx_int_t) + sizeof(T));
     const char* backend_name = matx_sparse_backend_name(backend.kind);
     csv_row("sparse_transpose", O::name, backend_name, n, n, 0, nnz, density, 1,
             setup, transpose_timing, 0.0, 0.0, sparse_bytes);
@@ -2592,24 +2592,24 @@ void run_sparse_utility_case(const matx_sparse_backend_t& backend, matx_int64_t 
 }
 
 template <typename T>
-void run_coo_to_csc_case(matx_int64_t n, matx_int64_t nnz, bool sorted)
+void run_coo_to_csc_case(matx_int_t n, matx_int_t nnz, bool sorted)
 {
     using O = Ops<T>;
     using Sparse = typename O::Sparse;
     matx_alloc_t alloc = matx_alloc_default();
-    std::vector<std::pair<matx_int64_t, matx_int64_t>> coordinates((size_t) nnz);
-    std::vector<matx_int64_t> rows((size_t) nnz), columns((size_t) nnz);
-    std::vector<matx_int64_t> column_counts((size_t) n, 0);
+    std::vector<std::pair<matx_int_t, matx_int_t>> coordinates((size_t) nnz);
+    std::vector<matx_int_t> rows((size_t) nnz), columns((size_t) nnz);
+    std::vector<matx_int_t> column_counts((size_t) n, 0);
     std::vector<T> values((size_t) nnz, O::make(1.0, 0.0));
 
     uint64_t state = 0x9e3779b97f4a7c15ULL ^ (uint64_t) n ^ (uint64_t) nnz;
-    for (matx_int64_t i = 0; i < nnz; ++i) {
+    for (matx_int_t i = 0; i < nnz; ++i) {
         state ^= state << 7;
         state ^= state >> 9;
-        const matx_int64_t col = (matx_int64_t) (state % (uint64_t) n);
+        const matx_int_t col = (matx_int_t) (state % (uint64_t) n);
         state ^= state << 8;
         state ^= state >> 11;
-        const matx_int64_t row = (matx_int64_t) (state % (uint64_t) n);
+        const matx_int_t row = (matx_int_t) (state % (uint64_t) n);
         coordinates[(size_t) i] = {col, row};
         ++column_counts[(size_t) col];
     }
@@ -2620,7 +2620,7 @@ void run_coo_to_csc_case(matx_int64_t n, matx_int64_t nnz, bool sorted)
                                                        : left.second < right.second;
                   });
     }
-    for (matx_int64_t i = 0; i < nnz; ++i) {
+    for (matx_int_t i = 0; i < nnz; ++i) {
         columns[(size_t) i] = coordinates[(size_t) i].first;
         rows[(size_t) i] = coordinates[(size_t) i].second;
     }
@@ -2643,18 +2643,18 @@ void run_coo_to_csc_case(matx_int64_t n, matx_int64_t nnz, bool sorted)
     if (!csc || csc->nnz <= 0 || csc->nnz > nnz) {
         throw std::runtime_error("COO to CSC returned an invalid nonzero count");
     }
-    for (matx_int64_t col = 0; col < n; ++col) {
+    for (matx_int_t col = 0; col < n; ++col) {
         if (csc->col_ptr[col] > csc->col_ptr[col + 1])
             throw std::runtime_error("COO to CSC returned invalid column pointers");
-        for (matx_int64_t p = csc->col_ptr[col]; p < csc->col_ptr[col + 1]; ++p) {
+        for (matx_int_t p = csc->col_ptr[col]; p < csc->col_ptr[col + 1]; ++p) {
             if (csc->row_ind[p] < 0 || csc->row_ind[p] >= n
                 || (p > csc->col_ptr[col] && csc->row_ind[p - 1] >= csc->row_ind[p])) {
                 throw std::runtime_error("COO to CSC row indices are not strictly sorted");
             }
         }
     }
-    for (matx_int64_t i = 0; i < nnz; ++i) {
-        const matx_int64_t dst = csc->coo_csc_index_map[i];
+    for (matx_int_t i = 0; i < nnz; ++i) {
+        const matx_int_t dst = csc->coo_csc_index_map[i];
         if (dst < csc->col_ptr[columns[(size_t) i]]
             || dst >= csc->col_ptr[columns[(size_t) i] + 1]
             || csc->row_ind[dst] != rows[(size_t) i]) {
@@ -2664,12 +2664,12 @@ void run_coo_to_csc_case(matx_int64_t n, matx_int64_t nnz, bool sorted)
 
     const double density = (double) nnz / ((double) n * (double) n);
     const double input_and_output_bytes
-        = 2.0 * (double) nnz * (2 * sizeof(matx_int64_t) + sizeof(T))
-          + (double) (n + 1) * sizeof(matx_int64_t);
-    const matx_int64_t max_column_count
+        = 2.0 * (double) nnz * (2 * sizeof(matx_int_t) + sizeof(T))
+          + (double) (n + 1) * sizeof(matx_int_t);
+    const matx_int_t max_column_count
         = *std::max_element(column_counts.begin(), column_counts.end());
     const size_t scratch_entry_bytes
-        = max_column_count >= 256 ? sizeof(matx_int64_t) : 2 * sizeof(matx_int64_t);
+        = max_column_count >= 256 ? sizeof(matx_int_t) : 2 * sizeof(matx_int_t);
     const double scratch_bytes
         = sorted ? 0.0 : (double) nnz * scratch_entry_bytes;
     const char* operation = sorted ? "sparse_coo_to_csc_sorted" : "sparse_coo_to_csc_unsorted";
@@ -2683,20 +2683,20 @@ void run_coo_to_csc_case(matx_int64_t n, matx_int64_t nnz, bool sorted)
     O::sparse_destroy(&alloc, matrix);
 }
 
-void run_coo_to_csr_case(matx_int64_t n, matx_int64_t nnz)
+void run_coo_to_csr_case(matx_int_t n, matx_int_t nnz)
 {
     matx_alloc_t alloc = matx_alloc_default();
-    std::vector<matx_int64_t> rows((size_t) nnz), columns((size_t) nnz);
+    std::vector<matx_int_t> rows((size_t) nnz), columns((size_t) nnz);
     std::vector<matx_double> values((size_t) nnz, 1.0);
     uint64_t state = 0xd1b54a32d192ed03ULL ^ (uint64_t) n ^ (uint64_t) nnz;
     const auto setup_start = Clock::now();
-    for (matx_int64_t i = 0; i < nnz; ++i) {
+    for (matx_int_t i = 0; i < nnz; ++i) {
         state ^= state << 7;
         state ^= state >> 9;
-        rows[(size_t) i] = (matx_int64_t) (state % (uint64_t) n);
+        rows[(size_t) i] = (matx_int_t) (state % (uint64_t) n);
         state ^= state << 8;
         state ^= state >> 11;
-        columns[(size_t) i] = (matx_int64_t) (state % (uint64_t) n);
+        columns[(size_t) i] = (matx_int_t) (state % (uint64_t) n);
     }
     const double setup = elapsed_us(setup_start);
 
@@ -2720,12 +2720,12 @@ void run_coo_to_csr_case(matx_int64_t n, matx_int64_t nnz)
         || csr.row_ptr[0] != 0 || csr.row_ptr[n] != csr.nnz) {
         throw std::runtime_error("COO to CSR returned invalid dimensions or pointers");
     }
-    matx_int64_t found = 0;
+    matx_int_t found = 0;
     double output_sum = 0.0;
-    for (matx_int64_t row = 0; row < n; ++row) {
+    for (matx_int_t row = 0; row < n; ++row) {
         if (csr.row_ptr[row] > csr.row_ptr[row + 1])
             throw std::runtime_error("COO to CSR returned decreasing row pointers");
-        for (matx_int64_t p = csr.row_ptr[row]; p < csr.row_ptr[row + 1]; ++p) {
+        for (matx_int_t p = csr.row_ptr[row]; p < csr.row_ptr[row + 1]; ++p) {
             if (csr.col_ind[p] < 0 || csr.col_ind[p] >= n
                 || (p > csr.row_ptr[row] && csr.col_ind[p - 1] >= csr.col_ind[p])) {
                 throw std::runtime_error("COO to CSR columns are not strictly sorted");
@@ -2733,11 +2733,11 @@ void run_coo_to_csr_case(matx_int64_t n, matx_int64_t nnz)
             output_sum += csr.val[p];
         }
     }
-    for (matx_int64_t i = 0; i < nnz; ++i) {
-        const matx_int64_t row = rows[(size_t) i];
-        const matx_int64_t col = columns[(size_t) i];
-        const matx_int64_t* begin = csr.col_ind + csr.row_ptr[row];
-        const matx_int64_t* end = csr.col_ind + csr.row_ptr[row + 1];
+    for (matx_int_t i = 0; i < nnz; ++i) {
+        const matx_int_t row = rows[(size_t) i];
+        const matx_int_t col = columns[(size_t) i];
+        const matx_int_t* begin = csr.col_ind + csr.row_ptr[row];
+        const matx_int_t* end = csr.col_ind + csr.row_ptr[row + 1];
         if (std::binary_search(begin, end, col)) ++found;
     }
     if (found != nnz || std::abs(output_sum - (double) nnz) > 1e-9 * nnz) {
@@ -2746,8 +2746,8 @@ void run_coo_to_csr_case(matx_int64_t n, matx_int64_t nnz)
 
     const double density = (double) nnz / ((double) n * (double) n);
     const double bytes_moved
-        = (double) nnz * (3 * sizeof(matx_int64_t) + 2 * sizeof(matx_double))
-          + (double) (n + 1) * sizeof(matx_int64_t);
+        = (double) nnz * (3 * sizeof(matx_int_t) + 2 * sizeof(matx_double))
+          + (double) (n + 1) * sizeof(matx_int_t);
     csv_row("sparse_coo_to_csr", "f64", "CSR", n, n, 0, nnz, density, 1,
             setup, timing, 0.0, std::abs(output_sum - (double) nnz), bytes_moved);
     std::cerr << "COO-to-CSR temporary_bytes: n=" << n << ", nnz=" << nnz
@@ -2776,19 +2776,19 @@ void run_coo_to_csr_suite()
 }
 
 template <typename T>
-void run_sparse_product_case(const matx_sparse_backend_t& backend, matx_int64_t n)
+void run_sparse_product_case(const matx_sparse_backend_t& backend, matx_int_t n)
 {
     using O = Ops<T>;
     using Sparse = typename O::Sparse;
     using Dense = typename O::Dense;
     matx_alloc_t alloc = matx_alloc_default();
-    std::vector<matx_int64_t> rows, columns;
+    std::vector<matx_int_t> rows, columns;
     std::vector<T> values;
     std::vector<T> reference((size_t) n * (size_t) n, O::zero());
     rows.reserve((size_t) n * 3);
     columns.reserve((size_t) n * 3);
     values.reserve((size_t) n * 3);
-    for (matx_int64_t row = 0; row < n; ++row) {
+    for (matx_int_t row = 0; row < n; ++row) {
         const T diagonal = O::make(2.0 + row * 0.01, row * 0.001);
         rows.push_back(row);
         columns.push_back(row);
@@ -2809,7 +2809,7 @@ void run_sparse_product_case(const matx_sparse_backend_t& backend, matx_int64_t 
             reference[(size_t) row * (size_t) n + (size_t) (row + 1)] = upper;
         }
     }
-    const matx_int64_t nnz = (matx_int64_t) values.size();
+    const matx_int_t nnz = (matx_int_t) values.size();
     Sparse a = nullptr;
     Dense c = nullptr;
     const auto setup_start = Clock::now();
@@ -2829,12 +2829,12 @@ void run_sparse_product_case(const matx_sparse_backend_t& backend, matx_int64_t 
     };
     const Timing timing = measure(product);
     double max_error = 0.0;
-    for (matx_int64_t row = 0; row < n; ++row) {
-        for (matx_int64_t col = 0; col < n; ++col) {
+    for (matx_int_t row = 0; row < n; ++row) {
+        for (matx_int_t col = 0; col < n; ++col) {
             T expected = O::zero();
-            const matx_int64_t begin = std::max<matx_int64_t>(0, std::max(row - 1, col - 1));
-            const matx_int64_t end = std::min<matx_int64_t>(n - 1, std::min(row + 1, col + 1));
-            for (matx_int64_t inner = begin; inner <= end; ++inner)
+            const matx_int_t begin = std::max<matx_int_t>(0, std::max(row - 1, col - 1));
+            const matx_int_t end = std::min<matx_int_t>(n - 1, std::min(row + 1, col + 1));
+            for (matx_int_t inner = begin; inner <= end; ++inner)
                 expected = O::add(expected,
                     O::multiply(reference[(size_t) row * (size_t) n + (size_t) inner],
                                 reference[(size_t) inner * (size_t) n + (size_t) col]));
@@ -2846,7 +2846,7 @@ void run_sparse_product_case(const matx_sparse_backend_t& backend, matx_int64_t 
         throw std::runtime_error("sparse-sparse product reference check failed");
 
     const double density = (double) nnz / ((double) n * (double) n);
-    const double sparse_bytes = (double) nnz * (2 * sizeof(matx_int64_t) + sizeof(T));
+    const double sparse_bytes = (double) nnz * (2 * sizeof(matx_int_t) + sizeof(T));
     csv_row("sparse_sparse_product_dense", O::name,
             matx_sparse_backend_name(backend.kind), n, n, n, nnz, density, 1,
             setup, timing, 10.0 * n, max_error,
@@ -2856,19 +2856,19 @@ void run_sparse_product_case(const matx_sparse_backend_t& backend, matx_int64_t 
 }
 
 void run_sparse_cholesky_case(const matx_sparse_linsolve_t& solver,
-                              matx_int64_t n,
+                              matx_int_t n,
                               bool solve_only = false)
 {
     matx_alloc_t alloc = matx_alloc_default();
-    const matx_int64_t nnz = n * 3 - 2;
-    std::vector<matx_int64_t> rows, columns;
+    const matx_int_t nnz = n * 3 - 2;
+    std::vector<matx_int_t> rows, columns;
     std::vector<double> values;
     std::vector<double> rhs((size_t) n, 2.0);
     std::vector<double> solution((size_t) n, 0.0);
     rows.reserve((size_t) nnz);
     columns.reserve((size_t) nnz);
     values.reserve((size_t) nnz);
-    for (matx_int64_t row = 0; row < n; ++row) {
+    for (matx_int_t row = 0; row < n; ++row) {
         rows.push_back(row);
         columns.push_back(row);
         values.push_back(4.0);
@@ -2924,11 +2924,11 @@ void run_sparse_cholesky_case(const matx_sparse_linsolve_t& solver,
     }
     auto residual = [&]() {
         std::vector<double> product((size_t) n, 0.0);
-        for (matx_int64_t k = 0; k < nnz; ++k)
+        for (matx_int_t k = 0; k < nnz; ++k)
             product[(size_t) rows[(size_t) k]]
                 += values[(size_t) k] * solution[(size_t) columns[(size_t) k]];
         double max_residual = 0.0;
-        for (matx_int64_t row = 0; row < n; ++row)
+        for (matx_int_t row = 0; row < n; ++row)
             max_residual = std::max(max_residual,
                                     std::abs(product[(size_t) row] - rhs[(size_t) row]));
         return max_residual / (1.0 + *std::max_element(rhs.begin(), rhs.end()));
@@ -2938,7 +2938,7 @@ void run_sparse_cholesky_case(const matx_sparse_linsolve_t& solver,
         throw std::runtime_error("sparse Cholesky solve residual check failed");
 
     const double density = (double) nnz / ((double) n * (double) n);
-    const double bytes = (double) nnz * (2 * sizeof(matx_int64_t) + sizeof(double));
+    const double bytes = (double) nnz * (2 * sizeof(matx_int_t) + sizeof(double));
     const char* backend = matx_sparse_linsolve_backend_name(solver.kind);
     if (!solve_only)
         csv_row("sparse_chol_factor", "f64", backend, n, n, 1, nnz, density, 1,
@@ -2954,7 +2954,7 @@ void run_sparse_cholesky_case(const matx_sparse_linsolve_t& solver,
 }
 
 template <typename T>
-void run_dense_cholesky_solve_case(const matx_dense_linsolve_t& solver, matx_int64_t n)
+void run_dense_cholesky_solve_case(const matx_dense_linsolve_t& solver, matx_int_t n)
 {
     using O = Ops<T>;
     using Dense = typename O::Dense;
@@ -2967,20 +2967,20 @@ void run_dense_cholesky_solve_case(const matx_dense_linsolve_t& solver, matx_int
     check_status(O::dense_create(&alloc, &matrix, n, n), "create dense Cholesky matrix");
     check_status(O::vector_create(&alloc, &rhs, n), "create dense Cholesky RHS");
     check_status(O::vector_create(&alloc, &solution, n), "create dense Cholesky solution");
-    for (matx_int64_t col = 0; col < n; ++col) {
-        for (matx_int64_t row = 0; row < n; ++row) {
+    for (matx_int_t col = 0; col < n; ++col) {
+        for (matx_int_t row = 0; row < n; ++row) {
             if (row == col) {
                 matrix->data[row + col * matrix->stride] = O::make(4.0, 0.0);
             } else {
-                const matx_int64_t low = std::min(row, col);
-                const matx_int64_t high = std::max(row, col);
+                const matx_int_t low = std::min(row, col);
+                const matx_int_t high = std::max(row, col);
                 const double real = seeded_value((uint64_t) low + (uint64_t) high * n, 337) * 0.001;
                 const double imag = row < col ? 0.0002 : -0.0002;
                 matrix->data[row + col * matrix->stride] = O::make(real, imag);
             }
         }
     }
-    for (matx_int64_t row = 0; row < n; ++row)
+    for (matx_int_t row = 0; row < n; ++row)
         rhs->data[row * rhs->stride] = generated_value<T>((uint64_t) row, 347);
     const double setup = elapsed_us(setup_start);
 
@@ -3003,9 +3003,9 @@ void run_dense_cholesky_solve_case(const matx_dense_linsolve_t& solver, matx_int
 
     double max_rhs = 0.0;
     double max_residual = 0.0;
-    for (matx_int64_t row = 0; row < n; ++row) {
+    for (matx_int_t row = 0; row < n; ++row) {
         T product = O::zero();
-        for (matx_int64_t col = 0; col < n; ++col)
+        for (matx_int_t col = 0; col < n; ++col)
             product = O::add(product,
                              O::multiply(matrix->data[row + col * matrix->stride],
                                          solution->data[col * solution->stride]));
@@ -3029,7 +3029,7 @@ void run_dense_cholesky_solve_case(const matx_dense_linsolve_t& solver, matx_int
 template <typename T>
 void run_dense_cholesky_solve_suite(const matx_dense_linsolve_t& solver)
 {
-    for (matx_int64_t size : {1, 16, 31, 32, 33, 64, 99, 100, 512, 1999, 2000})
+    for (matx_int_t size : {1, 16, 31, 32, 33, 64, 99, 100, 512, 1999, 2000})
         run_dense_cholesky_solve_case<T>(solver, size);
 }
 
@@ -3042,24 +3042,24 @@ void run_sparse_cholesky_suite(const matx_sparse_linsolve_t& solver,
         std::cerr << "Sparse Cholesky benchmark skipped: selected SuiteSparse solver has no Cholesky backend\n";
         return;
     }
-    const std::vector<matx_int64_t> sizes
-        = solve_only ? std::vector<matx_int64_t>{1, 16, 64, 99, 100, 512, 1999, 2000,
+    const std::vector<matx_int_t> sizes
+        = solve_only ? std::vector<matx_int_t>{1, 16, 64, 99, 100, 512, 1999, 2000,
                                                  16384, 100000}
-                     : quick ? std::vector<matx_int64_t>{16, 64}
-                             : full ? std::vector<matx_int64_t>{128, 512, 2048}
-                                    : std::vector<matx_int64_t>{128, 512};
-    for (matx_int64_t size : sizes)
+                     : quick ? std::vector<matx_int_t>{16, 64}
+                             : full ? std::vector<matx_int_t>{128, 512, 2048}
+                                    : std::vector<matx_int_t>{128, 512};
+    for (matx_int_t size : sizes)
         run_sparse_cholesky_case(solver, size, solve_only);
 }
 
 template <typename T>
-void run_dense_solve_extended_case(const matx_dense_linsolve_t& solver, matx_int64_t n)
+void run_dense_solve_extended_case(const matx_dense_linsolve_t& solver, matx_int_t n)
 {
     using O = Ops<T>;
     using Dense = typename O::Dense;
     using Vector = typename O::Vector;
     using Factor = typename O::Factor;
-    const matx_int64_t m = n * 2;
+    const matx_int_t m = n * 2;
     matx_alloc_t alloc = matx_alloc_default();
     Dense square = nullptr, rectangular = nullptr, q = nullptr, r = nullptr;
     Vector rhs = nullptr, solution = nullptr, square_rhs = nullptr;
@@ -3078,10 +3078,10 @@ void run_dense_solve_extended_case(const matx_dense_linsolve_t& solver, matx_int
     check_status(matx_vec_z_i8_create(&alloc, &general_eigenvalues, nullptr, n),
                  "create general eigenvalue output");
 
-    for (matx_int64_t col = 0; col < n; ++col) {
-        for (matx_int64_t row = 0; row < n; ++row) {
-            const matx_int64_t low = std::min(row, col);
-            const matx_int64_t high = std::max(row, col);
+    for (matx_int_t col = 0; col < n; ++col) {
+        for (matx_int_t row = 0; row < n; ++row) {
+            const matx_int_t low = std::min(row, col);
+            const matx_int_t high = std::max(row, col);
             const uint64_t index = (uint64_t) low + (uint64_t) high * n;
             const double real = row == col ? 4.0 + seeded_value(index, 281) * 0.01
                                            : seeded_value(index, 283) * 0.01;
@@ -3091,13 +3091,13 @@ void run_dense_solve_extended_case(const matx_dense_linsolve_t& solver, matx_int
         }
     }
     std::vector<T> square_backup((size_t) n * (size_t) n);
-    for (matx_int64_t col = 0; col < n; ++col)
-        for (matx_int64_t row = 0; row < n; ++row)
+    for (matx_int_t col = 0; col < n; ++col)
+        for (matx_int_t row = 0; row < n; ++row)
             square_backup[(size_t) row + (size_t) col * n]
                 = square->data[row + col * square->stride];
 
-    for (matx_int64_t col = 0; col < n; ++col) {
-        for (matx_int64_t row = 0; row < m; ++row) {
+    for (matx_int_t col = 0; col < n; ++col) {
+        for (matx_int_t row = 0; row < m; ++row) {
             const uint64_t index = (uint64_t) row + (uint64_t) col * m;
             const double real = (row == col ? 1.5 : 0.0) + seeded_value(index, 307) * 0.002;
             const double imag = seeded_value(index, 311) * 0.001;
@@ -3105,34 +3105,34 @@ void run_dense_solve_extended_case(const matx_dense_linsolve_t& solver, matx_int
         }
     }
     std::vector<T> rectangular_backup((size_t) m * (size_t) n);
-    for (matx_int64_t col = 0; col < n; ++col)
-        for (matx_int64_t row = 0; row < m; ++row)
+    for (matx_int_t col = 0; col < n; ++col)
+        for (matx_int_t row = 0; row < m; ++row)
             rectangular_backup[(size_t) row + (size_t) col * m]
                 = rectangular->data[row + col * rectangular->stride];
 
-    for (matx_int64_t row = 0; row < n; ++row) {
+    for (matx_int_t row = 0; row < n; ++row) {
         T value = O::zero();
-        for (matx_int64_t col = 0; col < n; ++col)
+        for (matx_int_t col = 0; col < n; ++col)
             value = O::add(value, square->data[row + col * square->stride]);
         square_rhs->data[row * square_rhs->stride] = value;
         solution->data[row * solution->stride] = O::zero();
     }
-    for (matx_int64_t row = 0; row < m; ++row) {
+    for (matx_int_t row = 0; row < m; ++row) {
         T value = O::zero();
-        for (matx_int64_t col = 0; col < n; ++col)
+        for (matx_int_t col = 0; col < n; ++col)
             value = O::add(value, rectangular->data[row + col * rectangular->stride]);
         rhs->data[row * rhs->stride] = value;
     }
     const double setup = elapsed_us(setup_start);
     auto restore_square = [&]() {
-        for (matx_int64_t col = 0; col < n; ++col)
-            for (matx_int64_t row = 0; row < n; ++row)
+        for (matx_int_t col = 0; col < n; ++col)
+            for (matx_int_t row = 0; row < n; ++row)
                 square->data[row + col * square->stride]
                     = square_backup[(size_t) row + (size_t) col * n];
     };
     auto restore_rectangular = [&]() {
-        for (matx_int64_t col = 0; col < n; ++col)
-            for (matx_int64_t row = 0; row < m; ++row)
+        for (matx_int_t col = 0; col < n; ++col)
+            for (matx_int_t row = 0; row < m; ++row)
                 rectangular->data[row + col * rectangular->stride]
                     = rectangular_backup[(size_t) row + (size_t) col * m];
     };
@@ -3167,9 +3167,9 @@ void run_dense_solve_extended_case(const matx_dense_linsolve_t& solver, matx_int
     };
     const Timing chol_solve_timing = measure(chol_solve);
     double solve_error = 0.0;
-    for (matx_int64_t row = 0; row < n; ++row) {
+    for (matx_int_t row = 0; row < n; ++row) {
         T product = O::zero();
-        for (matx_int64_t col = 0; col < n; ++col)
+        for (matx_int_t col = 0; col < n; ++col)
             product = O::add(product,
                              O::multiply(square->data[row + col * square->stride],
                                          solution->data[col * solution->stride]));
@@ -3189,9 +3189,9 @@ void run_dense_solve_extended_case(const matx_dense_linsolve_t& solver, matx_int
         const Timing oneshot_timing = measure_reinitialized(restore_square, chol_oneshot);
         restore_square();
         double oneshot_error = 0.0;
-        for (matx_int64_t row = 0; row < n; ++row) {
+        for (matx_int_t row = 0; row < n; ++row) {
             double product = 0.0;
-            for (matx_int64_t col = 0; col < n; ++col)
+            for (matx_int_t col = 0; col < n; ++col)
                 product += square->data[row + col * square->stride]
                            * solution->data[col * solution->stride];
             oneshot_error = std::max(oneshot_error,
@@ -3215,9 +3215,9 @@ void run_dense_solve_extended_case(const matx_dense_linsolve_t& solver, matx_int
     };
     const Timing gels_timing = measure_reinitialized(restore_rectangular, gels);
     double gels_error = 0.0;
-    for (matx_int64_t row = 0; row < m; ++row) {
+    for (matx_int_t row = 0; row < m; ++row) {
         T product = O::zero();
-        for (matx_int64_t col = 0; col < n; ++col)
+        for (matx_int_t col = 0; col < n; ++col)
             product = O::add(product,
                              O::multiply(rectangular_backup[(size_t) row + (size_t) col * m],
                                          solution->data[col * solution->stride]));
@@ -3253,7 +3253,7 @@ void run_dense_solve_extended_case(const matx_dense_linsolve_t& solver, matx_int
     };
     const Timing syev_timing = measure_reinitialized(restore_square, syev);
     double eigen_error = 0.0;
-    for (matx_int64_t i = 0; i < n; ++i)
+    for (matx_int_t i = 0; i < n; ++i)
         if (!std::isfinite(eigenvalues->data[i * eigenvalues->stride])) eigen_error = 1.0;
     if (eigen_error != 0.0) throw std::runtime_error("eigenvalue output check failed");
 
@@ -3267,7 +3267,7 @@ void run_dense_solve_extended_case(const matx_dense_linsolve_t& solver, matx_int
     };
     const Timing svd_timing = measure_reinitialized(restore_rectangular, svd);
     double svd_error = 0.0;
-    for (matx_int64_t i = 0; i < n; ++i) {
+    for (matx_int_t i = 0; i < n; ++i) {
         const double value = singular_values->data[i * singular_values->stride];
         if (!std::isfinite(value) || (i > 0 && value > singular_values->data[(i - 1) * singular_values->stride]))
             svd_error = 1.0;
@@ -3283,7 +3283,7 @@ void run_dense_solve_extended_case(const matx_dense_linsolve_t& solver, matx_int
                          "complex general eigenvalue solve");
     };
     const Timing geev_timing = measure_reinitialized(restore_square, geev);
-    for (matx_int64_t i = 0; i < n; ++i)
+    for (matx_int_t i = 0; i < n; ++i)
         if (!std::isfinite(general_eigenvalues->data[i * general_eigenvalues->stride].real)
             || !std::isfinite(general_eigenvalues->data[i * general_eigenvalues->stride].imag))
             throw std::runtime_error("general eigenvalue output check failed");
@@ -3347,28 +3347,28 @@ void run_dense_solve_extended_suite(const matx_dense_linsolve_t& solver,
                                     bool full,
                                     bool quick)
 {
-    const std::vector<matx_int64_t> sizes
-        = quick ? std::vector<matx_int64_t>{4, 8}
-                : full ? std::vector<matx_int64_t>{32, 64, 128}
-                       : std::vector<matx_int64_t>{32, 64};
-    for (matx_int64_t size : sizes) run_dense_solve_extended_case<T>(solver, size);
+    const std::vector<matx_int_t> sizes
+        = quick ? std::vector<matx_int_t>{4, 8}
+                : full ? std::vector<matx_int_t>{32, 64, 128}
+                       : std::vector<matx_int_t>{32, 64};
+    for (matx_int_t size : sizes) run_dense_solve_extended_case<T>(solver, size);
 }
 
 template <typename T>
 void run_core_suite(bool full, bool quick)
 {
-    std::vector<matx_int64_t> sizes
-        = quick ? std::vector<matx_int64_t>{16, 64}
-                : std::vector<matx_int64_t>{16, 128, 512};
+    std::vector<matx_int_t> sizes
+        = quick ? std::vector<matx_int_t>{16, 64}
+                : std::vector<matx_int_t>{16, 128, 512};
     if (full) sizes.push_back(1024);
-    for (matx_int64_t size : sizes) {
+    for (matx_int_t size : sizes) {
         run_core_case<T>(size);
     }
 
-    std::vector<matx_int64_t> scalar_sizes
-        = quick ? std::vector<matx_int64_t>{64}
-                : std::vector<matx_int64_t>{64, 512, 2048};
-    for (matx_int64_t size : scalar_sizes) {
+    std::vector<matx_int_t> scalar_sizes
+        = quick ? std::vector<matx_int_t>{64}
+                : std::vector<matx_int_t>{64, 512, 2048};
+    for (matx_int_t size : scalar_sizes) {
         run_dense_scalar_case<T>(size, MATX_COL_MAJOR);
         run_dense_scalar_case<T>(size, MATX_ROW_MAJOR);
     }
@@ -3377,54 +3377,54 @@ void run_core_suite(bool full, bool quick)
 template <typename T>
 void run_io_suite(bool full, bool quick)
 {
-    const std::vector<matx_int64_t> dense_sizes
-        = quick ? std::vector<matx_int64_t>{16, 64}
-                : full ? std::vector<matx_int64_t>{128, 512, 1024}
-                       : std::vector<matx_int64_t>{128, 512};
-    const std::vector<matx_int64_t> sparse_sizes
-        = quick ? std::vector<matx_int64_t>{16, 64}
-                : full ? std::vector<matx_int64_t>{128, 2048, 8192}
-                       : std::vector<matx_int64_t>{128, 2048};
-    for (matx_int64_t size : dense_sizes) run_io_dense_case<T>(size);
-    for (matx_int64_t size : dense_sizes) run_io_vector_case<T>(size);
-    for (matx_int64_t size : sparse_sizes) run_io_sparse_case<T>(size);
+    const std::vector<matx_int_t> dense_sizes
+        = quick ? std::vector<matx_int_t>{16, 64}
+                : full ? std::vector<matx_int_t>{128, 512, 1024}
+                       : std::vector<matx_int_t>{128, 512};
+    const std::vector<matx_int_t> sparse_sizes
+        = quick ? std::vector<matx_int_t>{16, 64}
+                : full ? std::vector<matx_int_t>{128, 2048, 8192}
+                       : std::vector<matx_int_t>{128, 2048};
+    for (matx_int_t size : dense_sizes) run_io_dense_case<T>(size);
+    for (matx_int_t size : dense_sizes) run_io_vector_case<T>(size);
+    for (matx_int_t size : sparse_sizes) run_io_sparse_case<T>(size);
 }
 
 template <typename T>
 void run_dense_extended_suite(const matx_dense_backend_t& backend, bool full, bool quick)
 {
-    const std::vector<matx_int64_t> sizes
-        = quick ? std::vector<matx_int64_t>{16, 32}
-                : full ? std::vector<matx_int64_t>{64, 128, 256}
-                       : std::vector<matx_int64_t>{64, 128};
-    for (matx_int64_t size : sizes) run_dense_extended_case<T>(backend, size);
+    const std::vector<matx_int_t> sizes
+        = quick ? std::vector<matx_int_t>{16, 32}
+                : full ? std::vector<matx_int_t>{64, 128, 256}
+                       : std::vector<matx_int_t>{64, 128};
+    for (matx_int_t size : sizes) run_dense_extended_case<T>(backend, size);
 }
 
 template <typename T>
 void run_sparse_utility_suite(const matx_sparse_backend_t& backend, bool full, bool quick)
 {
-    const std::vector<matx_int64_t> sizes
-        = quick ? std::vector<matx_int64_t>{16, 64}
-                : full ? std::vector<matx_int64_t>{512, 2048, 8192}
-                       : std::vector<matx_int64_t>{128, 512};
-    for (matx_int64_t size : sizes) run_sparse_utility_case<T>(backend, size);
+    const std::vector<matx_int_t> sizes
+        = quick ? std::vector<matx_int_t>{16, 64}
+                : full ? std::vector<matx_int_t>{512, 2048, 8192}
+                       : std::vector<matx_int_t>{128, 512};
+    for (matx_int_t size : sizes) run_sparse_utility_case<T>(backend, size);
 }
 
 template <typename T>
 void run_sparse_product_suite(const matx_sparse_backend_t& backend, bool full, bool quick)
 {
-    const std::vector<matx_int64_t> sizes
-        = quick ? std::vector<matx_int64_t>{16, 64}
-                : full ? std::vector<matx_int64_t>{64, 256, 512}
-                       : std::vector<matx_int64_t>{64, 256};
-    for (matx_int64_t size : sizes) run_sparse_product_case<T>(backend, size);
+    const std::vector<matx_int_t> sizes
+        = quick ? std::vector<matx_int_t>{16, 64}
+                : full ? std::vector<matx_int_t>{64, 256, 512}
+                       : std::vector<matx_int_t>{64, 256};
+    for (matx_int_t size : sizes) run_sparse_product_case<T>(backend, size);
 }
 
 template <typename T>
 void run_gemm_case(const matx_dense_backend_t& backend,
-                   matx_int64_t m,
-                   matx_int64_t k,
-                   matx_int64_t n)
+                   matx_int_t m,
+                   matx_int_t k,
+                   matx_int_t n)
 {
     using O = Ops<T>;
     using Dense = typename O::Dense;
@@ -3435,11 +3435,11 @@ void run_gemm_case(const matx_dense_backend_t& backend,
     check_status(O::dense_create(&alloc, &a, m, k), "create A");
     check_status(O::dense_create(&alloc, &b, k, n), "create B");
     check_status(O::dense_create(&alloc, &c, m, n), "create C");
-    for (matx_int64_t col = 0; col < k; ++col)
-        for (matx_int64_t row = 0; row < m; ++row)
+    for (matx_int_t col = 0; col < k; ++col)
+        for (matx_int_t row = 0; row < m; ++row)
             a->data[row + col * a->stride] = generated_value<T>(row + col * m, 1);
-    for (matx_int64_t col = 0; col < n; ++col)
-        for (matx_int64_t row = 0; row < k; ++row)
+    for (matx_int_t col = 0; col < n; ++col)
+        for (matx_int_t row = 0; row < k; ++row)
             b->data[row + col * b->stride] = generated_value<T>(row + col * k, 2);
     const double setup = elapsed_us(setup_start);
 
@@ -3447,10 +3447,10 @@ void run_gemm_case(const matx_dense_backend_t& backend,
     const Timing timing = measure(invoke);
     double max_error = 0.0;
     for (int sample = 0; sample < 9; ++sample) {
-        const matx_int64_t row = (m - 1) * sample / 8;
-        const matx_int64_t col = (n - 1) * sample / 8;
+        const matx_int_t row = (m - 1) * sample / 8;
+        const matx_int_t col = (n - 1) * sample / 8;
         T expected = O::zero();
-        for (matx_int64_t inner = 0; inner < k; ++inner) {
+        for (matx_int_t inner = 0; inner < k; ++inner) {
             expected = O::add(expected,
                               O::multiply(a->data[row + inner * a->stride],
                                           b->data[inner + col * b->stride]));
@@ -3471,10 +3471,10 @@ void run_gemm_case(const matx_dense_backend_t& backend,
     O::dense_destroy(&alloc, c);
 }
 
-matx_int64_t dense_offset(matx_layout_t layout,
-                          matx_int64_t row,
-                          matx_int64_t col,
-                          matx_int64_t stride)
+matx_int_t dense_offset(matx_layout_t layout,
+                          matx_int_t row,
+                          matx_int_t col,
+                          matx_int_t stride)
 {
     return layout == MATX_COL_MAJOR ? row + col * stride : row * stride + col;
 }
@@ -3482,7 +3482,7 @@ matx_int64_t dense_offset(matx_layout_t layout,
 template <typename T, typename Function, typename Verify>
 void run_vector_measurement(const char* operation,
                             const char* backend,
-                            matx_int64_t n,
+                            matx_int_t n,
                             double setup_us,
                             double flops,
                             double bytes_moved,
@@ -3492,7 +3492,7 @@ void run_vector_measurement(const char* operation,
 
 template <typename T>
 void run_dense_stream_case(const matx_dense_backend_t& backend,
-                           matx_int64_t n,
+                           matx_int_t n,
                            matx_layout_t layout)
 {
     using O = Ops<T>;
@@ -3511,8 +3511,8 @@ void run_dense_stream_case(const matx_dense_backend_t& backend,
     std::vector<T> host_a(static_cast<size_t>(n * n));
     std::vector<T> host_b(static_cast<size_t>(n * n));
     std::vector<T> host_x(static_cast<size_t>(n));
-    for (matx_int64_t col = 0; col < n; ++col) {
-        for (matx_int64_t row = 0; row < n; ++row) {
+    for (matx_int_t col = 0; col < n; ++col) {
+        for (matx_int_t row = 0; row < n; ++row) {
             const T av = generated_value<T>(static_cast<uint64_t>(row + col * n), 53);
             const T bv = generated_value<T>(static_cast<uint64_t>(row + col * n), 59);
             const size_t index = static_cast<size_t>(row * n + col);
@@ -3522,7 +3522,7 @@ void run_dense_stream_case(const matx_dense_backend_t& backend,
             b->data[dense_offset(layout, row, col, b->stride)] = bv;
         }
     }
-    for (matx_int64_t i = 0; i < n; ++i) {
+    for (matx_int_t i = 0; i < n; ++i) {
         host_x[static_cast<size_t>(i)] = generated_value<T>(static_cast<uint64_t>(i), 61);
         x->data[i * x->stride] = host_x[static_cast<size_t>(i)];
     }
@@ -3541,16 +3541,16 @@ void run_dense_stream_case(const matx_dense_backend_t& backend,
     run_vector_measurement<T>("geadd", backend_name, n, setup,
                               scalar_flops * n * n, 2.0 * matrix_bytes, geadd, [&]() {
         double error = 0.0;
-        for (matx_int64_t col = 0; col < n; ++col)
-            for (matx_int64_t row = 0; row < n; ++row)
+        for (matx_int_t col = 0; col < n; ++col)
+            for (matx_int_t row = 0; row < n; ++row)
                 error = std::max(error, O::difference(
                     b->data[dense_offset(layout, row, col, b->stride)],
                     host_a[static_cast<size_t>(row * n + col)]));
         return error;
     }, layout_name);
 
-    for (matx_int64_t col = 0; col < n; ++col)
-            for (matx_int64_t row = 0; row < n; ++row)
+    for (matx_int_t col = 0; col < n; ++col)
+            for (matx_int_t row = 0; row < n; ++row)
                 b->data[dense_offset(layout, row, col, b->stride)] = host_b[static_cast<size_t>(row * n + col)];
 
     auto hadamard = [&]() {
@@ -3563,8 +3563,8 @@ void run_dense_stream_case(const matx_dense_backend_t& backend,
                               (std::is_same_v<T, double> ? 1.0 : 6.0) * n * n,
                               3.0 * matrix_bytes, hadamard, [&]() {
         double error = 0.0;
-        for (matx_int64_t col = 0; col < n; ++col)
-            for (matx_int64_t row = 0; row < n; ++row) {
+        for (matx_int_t col = 0; col < n; ++col)
+            for (matx_int_t row = 0; row < n; ++row) {
                 const size_t index = static_cast<size_t>(row * n + col);
                 error = std::max(error, O::difference(c->data[dense_offset(layout, row, col, c->stride)],
                     O::multiply(host_a[index], host_b[index])));
@@ -3581,8 +3581,8 @@ void run_dense_stream_case(const matx_dense_backend_t& backend,
     run_vector_measurement<T>("transpose", backend_name, n, setup, 0.0,
                               2.0 * matrix_bytes, transpose, [&]() {
         double error = 0.0;
-        for (matx_int64_t col = 0; col < n; ++col)
-            for (matx_int64_t row = 0; row < n; ++row)
+        for (matx_int_t col = 0; col < n; ++col)
+            for (matx_int_t row = 0; row < n; ++row)
                 error = std::max(error, O::difference(
                     transposed->data[dense_offset(layout, row, col, transposed->stride)],
                     host_a[static_cast<size_t>(col * n + row)]));
@@ -3597,8 +3597,8 @@ void run_dense_stream_case(const matx_dense_backend_t& backend,
         run_vector_measurement<T>("conjugate_transpose", backend_name, n, setup, 0.0,
                                   2.0 * matrix_bytes, conjugate_transpose, [&]() {
             double error = 0.0;
-            for (matx_int64_t col = 0; col < n; ++col) {
-                for (matx_int64_t row = 0; row < n; ++row) {
+            for (matx_int_t col = 0; col < n; ++col) {
+                for (matx_int_t row = 0; row < n; ++row) {
                     const T source = host_a[static_cast<size_t>(col * n + row)];
                     const T expected = O::make(source.real, -source.imag);
                     error = std::max(error, O::difference(
@@ -3620,9 +3620,9 @@ void run_dense_stream_case(const matx_dense_backend_t& backend,
                               (std::is_same_v<T, double> ? 2.0 : 8.0) * n * n,
                               matrix_bytes + 2.0 * n * sizeof(T), gemv, [&]() {
         double error = 0.0;
-        for (matx_int64_t row = 0; row < n; ++row) {
+        for (matx_int_t row = 0; row < n; ++row) {
             T expected = O::zero();
-            for (matx_int64_t col = 0; col < n; ++col)
+            for (matx_int_t col = 0; col < n; ++col)
                 expected = O::add(expected, O::multiply(host_a[static_cast<size_t>(row * n + col)], host_x[static_cast<size_t>(col)]));
             error = std::max(error, O::difference(y->data[row * y->stride], expected));
         }
@@ -3631,18 +3631,18 @@ void run_dense_stream_case(const matx_dense_backend_t& backend,
 
     double norm1 = 0.0, norminf = 0.0, normfro = 0.0;
     double expected_norm1 = 0.0, expected_norminf = 0.0, sum_squares = 0.0;
-    for (matx_int64_t col = 0; col < n; ++col) {
+    for (matx_int_t col = 0; col < n; ++col) {
         double col_sum = 0.0;
-        for (matx_int64_t row = 0; row < n; ++row) {
+        for (matx_int_t row = 0; row < n; ++row) {
             const double value = O::magnitude(host_a[static_cast<size_t>(row * n + col)]);
             col_sum += value;
             sum_squares += value * value;
         }
         expected_norm1 = std::max(expected_norm1, col_sum);
     }
-    for (matx_int64_t row = 0; row < n; ++row) {
+    for (matx_int_t row = 0; row < n; ++row) {
         double row_sum = 0.0;
-        for (matx_int64_t col = 0; col < n; ++col)
+        for (matx_int_t col = 0; col < n; ++col)
             row_sum += O::magnitude(host_a[static_cast<size_t>(row * n + col)]);
         expected_norminf = std::max(expected_norminf, row_sum);
     }
@@ -3685,7 +3685,7 @@ double vector_reference_nrm2(const std::vector<T>& values)
 template <typename T, typename Function, typename Verify>
 void run_vector_measurement(const char* operation,
                             const char* backend,
-                            matx_int64_t n,
+                            matx_int_t n,
                             double setup_us,
                             double flops,
                             double bytes_moved,
@@ -3704,7 +3704,7 @@ void run_vector_measurement(const char* operation,
 }
 
 template <typename T>
-void run_vector_case(const matx_vec_backend_t& backend, matx_int64_t n)
+void run_vector_case(const matx_vec_backend_t& backend, matx_int_t n)
 {
     using O = Ops<T>;
     using Vector = typename O::Vector;
@@ -3716,7 +3716,7 @@ void run_vector_case(const matx_vec_backend_t& backend, matx_int64_t n)
     check_status(O::vector_create(&alloc, &z, n), "create vector z");
     std::vector<T> host_x(static_cast<size_t>(n));
     std::vector<T> host_y(static_cast<size_t>(n));
-    for (matx_int64_t i = 0; i < n; ++i) {
+    for (matx_int_t i = 0; i < n; ++i) {
         const T xv = generated_value<T>(static_cast<uint64_t>(i), 31);
         const T yv = generated_value<T>(static_cast<uint64_t>(i), 37);
         host_x[static_cast<size_t>(i)] = xv;
@@ -3737,14 +3737,14 @@ void run_vector_case(const matx_vec_backend_t& backend, matx_int64_t n)
         run_vector_measurement<T>("vec_scal_pair", backend_name, n, setup,
                                   2.0 * n, 4.0 * bytes, scale, [&]() {
             double error = 0.0;
-            for (matx_int64_t i = 0; i < n; ++i)
+            for (matx_int_t i = 0; i < n; ++i)
                 error = std::max(error, std::abs(x->data[i * x->stride] - host_x[static_cast<size_t>(i)]));
             return error;
         });
         run_vector_measurement<T>("vec_copy", backend_name, n, setup, 0.0, 2.0 * bytes,
                                   [&]() { check_status(matx_vec_copy_d_i8(&backend, x, z), "vector copy"); }, [&]() {
             double error = 0.0;
-            for (matx_int64_t i = 0; i < n; ++i)
+            for (matx_int_t i = 0; i < n; ++i)
                 error = std::max(error, std::abs(z->data[i * z->stride] - host_x[static_cast<size_t>(i)]));
             return error;
         });
@@ -3755,7 +3755,7 @@ void run_vector_case(const matx_vec_backend_t& backend, matx_int64_t n)
         run_vector_measurement<T>("vec_swap_pair", backend_name, n, setup, 0.0, 4.0 * bytes,
                                   swap_pair, [&]() {
             double error = 0.0;
-            for (matx_int64_t i = 0; i < n; ++i) {
+            for (matx_int_t i = 0; i < n; ++i) {
                 const size_t index = static_cast<size_t>(i);
                 error = std::max(error, std::abs(x->data[i * x->stride] - host_x[index]));
                 error = std::max(error, std::abs(y->data[i * y->stride] - host_y[index]));
@@ -3764,7 +3764,7 @@ void run_vector_case(const matx_vec_backend_t& backend, matx_int64_t n)
         });
         double dot = 0.0;
         double expected_dot = 0.0;
-        for (matx_int64_t i = 0; i < n; ++i)
+        for (matx_int_t i = 0; i < n; ++i)
             expected_dot += host_x[static_cast<size_t>(i)] * host_y[static_cast<size_t>(i)];
         run_vector_measurement<T>("vec_dot", backend_name, n, setup, 2.0 * n, 2.0 * bytes,
                                   [&]() { check_status(matx_vec_dot_d_i8(&backend, x, y, &dot), "vector dot"); }, [&]() {
@@ -3782,9 +3782,9 @@ void run_vector_case(const matx_vec_backend_t& backend, matx_int64_t n)
                                   [&]() { check_status(matx_vec_asum_d_i8(&backend, x, &asum), "vector asum"); }, [&]() {
             return std::abs(asum - expected_asum) / (1.0 + expected_asum);
         });
-        matx_int64_t index = 0;
-        matx_int64_t expected_index = 0;
-        for (matx_int64_t i = 1; i < n; ++i)
+        matx_int_t index = 0;
+        matx_int_t expected_index = 0;
+        for (matx_int_t i = 1; i < n; ++i)
             if (std::abs(host_x[static_cast<size_t>(i)]) > std::abs(host_x[static_cast<size_t>(expected_index)])) expected_index = i;
         run_vector_measurement<T>("vec_iamax", backend_name, n, setup, n, bytes,
                                   [&]() { check_status(matx_vec_iamax_d_i8(&backend, x, &index), "vector iamax"); }, [&]() {
@@ -3797,7 +3797,7 @@ void run_vector_case(const matx_vec_backend_t& backend, matx_int64_t n)
         run_vector_measurement<T>("vec_axpy_pair", backend_name, n, setup, 4.0 * n, 4.0 * bytes,
                                   axpy_pair, [&]() {
             double error = 0.0;
-            for (matx_int64_t i = 0; i < n; ++i)
+            for (matx_int_t i = 0; i < n; ++i)
                 error = std::max(error, std::abs(y->data[i * y->stride] - host_y[static_cast<size_t>(i)]));
             return error;
         });
@@ -3832,14 +3832,14 @@ void run_vector_case(const matx_vec_backend_t& backend, matx_int64_t n)
         run_vector_measurement<T>("vec_scal_pair", backend_name, n, setup,
                                   12.0 * n, 4.0 * bytes, scale, [&]() {
             double error = 0.0;
-            for (matx_int64_t i = 0; i < n; ++i)
+            for (matx_int_t i = 0; i < n; ++i)
                 error = std::max(error, O::difference(x->data[i * x->stride], host_x[static_cast<size_t>(i)]));
             return error;
         });
         run_vector_measurement<T>("vec_copy", backend_name, n, setup, 0.0, 2.0 * bytes,
                                   [&]() { check_status(matx_vec_copy_z_i8(&backend, x, z), "vector copy"); }, [&]() {
             double error = 0.0;
-            for (matx_int64_t i = 0; i < n; ++i)
+            for (matx_int_t i = 0; i < n; ++i)
                 error = std::max(error, O::difference(z->data[i * z->stride], host_x[static_cast<size_t>(i)]));
             return error;
         });
@@ -3850,7 +3850,7 @@ void run_vector_case(const matx_vec_backend_t& backend, matx_int64_t n)
         run_vector_measurement<T>("vec_swap_pair", backend_name, n, setup, 0.0, 4.0 * bytes,
                                   swap_pair, [&]() {
             double error = 0.0;
-            for (matx_int64_t i = 0; i < n; ++i) {
+            for (matx_int_t i = 0; i < n; ++i) {
                 const size_t index = static_cast<size_t>(i);
                 error = std::max(error, O::difference(x->data[i * x->stride], host_x[index]));
                 error = std::max(error, O::difference(y->data[i * y->stride], host_y[index]));
@@ -3858,7 +3858,7 @@ void run_vector_case(const matx_vec_backend_t& backend, matx_int64_t n)
             return error;
         });
         T dotu = O::zero(), dotc = O::zero(), expected_dotu = O::zero(), expected_dotc = O::zero();
-        for (matx_int64_t i = 0; i < n; ++i) {
+        for (matx_int_t i = 0; i < n; ++i) {
             const T xv = host_x[static_cast<size_t>(i)], yv = host_y[static_cast<size_t>(i)];
             expected_dotu = O::add(expected_dotu, O::multiply(xv, yv));
             const T conjugated_x = O::make(xv.real, -xv.imag);
@@ -3883,9 +3883,9 @@ void run_vector_case(const matx_vec_backend_t& backend, matx_int64_t n)
                                   [&]() { check_status(matx_vec_asum_z_i8(&backend, x, &asum), "vector asum"); }, [&]() {
             return std::abs(asum - expected_asum) / (1.0 + expected_asum);
         });
-        matx_int64_t index = 0, expected_index = 0;
+        matx_int_t index = 0, expected_index = 0;
         auto abs1 = [](T value) { return std::abs(value.real) + std::abs(value.imag); };
-        for (matx_int64_t i = 1; i < n; ++i)
+        for (matx_int_t i = 1; i < n; ++i)
             if (abs1(host_x[static_cast<size_t>(i)]) > abs1(host_x[static_cast<size_t>(expected_index)])) expected_index = i;
         run_vector_measurement<T>("vec_iamax", backend_name, n, setup, n, bytes,
                                   [&]() { check_status(matx_vec_iamax_z_i8(&backend, x, &index), "vector iamax"); }, [&]() {
@@ -3898,7 +3898,7 @@ void run_vector_case(const matx_vec_backend_t& backend, matx_int64_t n)
         run_vector_measurement<T>("vec_axpy_pair", backend_name, n, setup, 24.0 * n, 4.0 * bytes,
                                   axpy_pair, [&]() {
             double error = 0.0;
-            for (matx_int64_t i = 0; i < n; ++i)
+            for (matx_int_t i = 0; i < n; ++i)
                 error = std::max(error, O::difference(y->data[i * y->stride], host_y[static_cast<size_t>(i)]));
             return error;
         });
@@ -3939,7 +3939,7 @@ void run_vector_cross(const matx_vec_backend_t& backend)
     check_status(O::vector_create(&alloc, &y, 3), "create cross y");
     check_status(O::vector_create(&alloc, &out, 3), "create cross output");
     std::vector<T> xv(3), yv(3), expected(3);
-    for (matx_int64_t i = 0; i < 3; ++i) {
+    for (matx_int_t i = 0; i < 3; ++i) {
         xv[static_cast<size_t>(i)] = generated_value<T>(static_cast<uint64_t>(i), 43);
         yv[static_cast<size_t>(i)] = generated_value<T>(static_cast<uint64_t>(i), 47);
         x->data[i * x->stride] = xv[static_cast<size_t>(i)];
@@ -3964,7 +3964,7 @@ void run_vector_cross(const matx_vec_backend_t& backend)
     run_vector_measurement<T>("vec_cross", matx_vec_backend_name(backend.kind), 3,
                               setup, 9.0, 6.0 * sizeof(T), invoke, [&]() {
         double error = 0.0;
-        for (matx_int64_t i = 0; i < 3; ++i)
+        for (matx_int_t i = 0; i < 3; ++i)
             error = std::max(error, O::difference(out->data[i * out->stride], expected[static_cast<size_t>(i)]));
         return error;
     });
@@ -3975,25 +3975,25 @@ void run_vector_cross(const matx_vec_backend_t& backend)
 
 template <typename T>
 void run_sparse_case(const matx_sparse_backend_t& backend,
-                     matx_int64_t n,
+                     matx_int_t n,
                      double density,
-                     matx_int64_t rhs_columns)
+                     matx_int_t rhs_columns)
 {
     using O = Ops<T>;
     using Sparse = typename O::Sparse;
     using Dense = typename O::Dense;
     using Vector = typename O::Vector;
-    const matx_int64_t nnz = std::max<matx_int64_t>(
-        1, static_cast<matx_int64_t>(static_cast<double>(n) * n * density));
-    std::vector<matx_int64_t> rows(static_cast<size_t>(nnz));
-    std::vector<matx_int64_t> cols(static_cast<size_t>(nnz));
+    const matx_int_t nnz = std::max<matx_int_t>(
+        1, static_cast<matx_int_t>(static_cast<double>(n) * n * density));
+    std::vector<matx_int_t> rows(static_cast<size_t>(nnz));
+    std::vector<matx_int_t> cols(static_cast<size_t>(nnz));
     std::vector<T> values(static_cast<size_t>(nnz));
     const uint64_t cells = static_cast<uint64_t>(n) * static_cast<uint64_t>(n);
-    for (matx_int64_t i = 0; i < nnz; ++i) {
+    for (matx_int_t i = 0; i < nnz; ++i) {
         const uint64_t position
             = (static_cast<uint64_t>(i) * 104729ULL + 17ULL) % cells;
-        rows[static_cast<size_t>(i)] = static_cast<matx_int64_t>(position / n);
-        cols[static_cast<size_t>(i)] = static_cast<matx_int64_t>(position % n);
+        rows[static_cast<size_t>(i)] = static_cast<matx_int_t>(position / n);
+        cols[static_cast<size_t>(i)] = static_cast<matx_int_t>(position % n);
         values[static_cast<size_t>(i)] = generated_value<T>(static_cast<uint64_t>(i), 3);
     }
 
@@ -4009,16 +4009,16 @@ void run_sparse_case(const matx_sparse_backend_t& backend,
     check_status(O::vector_create(&alloc, &sparse_y, n), "create SpMV output");
     check_status(O::dense_create(&alloc, &b, n, rhs_columns), "create B");
     check_status(O::dense_create(&alloc, &c, n, rhs_columns), "create C");
-    for (matx_int64_t i = 0; i < n; ++i) {
+    for (matx_int_t i = 0; i < n; ++i) {
         x->data[i * x->stride] = generated_value<T>(static_cast<uint64_t>(i), 5);
     }
-    for (matx_int64_t col = 0; col < rhs_columns; ++col)
-        for (matx_int64_t row = 0; row < n; ++row)
+    for (matx_int_t col = 0; col < rhs_columns; ++col)
+        for (matx_int_t row = 0; row < n; ++row)
             b->data[row + col * b->stride] = generated_value<T>(
                 static_cast<uint64_t>(row + col * n), 7);
     const double setup = elapsed_us(setup_start);
     std::vector<T> expected_y(static_cast<size_t>(n), O::zero());
-    for (matx_int64_t i = 0; i < nnz; ++i) {
+    for (matx_int_t i = 0; i < nnz; ++i) {
         const size_t row = static_cast<size_t>(rows[static_cast<size_t>(i)]);
         const size_t col = static_cast<size_t>(cols[static_cast<size_t>(i)]);
         expected_y[row] = O::add(
@@ -4028,7 +4028,7 @@ void run_sparse_case(const matx_sparse_backend_t& backend,
     std::vector<T> direct_y(static_cast<size_t>(n), O::zero());
     auto invoke_direct_spmv = [&]() {
         std::fill(direct_y.begin(), direct_y.end(), O::zero());
-        for (matx_int64_t i = 0; i < nnz; ++i) {
+        for (matx_int_t i = 0; i < nnz; ++i) {
             const size_t row = static_cast<size_t>(rows[static_cast<size_t>(i)]);
             const size_t col = static_cast<size_t>(cols[static_cast<size_t>(i)]);
             direct_y[row] = O::add(
@@ -4038,7 +4038,7 @@ void run_sparse_case(const matx_sparse_backend_t& backend,
     };
     const Timing direct_spmv_timing = measure(invoke_direct_spmv);
     double direct_spmv_error = 0.0;
-    for (matx_int64_t i = 0; i < n; ++i) {
+    for (matx_int_t i = 0; i < n; ++i) {
         const double error = O::difference(direct_y[static_cast<size_t>(i)],
                                            expected_y[static_cast<size_t>(i)]);
         direct_spmv_error = std::max(direct_spmv_error, error);
@@ -4048,7 +4048,7 @@ void run_sparse_case(const matx_sparse_backend_t& backend,
     }
     const double spmv_flops = O::flop_factor() * static_cast<double>(nnz);
     const double sparse_bytes = static_cast<double>(nnz)
-        * (2.0 * sizeof(matx_int64_t) + sizeof(T)) + 2.0 * n * sizeof(T);
+        * (2.0 * sizeof(matx_int_t) + sizeof(T)) + 2.0 * n * sizeof(T);
     csv_row("spmv_coo", O::name, "COO_LOOP", n, n, 1, nnz, density, 1,
             setup, direct_spmv_timing, spmv_flops, direct_spmv_error, sparse_bytes);
 
@@ -4067,7 +4067,7 @@ void run_sparse_case(const matx_sparse_backend_t& backend,
     };
     const Timing spmv_timing = measure(invoke_spmv);
     double spmv_error = 0.0;
-    for (matx_int64_t i = 0; i < n; ++i) {
+    for (matx_int_t i = 0; i < n; ++i) {
         const double error = O::difference(sparse_y->data[i * sparse_y->stride],
                                            expected_y[static_cast<size_t>(i)]);
         spmv_error = std::max(spmv_error, error);
@@ -4080,10 +4080,10 @@ void run_sparse_case(const matx_sparse_backend_t& backend,
             spmv_flops, spmv_error, sparse_bytes);
 
     std::vector<T> expected_c(static_cast<size_t>(n * rhs_columns), O::zero());
-    for (matx_int64_t i = 0; i < nnz; ++i) {
-        const matx_int64_t row = rows[static_cast<size_t>(i)];
-        const matx_int64_t col = cols[static_cast<size_t>(i)];
-        for (matx_int64_t rhs = 0; rhs < rhs_columns; ++rhs) {
+    for (matx_int_t i = 0; i < nnz; ++i) {
+        const matx_int_t row = rows[static_cast<size_t>(i)];
+        const matx_int_t col = cols[static_cast<size_t>(i)];
+        for (matx_int_t rhs = 0; rhs < rhs_columns; ++rhs) {
             const size_t out_index = static_cast<size_t>(row + rhs * n);
             const T product = O::multiply(values[static_cast<size_t>(i)],
                                           b->data[col + rhs * b->stride]);
@@ -4093,10 +4093,10 @@ void run_sparse_case(const matx_sparse_backend_t& backend,
     std::vector<T> direct_c(static_cast<size_t>(n * rhs_columns), O::zero());
     auto invoke_direct_spmm = [&]() {
         std::fill(direct_c.begin(), direct_c.end(), O::zero());
-        for (matx_int64_t i = 0; i < nnz; ++i) {
-            const matx_int64_t row = rows[static_cast<size_t>(i)];
-            const matx_int64_t col = cols[static_cast<size_t>(i)];
-            for (matx_int64_t rhs = 0; rhs < rhs_columns; ++rhs) {
+        for (matx_int_t i = 0; i < nnz; ++i) {
+            const matx_int_t row = rows[static_cast<size_t>(i)];
+            const matx_int_t col = cols[static_cast<size_t>(i)];
+            for (matx_int_t rhs = 0; rhs < rhs_columns; ++rhs) {
                 const size_t out_index = static_cast<size_t>(row + rhs * n);
                 direct_c[out_index] = O::add(
                     direct_c[out_index],
@@ -4119,14 +4119,14 @@ void run_sparse_case(const matx_sparse_backend_t& backend,
     csv_row("spmm_coo", O::name, "COO_LOOP", n, n, rhs_columns,
             nnz, density, rhs_columns, setup, direct_spmm_timing,
             spmm_flops, direct_spmm_error,
-            static_cast<double>(nnz) * (2.0 * sizeof(matx_int64_t) + sizeof(T))
+            static_cast<double>(nnz) * (2.0 * sizeof(matx_int_t) + sizeof(T))
                 + 2.0 * n * rhs_columns * sizeof(T));
 
     auto invoke_spmm = [&]() { check_status(O::spmm(&backend, a, b, c), "SpMM"); };
     const Timing spmm_timing = measure(invoke_spmm);
     double spmm_error = 0.0;
-    for (matx_int64_t col = 0; col < rhs_columns; ++col) {
-        for (matx_int64_t row = 0; row < n; ++row) {
+    for (matx_int_t col = 0; col < rhs_columns; ++col) {
+        for (matx_int_t row = 0; row < n; ++row) {
             const T expected = expected_c[static_cast<size_t>(row + col * n)];
             const double error
                 = O::difference(c->data[row + col * c->stride], expected);
@@ -4139,13 +4139,13 @@ void run_sparse_case(const matx_sparse_backend_t& backend,
     csv_row("spmm", O::name, "GRAPHBLAS+COO",
             n, n, rhs_columns, nnz, density, rhs_columns,
             setup, spmm_timing, spmm_flops, spmm_error,
-            static_cast<double>(nnz) * (2.0 * sizeof(matx_int64_t) + sizeof(T))
+            static_cast<double>(nnz) * (2.0 * sizeof(matx_int_t) + sizeof(T))
                 + 2.0 * n * rhs_columns * sizeof(T));
 
     std::vector<double> row_abs(static_cast<size_t>(n), 0.0);
     std::vector<double> col_abs(static_cast<size_t>(n), 0.0);
     double sum_squares = 0.0;
-    for (matx_int64_t i = 0; i < nnz; ++i) {
+    for (matx_int_t i = 0; i < nnz; ++i) {
         const size_t index = static_cast<size_t>(i);
         const double magnitude = O::magnitude(values[index]);
         row_abs[static_cast<size_t>(rows[index])] += magnitude;
@@ -4165,7 +4165,7 @@ void run_sparse_case(const matx_sparse_backend_t& backend,
         csv_row(operation, O::name, matx_sparse_backend_name(backend.kind),
                 n, n, 0, nnz, density, 1, setup, timing,
                 static_cast<double>(nnz), error,
-                static_cast<double>(nnz) * (2.0 * sizeof(matx_int64_t) + sizeof(T)));
+                static_cast<double>(nnz) * (2.0 * sizeof(matx_int_t) + sizeof(T)));
     };
     double norm1 = 0.0, norminf = 0.0, normfro = 0.0;
     if constexpr (std::is_same_v<T, double>) {
@@ -4200,11 +4200,11 @@ void run_sparse_case(const matx_sparse_backend_t& backend,
 template <typename T>
 void run_gemm_suite(const matx_dense_backend_t& backend, bool full, bool quick)
 {
-    std::vector<matx_int64_t> sizes
-        = quick ? std::vector<matx_int64_t>{16, 128, 512}
-                : std::vector<matx_int64_t>{16, 32, 64, 128, 256, 512, 1024, 2048};
+    std::vector<matx_int_t> sizes
+        = quick ? std::vector<matx_int_t>{16, 128, 512}
+                : std::vector<matx_int_t>{16, 32, 64, 128, 256, 512, 1024, 2048};
     if (full) sizes.push_back(4096);
-    for (matx_int64_t size : sizes) {
+    for (matx_int_t size : sizes) {
         run_gemm_case<T>(backend, size, size, size);
     }
     if (!quick) {
@@ -4218,14 +4218,14 @@ void run_gemm_suite(const matx_dense_backend_t& backend, bool full, bool quick)
 template <typename T>
 void run_sparse_suite(const matx_sparse_backend_t& backend, bool full, bool quick)
 {
-    std::vector<matx_int64_t> sizes
-        = quick ? std::vector<matx_int64_t>{128, 1024, 4096}
-                : std::vector<matx_int64_t>{64, 256, 1024, 4096, 8192};
+    std::vector<matx_int_t> sizes
+        = quick ? std::vector<matx_int_t>{128, 1024, 4096}
+                : std::vector<matx_int_t>{64, 256, 1024, 4096, 8192};
     if (full) sizes.push_back(16384);
     const std::vector<double> densities
         = quick ? std::vector<double>{0.001}
                 : std::vector<double>{0.0001, 0.001, 0.01};
-    for (matx_int64_t size : sizes) {
+    for (matx_int_t size : sizes) {
         for (double density : densities) {
             run_sparse_case<T>(backend, size, density, 16);
         }
@@ -4235,23 +4235,23 @@ void run_sparse_suite(const matx_sparse_backend_t& backend, bool full, bool quic
 template <typename T>
 void run_vector_suite(const matx_vec_backend_t& backend, bool full, bool quick)
 {
-    std::vector<matx_int64_t> sizes
-        = quick ? std::vector<matx_int64_t>{128, 4096}
-                : std::vector<matx_int64_t>{32, 1024, 65536, 1048576};
+    std::vector<matx_int_t> sizes
+        = quick ? std::vector<matx_int_t>{128, 4096}
+                : std::vector<matx_int_t>{32, 1024, 65536, 1048576};
     if (full) sizes.push_back(4194304);
-    for (matx_int64_t size : sizes) run_vector_case<T>(backend, size);
+    for (matx_int_t size : sizes) run_vector_case<T>(backend, size);
     run_vector_cross<T>(backend);
 }
 
 template <typename T>
 void run_dense_stream_suite(const matx_dense_backend_t& backend, bool full, bool quick)
 {
-    std::vector<matx_int64_t> sizes
-        = quick ? std::vector<matx_int64_t>{32, 128}
-                : std::vector<matx_int64_t>{32, 128, 512, 2048};
+    std::vector<matx_int_t> sizes
+        = quick ? std::vector<matx_int_t>{32, 128}
+                : std::vector<matx_int_t>{32, 128, 512, 2048};
     if (full) sizes.push_back(4096);
     for (matx_layout_t layout : {MATX_COL_MAJOR, MATX_ROW_MAJOR})
-        for (matx_int64_t size : sizes) run_dense_stream_case<T>(backend, size, layout);
+        for (matx_int_t size : sizes) run_dense_stream_case<T>(backend, size, layout);
 }
 
 template <typename T>
@@ -4260,12 +4260,12 @@ void run_dense_lu_suite(const matx_dense_linsolve_t& solver,
                         bool quick,
                         bool solve_only = false)
 {
-    std::vector<matx_int64_t> sizes
-        = solve_only ? std::vector<matx_int64_t>{1, 16, 31, 32, 33, 64, 99, 100, 512, 1999, 2000}
-        : quick ? std::vector<matx_int64_t>{16, 64}
-                : std::vector<matx_int64_t>{16, 64, 256, 1024};
+    std::vector<matx_int_t> sizes
+        = solve_only ? std::vector<matx_int_t>{1, 16, 31, 32, 33, 64, 99, 100, 512, 1999, 2000}
+        : quick ? std::vector<matx_int_t>{16, 64}
+                : std::vector<matx_int_t>{16, 64, 256, 1024};
     if (full && !solve_only) sizes.push_back(2048);
-    for (matx_int64_t size : sizes) run_dense_lu_case<T>(solver, size, solve_only);
+    for (matx_int_t size : sizes) run_dense_lu_case<T>(solver, size, solve_only);
 }
 
 template <typename T>
@@ -4274,13 +4274,13 @@ void run_sparse_lu_suite(const matx_sparse_linsolve_t& solver,
                          bool quick,
                          bool solve_only = false)
 {
-    std::vector<matx_int64_t> sizes
-        = solve_only ? std::vector<matx_int64_t>{1, 16, 64, 99, 100, 512, 1999, 2000,
+    std::vector<matx_int_t> sizes
+        = solve_only ? std::vector<matx_int_t>{1, 16, 64, 99, 100, 512, 1999, 2000,
                                                  16384, 100000}
-        : quick ? std::vector<matx_int64_t>{16, 64}
-                : std::vector<matx_int64_t>{16, 64, 512, 4096};
+        : quick ? std::vector<matx_int_t>{16, 64}
+                : std::vector<matx_int_t>{16, 64, 512, 4096};
     if (full && !solve_only) sizes.push_back(16384);
-    for (matx_int64_t size : sizes) run_sparse_lu_case<T>(solver, size, solve_only);
+    for (matx_int_t size : sizes) run_sparse_lu_case<T>(solver, size, solve_only);
 }
 
 } // namespace
@@ -4375,7 +4375,7 @@ int main(int argc, char** argv)
         run_dense_extended_suite<matx_complex_d_t>(dense_backend, full, quick);
         run_core_suite<double>(full, quick);
         run_core_suite<matx_complex_d_t>(full, quick);
-        const matx_int64_t core_math_size = quick ? 64 : full ? 512 : 128;
+        const matx_int_t core_math_size = quick ? 64 : full ? 512 : 128;
         run_core_unary_case(core_math_size, MATX_COL_MAJOR);
         run_core_unary_case(core_math_size, MATX_ROW_MAJOR);
         run_core_vector_api_case(core_math_size);

@@ -223,7 +223,7 @@ TEST(core_dense, z64_get_block_col_major)
     matx_alloc_t a = matx_alloc_default();
     matx_dense_z_i8_t A = NULL;
     ASSERT_EQ(matx_dense_z_i8_create(&a, &A, MATX_COL_MAJOR, 3, 3, NULL), MATX_OK);
-    for (matx_int64_t i = 0; i < 9; ++i) {
+    for (matx_int_t i = 0; i < 9; ++i) {
         A->data[i].real = (matx_double) (i + 1);
         A->data[i].imag = (matx_double) (i + 1) * 0.1;
     }
@@ -284,7 +284,7 @@ TEST(core_dense, f64_set_block_col_major)
     /* 3x3 col-major src, fill with 1..9 */
     matx_dense_d_i8_t A = NULL;
     ASSERT_EQ(matx_dense_d_i8_create(&a, &A, MATX_COL_MAJOR, 3, 3, NULL), MATX_OK);
-    for (matx_int64_t i = 0; i < 9; ++i)
+    for (matx_int_t i = 0; i < 9; ++i)
         A->data[i] = (matx_double) (i + 1);
 
     /* 4x4 col-major dst, zeroed */

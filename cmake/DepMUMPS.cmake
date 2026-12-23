@@ -7,7 +7,7 @@ if(NOT MATX_ENABLE_MUMPS)
     return()
 endif()
 
-set(MATX_MUMPS_ROOT "" CACHE PATH "Existing sequential ILP64 MUMPS installation")
+set(MATX_MUMPS_ROOT "" CACHE PATH "Existing matching sequential MUMPS installation")
 if(MATX_MUMPS_ROOT)
     set(MUMPS_INSTALL_DIR "${MATX_MUMPS_ROOT}")
 else()
@@ -26,7 +26,7 @@ else()
         -DCMAKE_BUILD_TYPE=Release
         -DMUMPS_parallel=OFF
         "-DBLAS_LIBRARIES=${BLAS_LIBRARIES}"
-        -DMUMPS_intsize64=ON
+        -DMUMPS_intsize64=${MATX_ILP64}
         -DBUILD_COMPLEX16=ON
         -DBUILD_COMPLEX=ON
         "-DLAPACK_LIBRARY=${LAPACK_LIBRARIES};${BLAS_LIBRARIES}"

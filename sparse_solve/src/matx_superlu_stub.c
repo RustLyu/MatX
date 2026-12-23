@@ -90,19 +90,19 @@ static void slu_factor_csc_d_i8_destroy(const matx_alloc_t* alloc, matx_factor_s
 }
 
 #if MATX_HAVE_SUPERLU
-static int superlu_index_fits(matx_int64_t value)
+static int superlu_index_fits(matx_int_t value)
 {
     if (value < 0) return 0;
-    return sizeof(int_t) >= sizeof(matx_int64_t) || value <= INT_MAX;
+    return sizeof(int_t) >= sizeof(matx_int_t) || value <= INT_MAX;
 }
 
 static int superlu_csc_indices_fit(matx_csc_d_i8_t csc)
 {
     if (!csc || !superlu_index_fits(csc->nnz)) return 0;
-    for (matx_int64_t i = 0; i <= csc->ncols; ++i) {
+    for (matx_int_t i = 0; i <= csc->ncols; ++i) {
         if (!superlu_index_fits(csc->col_ptr[i])) return 0;
     }
-    for (matx_int64_t i = 0; i < csc->nnz; ++i) {
+    for (matx_int_t i = 0; i < csc->nnz; ++i) {
         if (!superlu_index_fits(csc->row_ind[i])) return 0;
     }
     return 1;
@@ -111,10 +111,10 @@ static int superlu_csc_indices_fit(matx_csc_d_i8_t csc)
 static int superlu_csc_indices_fit_z(matx_csc_z_i8_t csc)
 {
     if (!csc || !superlu_index_fits(csc->nnz)) return 0;
-    for (matx_int64_t i = 0; i <= csc->ncols; ++i) {
+    for (matx_int_t i = 0; i <= csc->ncols; ++i) {
         if (!superlu_index_fits(csc->col_ptr[i])) return 0;
     }
-    for (matx_int64_t i = 0; i < csc->nnz; ++i) {
+    for (matx_int_t i = 0; i < csc->nnz; ++i) {
         if (!superlu_index_fits(csc->row_ind[i])) return 0;
     }
     return 1;
@@ -157,7 +157,7 @@ static matx_status_t slu_factor_csc_d_i8(const matx_alloc_t* alloc, matx_coo_d_i
     if (st != MATX_OK)
         return st;
     if (A->nrows > INT_MAX
-        || (sizeof(int_t) < sizeof(matx_int64_t) && A->nrows >= INT_MAX)
+        || (sizeof(int_t) < sizeof(matx_int_t) && A->nrows >= INT_MAX)
         || !superlu_csc_indices_fit(A->handle_csc)) {
         MATX_ERROR("%s: operation not supported", __func__);
         return MATX_ERR_NOT_SUPPORTED;
@@ -186,7 +186,7 @@ static matx_status_t slu_factor_csc_d_i8(const matx_alloc_t* alloc, matx_coo_d_i
         return MATX_ERR_OUT_OF_MEMORY;
     }
 
-    int borrow_indices = (sizeof(int_t) == sizeof(matx_int64_t));
+    int borrow_indices = (sizeof(int_t) == sizeof(matx_int_t));
     F->borrow_indices = borrow_indices;
 
     int_t* row_ind;
@@ -211,12 +211,12 @@ static matx_status_t slu_factor_csc_d_i8(const matx_alloc_t* alloc, matx_coo_d_i
         MATX_ERROR("%s: out of memory", __func__);
         return MATX_ERR_OUT_OF_MEMORY;
     }
-    for (matx_int64_t i = 0; i < A->handle_csc->nnz; ++i)
+    for (matx_int_t i = 0; i < A->handle_csc->nnz; ++i)
         values[i] = A->handle_csc->values[i];
     if (!borrow_indices) {
-        for (matx_int64_t i = 0; i < A->handle_csc->nnz; ++i)
+        for (matx_int_t i = 0; i < A->handle_csc->nnz; ++i)
             row_ind[i] = (int_t) A->handle_csc->row_ind[i];
-        for (matx_int64_t i = 0; i <= A->ncols; ++i)
+        for (matx_int_t i = 0; i <= A->ncols; ++i)
             col_ptr[i] = (int_t) A->handle_csc->col_ptr[i];
     }
 
@@ -366,7 +366,7 @@ static matx_status_t slu_factor_csc_z_i8(const matx_alloc_t* alloc, matx_coo_z_i
     if (st != MATX_OK)
         return st;
     if (A->nrows > INT_MAX
-        || (sizeof(int_t) < sizeof(matx_int64_t) && A->nrows >= INT_MAX)
+        || (sizeof(int_t) < sizeof(matx_int_t) && A->nrows >= INT_MAX)
         || !superlu_csc_indices_fit_z(A->handle_csc)) {
         MATX_ERROR("%s: operation not supported", __func__);
         return MATX_ERR_NOT_SUPPORTED;
@@ -395,7 +395,7 @@ static matx_status_t slu_factor_csc_z_i8(const matx_alloc_t* alloc, matx_coo_z_i
         return MATX_ERR_OUT_OF_MEMORY;
     }
 
-    int borrow_indices = (sizeof(int_t) == sizeof(matx_int64_t));
+    int borrow_indices = (sizeof(int_t) == sizeof(matx_int_t));
     F->borrow_indices = borrow_indices;
 
     int_t* row_ind;
@@ -419,14 +419,14 @@ static matx_status_t slu_factor_csc_z_i8(const matx_alloc_t* alloc, matx_coo_z_i
         MATX_ERROR("%s: out of memory", __func__);
         return MATX_ERR_OUT_OF_MEMORY;
     }
-    for (matx_int64_t i = 0; i < A->handle_csc->nnz; ++i) {
+    for (matx_int_t i = 0; i < A->handle_csc->nnz; ++i) {
         values[i].r = A->handle_csc->values[i].real;
         values[i].i = A->handle_csc->values[i].imag;
     }
     if (!borrow_indices) {
-        for (matx_int64_t i = 0; i < A->handle_csc->nnz; ++i)
+        for (matx_int_t i = 0; i < A->handle_csc->nnz; ++i)
             row_ind[i] = (int_t) A->handle_csc->row_ind[i];
-        for (matx_int64_t i = 0; i <= A->ncols; ++i)
+        for (matx_int_t i = 0; i <= A->ncols; ++i)
             col_ptr[i] = (int_t) A->handle_csc->col_ptr[i];
     }
 
@@ -500,8 +500,8 @@ static matx_status_t slu_solve_csc_z_i8(const matx_alloc_t* alloc, matx_factor_s
         memcpy(ptr->rhs, b->data, (size_t) ptr->n * sizeof(matx_complex_d_t));
     } else {
         for (int i = 0; i < ptr->n; ++i) {
-            ptr->rhs[i].r = b->data[(matx_int64_t) i * b->stride].real;
-            ptr->rhs[i].i = b->data[(matx_int64_t) i * b->stride].imag;
+            ptr->rhs[i].r = b->data[(matx_int_t) i * b->stride].real;
+            ptr->rhs[i].i = b->data[(matx_int_t) i * b->stride].imag;
         }
     }
     /* Complex triangular solve with LU factors */
@@ -516,8 +516,8 @@ static matx_status_t slu_solve_csc_z_i8(const matx_alloc_t* alloc, matx_factor_s
         memcpy(x->data, ptr->rhs, (size_t) ptr->n * sizeof(matx_complex_d_t));
     } else {
         for (int i = 0; i < ptr->n; ++i) {
-            x->data[(matx_int64_t) i * x->stride].real = ptr->rhs[i].r;
-            x->data[(matx_int64_t) i * x->stride].imag = ptr->rhs[i].i;
+            x->data[(matx_int_t) i * x->stride].real = ptr->rhs[i].r;
+            x->data[(matx_int_t) i * x->stride].imag = ptr->rhs[i].i;
         }
     }
     return MATX_OK;

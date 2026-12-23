@@ -29,7 +29,7 @@ static matx_status_t solve_small_dense_d(const matx_alloc_t* alloc,
         return MATX_ERR_OUT_OF_MEMORY;
     }
     memset(dense_A, 0, mat_bytes);
-    for (matx_int64_t k = 0; k < A->nnz; ++k)
+    for (matx_int_t k = 0; k < A->nnz; ++k)
         dense_A[A->rows[k] + A->columns[k] * n] += A->values[k];
     memcpy(B, b, vec_bytes);
 
@@ -64,7 +64,7 @@ static matx_status_t solve_small_dense_z(const matx_alloc_t* alloc,
         return MATX_ERR_OUT_OF_MEMORY;
     }
     memset(dense_A, 0, mat_bytes);
-    for (matx_int64_t k = 0; k < A->nnz; ++k) {
+    for (matx_int_t k = 0; k < A->nnz; ++k) {
         dense_A[A->rows[k] + A->columns[k] * n].real += A->values[k].real;
         dense_A[A->rows[k] + A->columns[k] * n].imag += A->values[k].imag;
     }
@@ -521,7 +521,7 @@ matx_status_t matx_sparse_factor_stats_d_i8(const matx_sparse_linsolve_t* ls,
 }
 
 matx_status_t matx_solve_csc_d_i8_factor_mrhs(const matx_sparse_linsolve_t* ls,
-    matx_factor_sparse_d_i8_t* F, matx_trans_t trans, matx_int64_t n, matx_int64_t nrhs,
+    matx_factor_sparse_d_i8_t* F, matx_trans_t trans, matx_int_t n, matx_int_t nrhs,
     const double* B, double* X)
 {
     if (!ls || !F || !F->reserved ||
@@ -533,7 +533,7 @@ matx_status_t matx_solve_csc_d_i8_factor_mrhs(const matx_sparse_linsolve_t* ls,
 }
 
 matx_status_t matx_solve_chol_coo_d_i8_factor_mrhs(const matx_sparse_linsolve_t* ls,
-    matx_factor_sparse_d_i8_t* F, matx_int64_t n, matx_int64_t nrhs, const double* B, double* X)
+    matx_factor_sparse_d_i8_t* F, matx_int_t n, matx_int_t nrhs, const double* B, double* X)
 {
     if (!ls || !F || !F->reserved ||
         !factor_matches(ls, F->owner, &F->alloc, MATX_SPARSE_FACTOR_CHOLESKY) || !B || !X || n <= 0 || nrhs <= 0 ||
@@ -564,7 +564,7 @@ matx_status_t matx_sparse_factor_stats_z_i8(const matx_sparse_linsolve_t* ls,
 }
 
 matx_status_t matx_solve_csc_z_i8_factor_mrhs(const matx_sparse_linsolve_t* ls,
-    matx_factor_sparse_z_i8_t* F, matx_trans_t trans, matx_int64_t n, matx_int64_t nrhs,
+    matx_factor_sparse_z_i8_t* F, matx_trans_t trans, matx_int_t n, matx_int_t nrhs,
     const matx_complex_d_t* B, matx_complex_d_t* X)
 {
     if (!ls || !F || !F->reserved ||
@@ -576,7 +576,7 @@ matx_status_t matx_solve_csc_z_i8_factor_mrhs(const matx_sparse_linsolve_t* ls,
 }
 
 matx_status_t matx_solve_chol_coo_z_i8_factor_mrhs(const matx_sparse_linsolve_t* ls,
-    matx_factor_sparse_z_i8_t* F, matx_int64_t n, matx_int64_t nrhs, const matx_complex_d_t* B, matx_complex_d_t* X)
+    matx_factor_sparse_z_i8_t* F, matx_int_t n, matx_int_t nrhs, const matx_complex_d_t* B, matx_complex_d_t* X)
 {
     if (!ls || !F || !F->reserved ||
         !factor_matches(ls, F->owner, &F->alloc, MATX_SPARSE_FACTOR_CHOLESKY) || !B || !X || n <= 0 || nrhs <= 0 ||
@@ -606,7 +606,7 @@ matx_status_t matx_solve_chol_coo_z_i8(const matx_sparse_linsolve_t* ls,
     return st;
 }
 
-matx_status_t matx_sparse_solver_select(matx_int64_t n, matx_int64_t nnz,
+matx_status_t matx_sparse_solver_select(matx_int_t n, matx_int_t nnz,
     bool positive_definite, bool reuse_pattern, matx_sparse_solver_plan_t* plan)
 {
     if (!plan || n <= 0 || nnz <= 0) return MATX_ERR_INVALID_ARG;

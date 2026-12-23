@@ -468,7 +468,7 @@ TEST(core_random, dense_rand_normal_basic)
 
     /* check that values are not all zero and within reasonable range */
     double sum = 0.0;
-    for (matx_int64_t i = 0; i < 100; ++i) {
+    for (matx_int_t i = 0; i < 100; ++i) {
         EXPECT_TRUE(fabs(M->data[i]) < 6.0); /* 6 sigma is extremely unlikely */
         sum += M->data[i];
     }
@@ -502,7 +502,7 @@ TEST(core_random, dense_rand_normal_complex)
     ASSERT_EQ(matx_dense_z_i8_rand_normal(M, 5.0, -3.0, 1.0, 77), MATX_OK);
 
     double sum_re = 0.0, sum_im = 0.0;
-    for (matx_int64_t i = 0; i < 50; ++i) {
+    for (matx_int_t i = 0; i < 50; ++i) {
         sum_re += M->data[i].real;
         sum_im += M->data[i].imag;
     }

@@ -48,13 +48,13 @@ typedef struct matx_sparse_iterative_options_t {
     matx_sparse_iterative_executor_t executor;
     matx_double relative_tolerance;
     matx_double absolute_tolerance;
-    matx_int64_t max_iterations;
-    matx_int64_t gmres_restart;
+    matx_int_t max_iterations;
+    matx_int_t gmres_restart;
     matx_bool use_initial_guess;
 } matx_sparse_iterative_options_t;
 
 typedef struct matx_sparse_iterative_result_t {
-    matx_int64_t iterations;
+    matx_int_t iterations;
     matx_double residual_norm;
     matx_double relative_residual;
     matx_sparse_iterative_reason_t reason;

@@ -56,6 +56,7 @@ include(DepPETSc)
 include(DepHYPRE)
 
 # ---- MatX library subdirectories ----
+include(MatXInteger)
 include(MatXProvider)
 if(WIN32 AND BUILD_SHARED_LIBS AND NOT CMAKE_RUNTIME_OUTPUT_DIRECTORY)
   # Keep the test executable and all MatX DLLs together for Windows loading.
@@ -70,6 +71,12 @@ add_subdirectory(dense_blas)
 add_subdirectory(sparse_blas)
 add_subdirectory(dense_solve)
 add_subdirectory(sparse_solve)
+
+if(NOT MATX_ILP64)
+  foreach(module IN ITEMS types tools core io vec_blas dense_blas sparse_blas dense_solve sparse_solve)
+    set_target_properties(matx_${module} PROPERTIES OUTPUT_NAME matx_${module}_i4)
+  endforeach()
+endif()
 
 if(MATX_BUILD_TESTS)
   enable_testing()
@@ -141,10 +148,10 @@ if(MATX_ENABLE_SUITESPARSE)
 endif()
 
 if(MATX_ENABLE_SUPERLU)
-  install(DIRECTORY "${MATX_SUPERLU_PREFIX}/bin/" DESTINATION ${CMAKE_INSTALL_BINDIR} OPTIONAL FILES_MATCHING PATTERN "*.dll")
+  install(DIRECTORY "${MATX_SUPERLU_PREFIX}/bin/" DESTINATION ${CMAKE_INSTALL_BINDIR} OPTIONAL FILES_MATCHING PATTERN "*matx_superlu_${MATX_INDEX_SUFFIX}.dll")
   # Only the private adapted library is a runtime/link dependency.
   install(DIRECTORY "${MATX_SUPERLU_PREFIX}/lib/"
-    DESTINATION ${CMAKE_INSTALL_LIBDIR} FILES_MATCHING PATTERN "*matx_superlu_ilp64*")
+    DESTINATION ${CMAKE_INSTALL_LIBDIR} FILES_MATCHING PATTERN "*matx_superlu_${MATX_INDEX_SUFFIX}*")
 endif()
 
 if(MATX_ENABLE_MUMPS)

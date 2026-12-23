@@ -24,7 +24,7 @@ struct Factor {
         auto alloc = matx_alloc_default();
         solver = matx_sparse_linsolve_by_type(kind, alloc);
         chol = use_chol;
-        matx_int64_t r[]{0,0,1,1}, c[]{0,1,0,1};
+        matx_int_t r[]{0,0,1,1}, c[]{0,1,0,1};
         double data[]{4,1,1,3};
         matx_coo_d_i8_t A{};
         auto st = matx_coo_sparse_d_i8_create(&alloc,&A,2,2,4,r,c,data);
@@ -109,7 +109,7 @@ TEST(solver_coexistence, complex_band)
 {
     // Exercise supernodal solves on a wider complex band with known solution.
     constexpr int n = 96;
-    std::vector<matx_int64_t> rows, cols;
+    std::vector<matx_int_t> rows, cols;
     std::vector<matx_complex_d_t> values;
     matx_complex_d_t rhs[n]{}, x[n]{};
     for (int i=0; i<n; ++i) {
