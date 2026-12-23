@@ -18,6 +18,10 @@ int main()
     auto vec = matx_vec_default();
     auto sp = matx_sparse_default();
     std::puts(matx_backend_get_name());
+    const char* sparse_name = matx_sparse_backend_name(sp.kind);
+    std::printf("Sparse BLAS %s\n", sparse_name);
+    if (std::strcmp(std::strcmp(EXPECTED_SPARSE, "NATIVE") ? EXPECTED_SPARSE : "REFERENCE",
+                    sparse_name)) return 5;
     matx_sparse_linsolve_backend_kind_t kinds[6]{};
     const auto count = matx_sparse_solver_list(kinds, 6);
     for (size_t i=0; i<count; ++i) {

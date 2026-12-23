@@ -2242,7 +2242,7 @@ matx_sparse_backend_t matx_sparse_make_reference_grb(void)
 }
 
 #else
-/* Reuse the direct COO kernels when neither optional library is present. */
+/* Shared by the native backend and AOCL for non-contiguous or aliased operands. */
 matx_status_t matx_native_dsp2md(double, matx_coo_d_i8_t, matx_coo_d_i8_t,
                                  double, matx_dense_d_i8_t);
 
@@ -2290,6 +2290,8 @@ static matx_status_t native_normfro_z(matx_coo_z_i8_t a, double* out)
         a->rows, a->columns, NULL, a->values, MATX_SPARSE_NORM_FROBENIUS, out);
 }
 
+void matx_set_native_norms(matx_sparse_backend_t* b);
+
 void matx_set_native_coo_ops(matx_sparse_backend_t* b)
 {
     b->vt.spmv_d_i8 = ref_spmv_d_i8_coo;
@@ -2298,6 +2300,11 @@ void matx_set_native_coo_ops(matx_sparse_backend_t* b)
     b->vt.spmm_z_i8 = ref_spmm_z_i8_coo;
     b->vt.dsp2md_d_i8 = matx_native_dsp2md;
     b->vt.zsp2md_z_i8 = matx_native_zsp2md;
+    matx_set_native_norms(b);
+}
+
+void matx_set_native_norms(matx_sparse_backend_t* b)
+{
     b->vt.norm1_mat_d_i8 = native_norm1_d;
     b->vt.norminf_mat_d_i8 = native_norminf_d;
     b->vt.normfro_mat_d_i8 = native_normfro_d;

@@ -37,8 +37,9 @@ if(MATX_ENABLE_GRAPHBLAS)
 endif()
 
 if(MATX_ENABLE_AOCL_SPARSE)
+    include(MatXAOCLSparse)
     target_compile_definitions(${PROJECT_NAME} PRIVATE MATX_HAVE_AOCL_SPARSE=1)
-    target_link_libraries(${PROJECT_NAME} PRIVATE aoclsparse::aoclsparse)
+    target_link_libraries(${PROJECT_NAME} PRIVATE matx_aocl_sparse)
 endif()
 
 target_sources(${PROJECT_NAME}

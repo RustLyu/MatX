@@ -1287,7 +1287,8 @@ TEST(compute_sparse, spgemm_d_outer_product_fill_in)
     ASSERT_EQ(matx_coo_sparse_d_i8_create(&alloc, &B, 1, 9, 9, zeros, indices, values), MATX_OK);
     ASSERT_EQ(matx_coo_sparse_d_i8_create(&alloc, &C, 9, 9, 81, nullptr, nullptr, nullptr), MATX_OK);
     ASSERT_EQ(matx_coo_sparse_d_i8_create(&alloc, &small, 9, 9, 1, indices, indices, values), MATX_OK);
-    for (auto backend : {matx_sparse_default(), matx_sparse_by_type(MATX_SPARSE_BACKEND_AOCL_CPARSE)}) {
+    {
+        auto backend = matx_sparse_default();
         ASSERT_EQ(matx_spgemm_coo_d_i8(&backend, alpha, A, B, C), MATX_OK);
         ASSERT_EQ(C->nnz, 81);
         bool seen[81] = {};
@@ -1324,7 +1325,8 @@ TEST(compute_sparse, spgemm_z_outer_product_fill_in)
     ASSERT_EQ(matx_coo_sparse_z_i8_create(&alloc, &B, 1, 9, 9, zeros, indices, values), MATX_OK);
     ASSERT_EQ(matx_coo_sparse_z_i8_create(&alloc, &C, 9, 9, 81, nullptr, nullptr, nullptr), MATX_OK);
     ASSERT_EQ(matx_coo_sparse_z_i8_create(&alloc, &small, 9, 9, 1, indices, indices, values), MATX_OK);
-    for (auto backend : {matx_sparse_default(), matx_sparse_by_type(MATX_SPARSE_BACKEND_AOCL_CPARSE)}) {
+    {
+        auto backend = matx_sparse_default();
         ASSERT_EQ(matx_spgemm_coo_z_i8(&backend, alpha, A, B, C), MATX_OK);
         ASSERT_EQ(C->nnz, 81);
         bool seen[81] = {};
@@ -1547,5 +1549,40 @@ TEST(compute_sparse, sptrsv_coo_z_i8_lower)
 
     matx_vec_z_i8_destroy(&a, x);
     matx_coo_sparse_z_i8_destroy(&a, L);
+    matx_finalize(&backend);
+}
+
+TEST(compute_sparse, selected_backend_reuses_and_invalidates_csr)
+{
+    auto alloc = matx_alloc_default();
+    auto backend = matx_sparse_default();
+    const bool aocl = backend.kind == MATX_SPARSE_BACKEND_AOCL_SPARSE;
+    auto requested = matx_sparse_by_type(MATX_SPARSE_BACKEND_AOCL_SPARSE);
+    EXPECT_EQ(requested.vt.spmv_d_i8 != nullptr, aocl);
+    matx_int_t rows[] = {1, 0, 0}, cols[] = {1, 0, 0};
+    double values[] = {3, 1, 1};
+    matx_coo_d_t A = nullptr;
+    matx_vec_d_t x = nullptr, y = nullptr;
+    ASSERT_EQ(matx_coo_sparse_d_create(&alloc, &A, 2, 2, 3, rows, cols, values), MATX_OK);
+    ASSERT_EQ(matx_vec_d_create(&alloc, &x, nullptr, 2), MATX_OK);
+    ASSERT_EQ(matx_vec_d_create(&alloc, &y, nullptr, 2), MATX_OK);
+    x->data[0] = 2; x->data[1] = 4;
+    y->data[0] = 1; y->data[1] = 1;
+    ASSERT_EQ(matx_spmv_coo_d(&backend, 2, A, x, 1, y), MATX_OK);
+    EXPECT_EQ(y->data[0], 9.0);
+    EXPECT_EQ(y->data[1], 25.0);
+    auto handle = MATX_HANDLE(A, MATX_HANDLE_TYPE_AOCL_MATRIX);
+    EXPECT_EQ(handle->impl != nullptr, aocl);
+    auto first = handle->impl;
+    ASSERT_EQ(matx_spmv_coo_d(&backend, 1, A, x, 0, y), MATX_OK);
+    EXPECT_EQ(handle->impl == first, true);
+    ASSERT_EQ(matx_scale_rows_coo_d(&backend, A, x), MATX_OK);
+    EXPECT_EQ(handle->impl == nullptr, true);
+    ASSERT_EQ(matx_spmv_coo_d(&backend, 1, A, x, 0, y), MATX_OK);
+    EXPECT_EQ(y->data[0], 8.0);
+    EXPECT_EQ(y->data[1], 48.0);
+    matx_vec_d_destroy(&alloc, x);
+    matx_vec_d_destroy(&alloc, y);
+    matx_coo_sparse_d_destroy(&alloc, A);
     matx_finalize(&backend);
 }

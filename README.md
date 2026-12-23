@@ -41,7 +41,7 @@ flowchart TD
     provider -.-> AOCL[BLIS + libFLAME]
     provider -.-> Netlib
     sparse_blas --> compressed[Native CSR and CSC operations]
-    sparse_blas --> sparse_ops[GraphBLAS or AOCL-Sparse]
+    sparse_blas --> sparse_ops[GraphBLAS, AOCL-Sparse or native]
     sparse_solve --> direct[SuiteSparse / SuperLU / MUMPS]
     sparse_solve --> iterative[Ginkgo / PETSc / hypre]
 ```
@@ -109,6 +109,29 @@ presets independently. The Netlib SDK requires the matching external
 LAPACK pivots. Cross builds need an emulator or an independently verified
 Netlib installation with `MATX_NETLIB_ASSUME_MATCHING_ABI=ON`.
 
+### Sparse BLAS
+
+Choose sparse kernels separately from the dense provider. For example,
+
+```sh
+cmake -S . -B build_i4/aocl-static -G Ninja -DMATX_BACKEND=OPENBLAS -DMATX_INTEGER_SIZE=32 -DMATX_SPARSE_BLAS_BACKEND=AOCL_SPARSE
+```
+
+Use a separate build and install directory per combination. In `AUTO`,
+AMD_AOCL or the legacy `MATX_ENABLE_AOCL_SPARSE=ON` selects AOCL-Sparse.
+Other builds use GraphBLAS if enabled with SuiteSparse, otherwise native kernels.
+The SDK exports `MatX_SPARSE_BLAS_BACKEND`. At runtime inspect
+`matx_sparse_backend_name(matx_sparse_default().kind)`.
+
+The AOCL-Sparse 5.3 build uses AMD sparse kernels and the AOCL-Utils CPU
+detector. It omits AMD iterative solvers to avoid bringing BLIS and libFLAME
+into an OpenBLAS or Netlib build. It requires an x86-64 target with AVX2,
+FMA, BMI and BMI2, and a GNU-compatible compiler. The cached CSR conversion
+serves real and complex COO SpMV, SpMM and sparse products with dense output.
+Strided vectors, aliased operands and mixed dense layouts use native kernels.
+Compressed CSR/CSC operations, sparse-output SpGEMM and triangular solves
+retain their MatX implementations. SuiteSparse direct solvers remain independent.
+
 ### Integer width
 
 Each build selects one BLAS provider and one integer ABI. The default is
@@ -168,7 +191,8 @@ Check status values for unavailable features.
 | `-DMATX_ENABLE_SUPERLU` | `ON` | Build the adapted SuperLU |
 | `-DMATX_ENABLE_MUMPS` | `ON` | Sequential MUMPS with the selected integer width |
 | `-DMATX_MUMPS_ROOT` | empty | Optional dedicated sequential MUMPS prefix using the same BLAS integer ABI. Otherwise build from source with a Fortran compiler |
-| `-DMATX_ENABLE_GRAPHBLAS` | `ON` | GraphBLAS sparse operations |
+| `-DMATX_SPARSE_BLAS_BACKEND` | `AUTO` | `GRAPHBLAS`, `AOCL_SPARSE` or `NATIVE` |
+| `-DMATX_ENABLE_GRAPHBLAS` | `ON` | Allow GraphBLAS in automatic selection |
 | `-DMATX_ENABLE_GINKGO` | `OFF` | Ginkgo iterative sparse solver backend |
 | `-DMATX_ENABLE_PETSC` | `OFF` | PETSc KSP iterative sparse solver backend |
 | `-DMATX_ENABLE_HYPRE` | `OFF` | hypre iterative sparse solver backend |

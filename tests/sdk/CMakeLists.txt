@@ -7,3 +7,9 @@ target_link_libraries(consumer PRIVATE MatX::matx_dense_blas MatX::matx_vec_blas
 target_compile_definitions(consumer PRIVATE EXPECTED_BACKEND="${MatX_BACKEND}")
 
 target_compile_definitions(consumer PRIVATE EXPECTED_BITS=${MatX_INTEGER_SIZE})
+
+target_compile_definitions(consumer PRIVATE EXPECTED_SPARSE="${MatX_SPARSE_BLAS_BACKEND}")
+
+if(MatX_BACKEND STREQUAL "OPENBLAS" AND (TARGET amdblis::amdblis OR TARGET libflame::libflame))
+  message(FATAL_ERROR "OpenBLAS SDK unexpectedly imported BLIS or libFLAME")
+endif()

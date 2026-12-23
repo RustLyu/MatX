@@ -1,9 +1,5 @@
 project(matx_benchmarks CXX)
 
-if(NOT MATX_ENABLE_GRAPHBLAS)
-  message(FATAL_ERROR "MATX_BUILD_BENCHMARKS requires MATX_ENABLE_GRAPHBLAS=ON")
-endif()
-
 find_package(OpenMP REQUIRED)
 
 add_executable(matx_benchmarks matx_benchmarks.cpp)

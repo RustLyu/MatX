@@ -46,11 +46,16 @@ if(WIN32)
   set(DLL_GLOB_PATTERNS "")
 
   # OpenBLAS
-  file(GLOB openblas_dlls "${DEPEND_LIB_OUTPUT}/openblas/bin/*.dll")
-  list(APPEND DLL_FILES ${openblas_dlls})
+  if(MATX_ENABLE_OPENBLAS)
+    file(GLOB openblas_dlls "${DEPEND_LIB_OUTPUT}/openblas/bin/*.dll")
+    list(APPEND DLL_FILES ${openblas_dlls})
+  endif()
 
   # SuiteSparse
   file(GLOB suitesparse_dlls "${DEPEND_LIB_OUTPUT}/suitesparse/bin/*.dll")
+  if(NOT MATX_ENABLE_GRAPHBLAS)
+    list(FILTER suitesparse_dlls EXCLUDE REGEX "[Gg]raph[Bb][Ll][Aa][Ss]")
+  endif()
   list(APPEND DLL_FILES ${suitesparse_dlls})
 
   # SuperLU (optional)
@@ -102,3 +107,9 @@ target_link_libraries(matx_tests PRIVATE Threads::Threads)
 target_compile_definitions(matx_tests PRIVATE
     MATX_TEST_MUMPS=$<BOOL:${MATX_ENABLE_MUMPS}>
     MATX_TEST_SUPERLU=$<BOOL:${MATX_ENABLE_SUPERLU}>)
+
+if(MATX_ENABLE_AOCL_SPARSE AND CMAKE_NM AND NOT MSVC)
+  add_test(NAME matx_sparse_symbols COMMAND "${CMAKE_COMMAND}"
+    "-DNM=${CMAKE_NM}" "-DARCHIVE=$<TARGET_FILE:matx_aocl_sparse>"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/sparse_symbols.cmake")
+endif()

@@ -1,6 +1,6 @@
 # =========================================================
 # DepAOCL.cmake
-# AMD AOCL stack: AOCL-utils, BLIS, libflame, aocl-sparse
+# Dense AMD AOCL stack: AOCL-utils, BLIS, libflame
 # (when MATX_BACKEND=AMD_AOCL)
 # =========================================================
 
@@ -220,59 +220,4 @@ if(MATX_ENABLE_LIBFLAME)
 
     set(aoclutils_DIR "${CMAKE_CURRENT_SOURCE_DIR}/aocl_cmake/")
     find_package(aoclutils REQUIRED)
-endif()
-
-# ---- AOCL Sparse ----
-if(MATX_ENABLE_AOCL_SPARSE)
-
-    FetchContent_Declare(
-        aocl-sparse
-        GIT_REPOSITORY https://github.com/amd/aocl-sparse.git
-        GIT_TAG 5.3
-    )
-    FetchContent_GetProperties(aocl-sparse)
-
-    if(NOT aocl-sparse_POPULATED)
-        FetchContent_Populate(aocl-sparse)
-    endif()
-
-    execute_process(
-        COMMAND ${CMAKE_COMMAND}
-        -S ${aocl-sparse_SOURCE_DIR}
-        -B ${aocl-sparse_BINARY_DIR}
-        -DCMAKE_BUILD_TYPE=RELEASE
-        -DBLIS_CONFIG_FAMILY=auto
-        -DCMAKE_AOCL_ROOT=${AOCL_ROOT}
-        -DSUPPORT_OMP=ON
-        -DBUILD_ILP64=${MATX_ILP64}
-        -DCMAKE_INSTALL_PREFIX=${AOCL_ROOT}
-        -DBUILD_SHARED_LIBS=ON
-        RESULT_VARIABLE AOCLSPARSE_CONFIG_RESULT
-    )
-    if(NOT AOCLSPARSE_CONFIG_RESULT EQUAL 0)
-        message(FATAL_ERROR "AOCL Sparse configure failed")
-    endif()
-
-    execute_process(
-        COMMAND ${CMAKE_COMMAND}
-        --build ${aocl-sparse_BINARY_DIR}
-        --parallel ${BUILD_JOBS}
-        RESULT_VARIABLE libaoclsparse_BUILD_RESULT
-    )
-    if(NOT libaoclsparse_BUILD_RESULT EQUAL 0)
-        message(FATAL_ERROR "AOCL Sparse build failed")
-    endif()
-
-    execute_process(
-        COMMAND ${CMAKE_COMMAND}
-        --install ${aocl-sparse_BINARY_DIR}
-        RESULT_VARIABLE AOCLSPARSE_INSTALL_RESULT
-    )
-
-    if(NOT AOCLSPARSE_INSTALL_RESULT EQUAL 0)
-        message(FATAL_ERROR "AOCL Sparse install failed")
-    endif()
-
-    set(aoclsparse_DIR "${CMAKE_CURRENT_SOURCE_DIR}/aocl_cmake/")
-    find_package(aoclsparse REQUIRED)
 endif()

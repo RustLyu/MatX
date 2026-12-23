@@ -323,7 +323,7 @@ MATX_SPARSE_BLAS_API int coo_to_csr_optimized(const matx_alloc_t* alloc,
     memset(csr->row_ptr, 0, ((size_t) nrows + 1) * sizeof(matx_int_t));
     for (matx_int_t i = 0; i < nnz; ++i) {
         const matx_int_t row = coo_row[i];
-        if (row < 0 || row >= nrows) {
+        if (row < 0 || row >= nrows || coo_col[i] < 0 || coo_col[i] >= ncols) {
             free_csr_matrix(alloc, csr);
             MATX_ERROR("COO index out of bounds at position %lld", (long long) i);
             return -1;

@@ -15,10 +15,19 @@
 #include "aoclsparse_types.h"
 #endif
 
-/* Direct COO crossover thresholds — same as GraphBLAS backend. */
-#define MATX_AOCL_DIRECT_SPMV_MAX_NNZ 3000000
-#define MATX_AOCL_DIRECT_SPMM_MAX_PRODUCTS 50000000
-#define MATX_AOCL_SPMM_COO_K_TILE 256
+#if MATX_HAVE_AOCL_SPARSE
+_Static_assert(sizeof(aoclsparse_int) == sizeof(matx_int_t), "AOCL index ABI mismatch");
+_Static_assert(sizeof(aoclsparse_double_complex) == sizeof(matx_complex_d_t), "AOCL complex ABI mismatch");
+void matx_set_native_norms(matx_sparse_backend_t*);
+void matx_set_native_coo_ops(matx_sparse_backend_t*);
+
+static matx_sparse_backend_t native_ops(void)
+{
+    matx_sparse_backend_t b = {0};
+    matx_set_native_coo_ops(&b);
+    return b;
+}
+#endif
 
 /* Hash-table entry for duplicate-coordinate coalescing in spadd. */
 typedef struct {
@@ -169,61 +178,10 @@ static matx_status_t ref_spmv_z_i8_aocl(matx_complex_d_t alpha,
                                         matx_vec_z_i8_t y)
 {
 #if MATX_HAVE_AOCL_SPARSE
-    if (!A || !x || !y) {
-        MATX_ERROR("%s: invalid argument", __func__);
+    if (!A || !x || !y || A->ncols != x->n || A->nrows != y->n)
         return MATX_ERR_INVALID_ARG;
-    }
-
-    if (A->ncols != x->n || A->nrows != y->n) {
-        MATX_ERROR("%s: invalid argument", __func__);
-        return MATX_ERR_INVALID_ARG;
-    }
-
-    /* Small-nnz crossover: direct COO loop avoids AOCL CSR conversion overhead. */
-    if (A->nnz <= MATX_AOCL_DIRECT_SPMV_MAX_NNZ) {
-        const matx_int_t x_stride = x->stride, y_stride = y->stride;
-        const matx_complex_d_t* x_data = (const matx_complex_d_t*) x->data;
-        matx_complex_d_t* y_data = (matx_complex_d_t*) y->data;
-        matx_complex_d_t* x_saved = NULL;
-        matx_complex_d_t  x_stack[1024];
-        /* When x and y alias (same data pointer), beta scaling would
-           overwrite x before the compute loop reads it. Save a copy. */
-        if (x->data == y->data) {
-            if (y->n <= 1024) {
-                memcpy(x_stack, x->data, (size_t) y->n * sizeof(matx_complex_d_t));
-                x_data = x_stack;
-            } else {
-                x_saved = (matx_complex_d_t*) malloc((size_t) y->n * sizeof(matx_complex_d_t));
-                if (!x_saved) return MATX_ERR_OUT_OF_MEMORY;
-                memcpy(x_saved, x->data, (size_t) y->n * sizeof(matx_complex_d_t));
-                x_data = x_saved;
-            }
-        }
-        for (matx_int_t i = 0; i < y->n; ++i) {
-            y_data[i * y_stride].real = (beta.real != 0.0 || beta.imag != 0.0)
-                ? beta.real * y_data[i * y_stride].real - beta.imag * y_data[i * y_stride].imag
-                : 0.0;
-            y_data[i * y_stride].imag = (beta.real != 0.0 || beta.imag != 0.0)
-                ? beta.real * y_data[i * y_stride].imag + beta.imag * y_data[i * y_stride].real
-                : 0.0;
-        }
-        if (alpha.real != 0.0 || alpha.imag != 0.0) {
-            for (matx_int_t k = 0; k < A->nnz; ++k) {
-                const matx_int_t r = A->rows[k], c = A->columns[k];
-                const matx_double av_re = A->values[k].real, av_im = A->values[k].imag;
-                const matx_double xv_re = x_data[c * x_stride].real, xv_im = x_data[c * x_stride].imag;
-                /* alpha * A_val * x_val */
-                const matx_double prod_re = alpha.real * (av_re * xv_re - av_im * xv_im)
-                                          - alpha.imag * (av_re * xv_im + av_im * xv_re);
-                const matx_double prod_im = alpha.real * (av_re * xv_im + av_im * xv_re)
-                                          + alpha.imag * (av_re * xv_re - av_im * xv_im);
-                y_data[r * y_stride].real += prod_re;
-                y_data[r * y_stride].imag += prod_im;
-            }
-        }
-        free(x_saved);
-        return MATX_OK;
-    }
+    if (x->stride != 1 || y->stride != 1 || x->data == y->data || !A->nnz)
+        return native_ops().vt.spmv_z_i8(alpha, A, x, beta, y);
 
     if (MATX_HANDLE(A, MATX_HANDLE_TYPE_AOCL_MATRIX)->valid <= 0) {
         if (coo_2_aocl_z_i8(A) != 0) {
@@ -233,7 +191,8 @@ static matx_status_t ref_spmv_z_i8_aocl(matx_complex_d_t alpha,
     }
 
     aoclsparse_mat_descr descr;
-    aoclsparse_create_mat_descr(&descr);
+    if (aoclsparse_create_mat_descr(&descr) != aoclsparse_status_success)
+        return MATX_ERR_OUT_OF_MEMORY;
 
     aoclsparse_set_mat_type(descr, aoclsparse_matrix_type_general);
     aoclsparse_set_mat_diag_type(descr, aoclsparse_diag_type_non_unit);
@@ -272,61 +231,10 @@ static matx_status_t ref_spmm_z_i8_aocl(matx_complex_d_t alpha,
                                         matx_dense_z_i8_t C)
 {
 #if MATX_HAVE_AOCL_SPARSE
-    if (!A || !B || !C) {
-        MATX_ERROR("%s: invalid argument", __func__);
+    if (!A || !B || !C || A->ncols != B->nrows || A->nrows != C->nrows || B->ncols != C->ncols)
         return MATX_ERR_INVALID_ARG;
-    }
-
-    /* Small-nnz crossover: direct COO MM avoids AOCL CSR conversion overhead. */
-    if (A->nnz <= MATX_AOCL_DIRECT_SPMV_MAX_NNZ
-        && A->nnz <= MATX_AOCL_DIRECT_SPMM_MAX_PRODUCTS / B->ncols) {
-        matx_complex_d_t* c = (matx_complex_d_t*) C->data;
-        const matx_complex_d_t* b = (const matx_complex_d_t*) B->data;
-        const matx_int_t ldc = C->stride, ldb = B->stride;
-        const matx_layout_t layout = C->layout;
-
-        for (matx_int_t j = 0; j < B->ncols; ++j) {
-            for (matx_int_t i = 0; i < C->nrows; ++i) {
-                const size_t idx = (layout == MATX_COL_MAJOR)
-                    ? (size_t) i + (size_t) j * ldc : (size_t) i * ldc + (size_t) j;
-                if (beta.real != 0.0 || beta.imag != 0.0) {
-                    c[idx].real = beta.real * c[idx].real - beta.imag * c[idx].imag;
-                    c[idx].imag = beta.real * c[idx].imag + beta.imag * c[idx].real;
-                } else {
-                    c[idx].real = 0.0;
-                    c[idx].imag = 0.0;
-                }
-            }
-        }
-        if (alpha.real != 0.0 || alpha.imag != 0.0) {
-            /* COO-tiled SpMM: keep a slice of nnz entries in L1 while
-               streaming all RHS columns.  Mirrors the GraphBLAS path. */
-            for (matx_int_t k_begin = 0; k_begin < A->nnz;) {
-                const matx_int_t remaining = A->nnz - k_begin;
-                const matx_int_t k_end
-                    = k_begin + (remaining < MATX_AOCL_SPMM_COO_K_TILE
-                                     ? remaining : MATX_AOCL_SPMM_COO_K_TILE);
-                for (matx_int_t j = 0; j < B->ncols; ++j) {
-                    for (matx_int_t k = k_begin; k < k_end; ++k) {
-                        const matx_int_t r = A->rows[k], col = A->columns[k];
-                        const matx_double av_re = A->values[k].real, av_im = A->values[k].imag;
-                        const matx_double s_re = alpha.real * av_re - alpha.imag * av_im;
-                        const matx_double s_im = alpha.real * av_im + alpha.imag * av_re;
-                        const size_t b_idx = (layout == MATX_COL_MAJOR)
-                            ? (size_t) col + (size_t) j * ldb : (size_t) col * ldb + (size_t) j;
-                        const size_t c_idx = (layout == MATX_COL_MAJOR)
-                            ? (size_t) r + (size_t) j * ldc : (size_t) r * ldc + (size_t) j;
-                        const matx_double bv_re = b[b_idx].real;
-                        const matx_double bv_im = b[b_idx].imag;
-                        c[c_idx].real += s_re * bv_re - s_im * bv_im;
-                        c[c_idx].imag += s_re * bv_im + s_im * bv_re;
-                    }
-                }
-                k_begin = k_end;
-            }
-        }
-        return MATX_OK;
-    }
+    if (B->layout != C->layout || B->data == C->data || !A->nnz)
+        return native_ops().vt.spmm_z_i8(alpha, A, B, beta, C);
 
     if (MATX_HANDLE(A, MATX_HANDLE_TYPE_AOCL_MATRIX)->valid <= 0) {
         if (coo_2_aocl_z_i8(A) != 0) {
@@ -336,7 +244,8 @@ static matx_status_t ref_spmm_z_i8_aocl(matx_complex_d_t alpha,
     }
 
     aoclsparse_mat_descr descr;
-    aoclsparse_create_mat_descr(&descr);
+    if (aoclsparse_create_mat_descr(&descr) != aoclsparse_status_success)
+        return MATX_ERR_OUT_OF_MEMORY;
 
     aoclsparse_set_mat_type(descr, aoclsparse_matrix_type_general);
 
@@ -347,13 +256,13 @@ static matx_status_t ref_spmm_z_i8_aocl(matx_complex_d_t alpha,
                                                  a,
                                                  (aoclsparse_matrix) MATX_HANDLE(A, MATX_HANDLE_TYPE_AOCL_MATRIX)->impl,
                                                  descr,
-                                                 aoclsparse_order_row,
+                                                 C->layout == MATX_COL_MAJOR ? aoclsparse_order_column : aoclsparse_order_row,
                                                  (aoclsparse_double_complex*) B->data,
                                                  B->ncols,
                                                  B->stride,
                                                  b,
                                                  (aoclsparse_double_complex*) C->data,
-                                                 C->ncols);
+                                                 C->stride);
     aoclsparse_destroy_mat_descr(descr);
     if (status != aoclsparse_status_success) {
         MATX_ERROR("aoclsparse_zcsrmm error: %d", status);
@@ -372,41 +281,10 @@ static matx_status_t ref_spmv_d_i8_aocl(
     matx_double alpha, matx_coo_d_i8_t A, matx_vec_d_i8_t x, matx_double beta, matx_vec_d_i8_t y)
 {
 #if MATX_HAVE_AOCL_SPARSE
-
-    if (!A || !x || !y) {
-        MATX_ERROR("%s: invalid argument", __func__);
+    if (!A || !x || !y || A->ncols != x->n || A->nrows != y->n)
         return MATX_ERR_INVALID_ARG;
-    }
-
-    /* Small-nnz crossover: direct COO loop avoids AOCL CSR conversion overhead. */
-    if (A->nnz <= MATX_AOCL_DIRECT_SPMV_MAX_NNZ) {
-        const matx_int_t x_stride = x->stride, y_stride = y->stride;
-        const matx_double* x_data = x->data;
-        matx_double* x_saved = NULL;
-        matx_double  x_stack[1024];
-        /* When x and y alias (same data pointer), beta scaling would
-           overwrite x before the compute loop reads it. Save a copy. */
-        if (x->data == y->data) {
-            if (y->n <= 1024) {
-                memcpy(x_stack, x->data, (size_t) y->n * sizeof(matx_double));
-                x_data = x_stack;
-            } else {
-                x_saved = (matx_double*) malloc((size_t) y->n * sizeof(matx_double));
-                if (!x_saved) return MATX_ERR_OUT_OF_MEMORY;
-                memcpy(x_saved, x->data, (size_t) y->n * sizeof(matx_double));
-                x_data = x_saved;
-            }
-        }
-        for (matx_int_t i = 0; i < y->n; ++i)
-            y->data[i * y_stride] = (beta != 0.0) ? beta * y->data[i * y_stride] : 0.0;
-        if (alpha != 0.0) {
-            for (matx_int_t k = 0; k < A->nnz; ++k)
-                y->data[A->rows[k] * y_stride]
-                    += alpha * A->values[k] * x_data[A->columns[k] * x_stride];
-        }
-        free(x_saved);
-        return MATX_OK;
-    }
+    if (x->stride != 1 || y->stride != 1 || x->data == y->data || !A->nnz)
+        return native_ops().vt.spmv_d_i8(alpha, A, x, beta, y);
 
     if (MATX_HANDLE(A, MATX_HANDLE_TYPE_AOCL_MATRIX)->valid <= 0) {
         if (coo_2_aocl_d_i8(A) != 0) {
@@ -416,21 +294,13 @@ static matx_status_t ref_spmv_d_i8_aocl(
     }
 
     aoclsparse_mat_descr descr;
-    aoclsparse_create_mat_descr(&descr);
+    if (aoclsparse_create_mat_descr(&descr) != aoclsparse_status_success)
+        return MATX_ERR_OUT_OF_MEMORY;
 
     aoclsparse_set_mat_type(descr, aoclsparse_matrix_type_general);
     aoclsparse_set_mat_diag_type(descr, aoclsparse_diag_type_non_unit);
 
-    aoclsparse_status status = aoclsparse_set_mv_hint(MATX_HANDLE(A, MATX_HANDLE_TYPE_AOCL_MATRIX)->impl,
-                                                      aoclsparse_operation_none,
-                                                      descr,
-                                                      1);
-    if (status != aoclsparse_status_success) {
-        aoclsparse_destroy_mat_descr(descr);
-        MATX_ERROR("aoclsparse_set_mv_hint error: %d", status);
-        return MATX_ERR_INTERNAL;
-    }
-    status = aoclsparse_dmv(aoclsparse_operation_none,
+    aoclsparse_status status = aoclsparse_dmv(aoclsparse_operation_none,
                             &alpha,
                             (aoclsparse_matrix) MATX_HANDLE(A, MATX_HANDLE_TYPE_AOCL_MATRIX)->impl,
                             descr,
@@ -458,59 +328,10 @@ static matx_status_t ref_spmm_d_i8_aocl(matx_double alpha,
                                         matx_dense_d_i8_t C)
 {
 #if MATX_HAVE_AOCL_SPARSE
-    if (!A || !B || !C) {
-        MATX_ERROR("%s: invalid argument", __func__);
+    if (!A || !B || !C || A->ncols != B->nrows || A->nrows != C->nrows || B->ncols != C->ncols)
         return MATX_ERR_INVALID_ARG;
-    }
-
-    /* Small-nnz crossover: direct COO MM avoids AOCL CSR conversion overhead. */
-    if (A->nnz <= MATX_AOCL_DIRECT_SPMV_MAX_NNZ
-        && A->nnz <= MATX_AOCL_DIRECT_SPMM_MAX_PRODUCTS / B->ncols) {
-        const matx_int_t ldc = C->stride, ldb = B->stride;
-        const matx_layout_t layout = C->layout;
-        const matx_double* b_data = B->data;
-        matx_double* b_copy = NULL;
-        /* When B and C alias (same data pointer), beta scaling would
-           overwrite B before the compute loop reads it. Save a copy. */
-        if (B->data == C->data) {
-            const size_t b_elems = (size_t) B->nrows * (size_t) B->ncols;
-            b_copy = (matx_double*) malloc(b_elems * sizeof(matx_double));
-            if (!b_copy) return MATX_ERR_OUT_OF_MEMORY;
-            memcpy(b_copy, B->data, b_elems * sizeof(matx_double));
-            b_data = b_copy;
-        }
-
-        for (matx_int_t j = 0; j < B->ncols; ++j)
-            for (matx_int_t i = 0; i < C->nrows; ++i) {
-                const size_t idx = (layout == MATX_COL_MAJOR)
-                    ? (size_t) i + (size_t) j * ldc : (size_t) i * ldc + (size_t) j;
-                C->data[idx] = (beta != 0.0) ? beta * C->data[idx] : 0.0;
-            }
-        if (alpha != 0.0) {
-            /* COO-tiled SpMM: keep a slice of nnz entries in L1 while
-               streaming all RHS columns. */
-            for (matx_int_t k_begin = 0; k_begin < A->nnz;) {
-                const matx_int_t remaining = A->nnz - k_begin;
-                const matx_int_t k_end
-                    = k_begin + (remaining < MATX_AOCL_SPMM_COO_K_TILE
-                                     ? remaining : MATX_AOCL_SPMM_COO_K_TILE);
-                for (matx_int_t j = 0; j < B->ncols; ++j) {
-                    for (matx_int_t k = k_begin; k < k_end; ++k) {
-                        const matx_int_t r = A->rows[k], c = A->columns[k];
-                        const matx_double av = alpha * A->values[k];
-                        const size_t b_idx = (layout == MATX_COL_MAJOR)
-                            ? (size_t) c + (size_t) j * ldb : (size_t) c * ldb + (size_t) j;
-                        const size_t c_idx = (layout == MATX_COL_MAJOR)
-                            ? (size_t) r + (size_t) j * ldc : (size_t) r * ldc + (size_t) j;
-                        C->data[c_idx] += av * b_data[b_idx];
-                    }
-                }
-                k_begin = k_end;
-            }
-        }
-        free(b_copy);
-        return MATX_OK;
-    }
+    if (B->layout != C->layout || B->data == C->data || !A->nnz)
+        return native_ops().vt.spmm_d_i8(alpha, A, B, beta, C);
 
     if (MATX_HANDLE(A, MATX_HANDLE_TYPE_AOCL_MATRIX)->valid <= 0) {
         if (coo_2_aocl_d_i8(A) != 0) {
@@ -520,7 +341,8 @@ static matx_status_t ref_spmm_d_i8_aocl(matx_double alpha,
     }
 
     aoclsparse_mat_descr descr;
-    aoclsparse_create_mat_descr(&descr);
+    if (aoclsparse_create_mat_descr(&descr) != aoclsparse_status_success)
+        return MATX_ERR_OUT_OF_MEMORY;
 
     aoclsparse_set_mat_type(descr, aoclsparse_matrix_type_general);
     aoclsparse_set_mat_diag_type(descr, aoclsparse_diag_type_non_unit);
@@ -529,7 +351,7 @@ static matx_status_t ref_spmm_d_i8_aocl(matx_double alpha,
                                                  alpha,
                                                  (aoclsparse_matrix) MATX_HANDLE(A, MATX_HANDLE_TYPE_AOCL_MATRIX)->impl,
                                                  descr,
-                                                 aoclsparse_order_row,
+                                                 C->layout == MATX_COL_MAJOR ? aoclsparse_order_column : aoclsparse_order_row,
                                                  B->data,
                                                  B->ncols,
                                                  B->stride,
@@ -556,10 +378,10 @@ static matx_status_t ref_dsp2md_d_i8_aocl(
     matx_double alpha, matx_coo_d_i8_t A, matx_coo_d_i8_t B, matx_double beta, matx_dense_d_i8_t C)
 {
 #if MATX_HAVE_AOCL_SPARSE
-    if (!A || !B || !C) {
-        MATX_ERROR("%s: invalid argument", __func__);
+    if (!A || !B || !C || A->ncols != B->nrows || A->nrows != C->nrows || B->ncols != C->ncols)
         return MATX_ERR_INVALID_ARG;
-    }
+    if (!A->nnz || !B->nnz)
+        return native_ops().vt.dsp2md_d_i8(alpha, A, B, beta, C);
 
     if (MATX_HANDLE(A, MATX_HANDLE_TYPE_AOCL_MATRIX)->valid <= 0) {
         if (coo_2_aocl_d_i8(A) != 0) {
@@ -576,7 +398,8 @@ static matx_status_t ref_dsp2md_d_i8_aocl(
     }
 
     aoclsparse_mat_descr descr;
-    aoclsparse_create_mat_descr(&descr);
+    if (aoclsparse_create_mat_descr(&descr) != aoclsparse_status_success)
+        return MATX_ERR_OUT_OF_MEMORY;
 
     aoclsparse_set_mat_type(descr, aoclsparse_matrix_type_general);
     aoclsparse_set_mat_diag_type(descr, aoclsparse_diag_type_non_unit);
@@ -590,7 +413,7 @@ static matx_status_t ref_dsp2md_d_i8_aocl(
                                                  alpha,
                                                  beta,
                                                  C->data,
-                                                 aoclsparse_order_row,
+                                                 C->layout == MATX_COL_MAJOR ? aoclsparse_order_column : aoclsparse_order_row,
                                                  C->stride);
 
     aoclsparse_destroy_mat_descr(descr);
@@ -615,10 +438,10 @@ static matx_status_t ref_zsp2md_z_i8_aocl(matx_complex_d_t alpha,
                                           matx_dense_z_i8_t C)
 {
 #if MATX_HAVE_AOCL_SPARSE
-    if (!A || !B || !C) {
-        MATX_ERROR("%s: invalid argument", __func__);
+    if (!A || !B || !C || A->ncols != B->nrows || A->nrows != C->nrows || B->ncols != C->ncols)
         return MATX_ERR_INVALID_ARG;
-    }
+    if (!A->nnz || !B->nnz)
+        return native_ops().vt.zsp2md_z_i8(alpha, A, B, beta, C);
 
     if (MATX_HANDLE(A, MATX_HANDLE_TYPE_AOCL_MATRIX)->valid <= 0) {
         if (coo_2_aocl_z_i8(A) != 0) {
@@ -635,7 +458,8 @@ static matx_status_t ref_zsp2md_z_i8_aocl(matx_complex_d_t alpha,
     }
 
     aoclsparse_mat_descr descr;
-    aoclsparse_create_mat_descr(&descr);
+    if (aoclsparse_create_mat_descr(&descr) != aoclsparse_status_success)
+        return MATX_ERR_OUT_OF_MEMORY;
 
     aoclsparse_set_mat_type(descr, aoclsparse_matrix_type_general);
     aoclsparse_set_mat_diag_type(descr, aoclsparse_diag_type_non_unit);
@@ -652,7 +476,7 @@ static matx_status_t ref_zsp2md_z_i8_aocl(matx_complex_d_t alpha,
                                                  a,
                                                  b,
                                                  (void*) C->data,
-                                                 aoclsparse_order_row,
+                                                 C->layout == MATX_COL_MAJOR ? aoclsparse_order_column : aoclsparse_order_row,
                                                  C->stride);
 
     aoclsparse_destroy_mat_descr(descr);
@@ -717,11 +541,6 @@ static matx_status_t ref_conj_trans_z_i8_aocl(matx_coo_z_i8_t A, matx_coo_z_i8_t
         out->values[i].imag = -A->values[i].imag;
     }
 
-    /* Invalidate cached AOCL handle since COO data changed */
-    {
-        matx_handle_t* h = MATX_HANDLE(out, MATX_HANDLE_TYPE_AOCL_MATRIX);
-        if (h) h->valid = 0;
-    }
     return MATX_OK;
 }
 
@@ -730,135 +549,7 @@ static matx_status_t ref_finalize_aocl()
     return MATX_OK;
 }
 
-// ---- Sparse matrix norms ----
-
-static matx_status_t ref_norm1_mat_aocl(matx_coo_d_i8_t A, matx_double* out)
-{
-    if (!A || !out) {
-        MATX_ERROR("%s: invalid argument", __func__);
-        return MATX_ERR_INVALID_ARG;
-    }
-    matx_double* col_sums = (matx_double*) calloc((size_t) A->ncols, sizeof(matx_double));
-    if (!col_sums) {
-        MATX_ERROR("%s: out of memory", __func__);
-        return MATX_ERR_OUT_OF_MEMORY;
-    }
-    for (matx_int_t i = 0; i < A->nnz; ++i)
-        col_sums[A->columns[i]] += fabs(A->values[i]);
-    matx_double max_col = 0.0;
-    for (matx_int_t j = 0; j < A->ncols; ++j)
-        if (col_sums[j] > max_col)
-            max_col = col_sums[j];
-    free(col_sums);
-    *out = max_col;
-    return MATX_OK;
-}
-
-static matx_status_t ref_norminf_mat_aocl(matx_coo_d_i8_t A, matx_double* out)
-{
-    if (!A || !out) {
-        MATX_ERROR("%s: invalid argument", __func__);
-        return MATX_ERR_INVALID_ARG;
-    }
-    matx_double* row_sums = (matx_double*) calloc((size_t) A->nrows, sizeof(matx_double));
-    if (!row_sums) {
-        MATX_ERROR("%s: out of memory", __func__);
-        return MATX_ERR_OUT_OF_MEMORY;
-    }
-    for (matx_int_t i = 0; i < A->nnz; ++i)
-        row_sums[A->rows[i]] += fabs(A->values[i]);
-    matx_double max_row = 0.0;
-    for (matx_int_t i = 0; i < A->nrows; ++i)
-        if (row_sums[i] > max_row)
-            max_row = row_sums[i];
-    free(row_sums);
-    *out = max_row;
-    return MATX_OK;
-}
-
-static matx_status_t ref_normfro_mat_aocl(matx_coo_d_i8_t A, matx_double* out)
-{
-    if (!A || !out) {
-        MATX_ERROR("%s: invalid argument", __func__);
-        return MATX_ERR_INVALID_ARG;
-    }
-    matx_double sum = 0.0;
-    #pragma omp simd reduction(+:sum)
-    for (matx_int_t i = 0; i < A->nnz; ++i)
-        sum += A->values[i] * A->values[i];
-    *out = sqrt(sum);
-    return MATX_OK;
-}
-
-// ---- Sparse matrix norms (c64) ----
-
-static matx_status_t ref_norm1_mat_z_i8_aocl(matx_coo_z_i8_t A, matx_double* out)
-{
-    if (!A || !out) {
-        MATX_ERROR("%s: invalid argument", __func__);
-        return MATX_ERR_INVALID_ARG;
-    }
-    matx_double* col_sums = (matx_double*) calloc((size_t) A->ncols, sizeof(matx_double));
-    if (!col_sums) {
-        MATX_ERROR("%s: out of memory", __func__);
-        return MATX_ERR_OUT_OF_MEMORY;
-    }
-    for (matx_int_t i = 0; i < A->nnz; ++i) {
-        matx_double re = A->values[i].real;
-        matx_double im = A->values[i].imag;
-        col_sums[A->columns[i]] += sqrt(re * re + im * im);
-    }
-    matx_double max_col = 0.0;
-    for (matx_int_t j = 0; j < A->ncols; ++j)
-        if (col_sums[j] > max_col)
-            max_col = col_sums[j];
-    free(col_sums);
-    *out = max_col;
-    return MATX_OK;
-}
-
-static matx_status_t ref_norminf_mat_z_i8_aocl(matx_coo_z_i8_t A, matx_double* out)
-{
-    if (!A || !out) {
-        MATX_ERROR("%s: invalid argument", __func__);
-        return MATX_ERR_INVALID_ARG;
-    }
-    matx_double* row_sums = (matx_double*) calloc((size_t) A->nrows, sizeof(matx_double));
-    if (!row_sums) {
-        MATX_ERROR("%s: out of memory", __func__);
-        return MATX_ERR_OUT_OF_MEMORY;
-    }
-    for (matx_int_t i = 0; i < A->nnz; ++i) {
-        matx_double re = A->values[i].real;
-        matx_double im = A->values[i].imag;
-        row_sums[A->rows[i]] += sqrt(re * re + im * im);
-    }
-    matx_double max_row = 0.0;
-    for (matx_int_t i = 0; i < A->nrows; ++i)
-        if (row_sums[i] > max_row)
-            max_row = row_sums[i];
-    free(row_sums);
-    *out = max_row;
-    return MATX_OK;
-}
-
-static matx_status_t ref_normfro_mat_z_i8_aocl(matx_coo_z_i8_t A, matx_double* out)
-{
-    if (!A || !out) {
-        MATX_ERROR("%s: invalid argument", __func__);
-        return MATX_ERR_INVALID_ARG;
-    }
-    matx_double sum = 0.0;
-    #pragma omp simd reduction(+:sum)
-    for (matx_int_t i = 0; i < A->nnz; ++i) {
-        matx_double re = A->values[i].real;
-        matx_double im = A->values[i].imag;
-        sum += re * re + im * im;
-    }
-    *out = sqrt(sum);
-    return MATX_OK;
-}
-// ---- Sparse-sparse addition ----
+// ---- Sparse matrix addition ----
 
 static matx_status_t ref_spadd_d_i8_aocl(
     matx_double alpha, matx_coo_d_i8_t A, matx_double beta, matx_coo_d_i8_t B, matx_coo_d_i8_t out)
@@ -1412,7 +1103,7 @@ matx_sparse_backend_t matx_sparse_make_reference_aocl(void)
 {
     matx_sparse_backend_t b = {
 #if MATX_HAVE_AOCL_SPARSE
-        .kind = MATX_SPARSE_BACKEND_AOCL_CPARSE,
+        .kind = MATX_SPARSE_BACKEND_AOCL_SPARSE,
 #else
         .kind = MATX_SPARSE_BACKEND_REFERENCE,
 #endif
@@ -1427,12 +1118,6 @@ matx_sparse_backend_t matx_sparse_make_reference_aocl(void)
                                .transpose_z_i8 = ref_transpose_z_i8_aocl,
                                .conj_trans_z_i8 = ref_conj_trans_z_i8_aocl,
                                .finalize = ref_finalize_aocl,
-                               .norm1_mat_d_i8 = ref_norm1_mat_aocl,
-                               .norminf_mat_d_i8 = ref_norminf_mat_aocl,
-                               .normfro_mat_d_i8 = ref_normfro_mat_aocl,
-                               .norm1_mat_z_i8 = ref_norm1_mat_z_i8_aocl,
-                               .norminf_mat_z_i8 = ref_norminf_mat_z_i8_aocl,
-                               .normfro_mat_z_i8 = ref_normfro_mat_z_i8_aocl,
                                .spadd_d_i8 = ref_spadd_d_i8_aocl,
                                .spadd_z_i8 = ref_spadd_z_i8_aocl,
                                .spnnz_rows_d_i8 = ref_spnnz_rows_d_i8_aocl,
@@ -1455,5 +1140,9 @@ matx_sparse_backend_t matx_sparse_make_reference_aocl(void)
                                .sptrsv_z_i8 = ref_sptrsv_z_i8_aocl,
                                }};
     MATX_TRACE("AOCL INIT");
+#if MATX_HAVE_AOCL_SPARSE
+    /* Merge duplicate coordinates before taking absolute values. */
+    matx_set_native_norms(&b);
+#endif
     return b;
 }

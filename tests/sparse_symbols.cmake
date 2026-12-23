@@ -1,0 +1,13 @@
+# The private AOCL kernel archive must neither define nor request a dense provider.
+execute_process(COMMAND "${NM}" -g "${ARCHIVE}" RESULT_VARIABLE result OUTPUT_VARIABLE symbols)
+if(result)
+  message(FATAL_ERROR "Cannot read sparse kernel symbols")
+endif()
+foreach(op IN ITEMS dmv zmv dcsrmm zcsrmm dsp2md zsp2md)
+  if(NOT symbols MATCHES " [Tt] _?aoclsparse_${op}[\r\n]")
+    message(FATAL_ERROR "Missing AOCL-Sparse kernel aoclsparse_${op}")
+  endif()
+endforeach()
+if(symbols MATCHES " [A-Za-z] _?(cblas_|LAPACKE_|bli_|FLA_|[sdcz](gemm|gemv|trsm|gesv|getrf|axpy|dot)_)[^\r\n]*")
+  message(FATAL_ERROR "Dense BLAS/LAPACK dependency in AOCL-Sparse: ${CMAKE_MATCH_0}")
+endif()

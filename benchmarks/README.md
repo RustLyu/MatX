@@ -64,7 +64,7 @@ Backend and compiler details are written to stderr.
 The Ginkgo, PETSc, and hypre iterative backends are compared with MatX's direct
 SuiteSparse KLU, CHOLMOD, UMFPACK, CXSparse, SuperLU, and MUMPS paths. Disabled
 or unsupported direct backends are emitted as `skipped`. The comparison
-executable is separate from the GraphBLAS benchmark target. CMake builds each
+executable is separate from the sparse benchmark target. CMake builds each
 enabled iterative backend from its pinned upstream source, installs it below
 the build tree, then builds and runs the comparison:
 
@@ -111,7 +111,7 @@ samples per case; the default problem size is 65,536 unknowns.
 `MATX_TEST_FILTER` accepts a substring of test names so backend tests can run
 without unrelated tests. A filter that selects no tests exits with status 2.
 
-The sparse API path uses direct COO accumulation up to 3,000,000 nonzeros for
+The GraphBLAS sparse API path uses direct COO accumulation up to 3,000,000 nonzeros for
 SpMV, and up to both 3,000,000 nonzeros and 50,000,000 nonzero/RHS products
 for SpMM; larger operations use GraphBLAS. `spmv_coo` and `spmm_coo` rows always
 time the direct COO reference path. Below the limits the API rows use that same

@@ -124,10 +124,13 @@ if(MATX_ENABLE_BLIS)
   install(DIRECTORY "${AOCL_ROOT}/" DESTINATION .)
   install(DIRECTORY aocl_cmake/ DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/MatX/aocl)
 endif()
+if(NOT MATX_ENABLE_GRAPHBLAS)
+  set(_skip_graphblas PATTERN "*[Gg]raph[Bb][Ll][Aa][Ss]*" EXCLUDE)
+endif()
 foreach(dep IN ITEMS openblas suitesparse spdlog)
   string(TOUPPER "${dep}" flag)
   if(MATX_ENABLE_${flag} OR dep STREQUAL "spdlog")
-    install(DIRECTORY "${DEPEND_LIB_OUTPUT}/${dep}/bin/" DESTINATION ${CMAKE_INSTALL_BINDIR} OPTIONAL FILES_MATCHING PATTERN "*.dll")
+    install(DIRECTORY "${DEPEND_LIB_OUTPUT}/${dep}/bin/" DESTINATION ${CMAKE_INSTALL_BINDIR} OPTIONAL FILES_MATCHING PATTERN "*.dll" ${_skip_graphblas})
   endif()
 endforeach()
 
@@ -142,9 +145,9 @@ endif()
 
 if(MATX_ENABLE_SUITESPARSE)
   install(DIRECTORY "${DEPEND_LIB_OUTPUT}/suitesparse/include/"
-    DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+    DESTINATION ${CMAKE_INSTALL_INCLUDEDIR} ${_skip_graphblas})
   install(DIRECTORY "${DEPEND_LIB_OUTPUT}/suitesparse/lib/"
-    DESTINATION ${CMAKE_INSTALL_LIBDIR})
+    DESTINATION ${CMAKE_INSTALL_LIBDIR} ${_skip_graphblas})
 endif()
 
 if(MATX_ENABLE_SUPERLU)

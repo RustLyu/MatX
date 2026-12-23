@@ -1864,12 +1864,12 @@ void run_system_api_case(const std::string& log_directory)
 
     matx_sparse_backend_t sparse_backend{};
     auto sparse_select = [&]() {
-        sparse_backend = matx_sparse_by_type(MATX_SPARSE_BACKEND_GRAPHBLAS);
+        sparse_backend = matx_sparse_default();
     };
     const Timing sparse_select_timing = measure(sparse_select);
-    if (sparse_backend.kind != MATX_SPARSE_BACKEND_GRAPHBLAS)
-        throw std::runtime_error("GraphBLAS backend selection returned the wrong backend");
-    csv_row("system_sparse_backend_select", "N/A", "GRAPHBLAS", 0, 0, 0, 0,
+    if (!sparse_backend.vt.spmv_d_i8 || !sparse_backend.vt.spmm_d_i8)
+        throw std::runtime_error("Missing sparse multiply kernels");
+    csv_row("system_sparse_backend_select", "N/A", matx_sparse_backend_name(sparse_backend.kind), 0, 0, 0, 0,
             0.0, 1, 0.0, sparse_select_timing, 0.0, 0.0);
 
     struct TimeCase { matx_tm_unit unit; const char* name; };
@@ -4075,7 +4075,7 @@ void run_sparse_case(const matx_sparse_backend_t& backend,
             throw std::runtime_error("SpMV result check failed");
         }
     }
-    csv_row("spmv", O::name, "GRAPHBLAS+COO",
+    csv_row("spmv", O::name, matx_sparse_backend_name(matx_sparse_default().kind),
             n, n, 1, nnz, density, 1, setup, spmv_timing,
             spmv_flops, spmv_error, sparse_bytes);
 
@@ -4136,7 +4136,7 @@ void run_sparse_case(const matx_sparse_backend_t& backend,
             }
         }
     }
-    csv_row("spmm", O::name, "GRAPHBLAS+COO",
+    csv_row("spmm", O::name, matx_sparse_backend_name(matx_sparse_default().kind),
             n, n, rhs_columns, nnz, density, rhs_columns,
             setup, spmm_timing, spmm_flops, spmm_error,
             static_cast<double>(nnz) * (2.0 * sizeof(matx_int_t) + sizeof(T))

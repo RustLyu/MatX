@@ -6,6 +6,11 @@
 if(MATX_BACKEND STREQUAL "AMD_AOCL" AND NOT LINUX)
     message(FATAL_ERROR "The bundled AMD_AOCL build requires Linux")
 endif()
+# AOCL-Sparse is independent. BLIS and libFLAME form one dense provider.
+if((MATX_ENABLE_BLIS AND NOT MATX_ENABLE_LIBFLAME) OR
+   (MATX_ENABLE_LIBFLAME AND NOT MATX_ENABLE_BLIS))
+  message(FATAL_ERROR "BLIS and libFLAME must be enabled together")
+endif()
 set(BLAS_LIST "")
 
 if (MATX_ENABLE_OPENBLAS)
