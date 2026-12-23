@@ -1500,12 +1500,6 @@ TEST(compute_sparse, sptrsv_coo_d_i8_lower)
 
     auto backend = matx_sparse_default();
     matx_status_t st = matx_sptrsv_coo_d_i8(&backend, MATX_LOWER, MATX_NO_TRANS, MATX_NON_UNIT_DIAG, L, x);
-    if (st == MATX_ERR_NOT_SUPPORTED) {
-        matx_vec_d_i8_destroy(&a, x);
-        matx_coo_sparse_d_i8_destroy(&a, L);
-        matx_finalize(&backend);
-        return;
-    }
     ASSERT_EQ(st, MATX_OK);
     EXPECT_NEAR(x->data[0], 2.0, 1e-10);
     EXPECT_NEAR(x->data[1], 1.0, 1e-10);
@@ -1535,12 +1529,6 @@ TEST(compute_sparse, sptrsv_coo_z_i8_lower)
 
     auto backend = matx_sparse_default();
     matx_status_t st = matx_sptrsv_coo_z_i8(&backend, MATX_LOWER, MATX_NO_TRANS, MATX_NON_UNIT_DIAG, L, x);
-    if (st == MATX_ERR_NOT_SUPPORTED) {
-        matx_vec_z_i8_destroy(&a, x);
-        matx_coo_sparse_z_i8_destroy(&a, L);
-        matx_finalize(&backend);
-        return;
-    }
     ASSERT_EQ(st, MATX_OK);
     EXPECT_NEAR(x->data[0].real, 1.0, 1e-10);
     EXPECT_NEAR(x->data[0].imag, 0.0, 1e-10);
@@ -1585,4 +1573,133 @@ TEST(compute_sparse, selected_backend_reuses_and_invalidates_csr)
     matx_vec_d_destroy(&alloc, y);
     matx_coo_sparse_d_destroy(&alloc, A);
     matx_finalize(&backend);
+}
+
+TEST(compute_sparse, portable_output_capacity_and_strides)
+{
+    auto alloc=matx_alloc_default();
+    matx_int_t r[]={0,0,1}, c[]={0,0,1};
+    double vals[]={2,3,4}, buf[]={-1,42,-1};
+    matx_coo_d_t a{},small{},out{};
+    matx_vec_d_t y{},short_y{};
+    ASSERT_EQ(matx_coo_sparse_d_create(&alloc,&a,2,2,3,r,c,vals),MATX_OK);
+    ASSERT_EQ(matx_coo_sparse_d_create(&alloc,&small,2,2,1,r,c,vals),MATX_OK);
+    ASSERT_EQ(matx_coo_sparse_d_create(&alloc,&out,2,2,3,nullptr,nullptr,nullptr),MATX_OK);
+    ASSERT_EQ(matx_vec_d_wrap(&alloc,&y,2,2,buf),MATX_OK);
+    ASSERT_EQ(matx_vec_d_create(&alloc,&short_y,nullptr,1),MATX_OK);
+    for(auto b:{matx_sparse_default(),matx_sparse_by_type(MATX_SPARSE_BACKEND_REFERENCE)}) {
+        ASSERT_EQ(matx_spnnz_rows_coo_d(&b,a,short_y),MATX_ERR_INVALID_ARG);
+        ASSERT_EQ(matx_spnnz_rows_coo_d(&b,a,y),MATX_OK);
+        EXPECT_EQ(buf[0],2.0); EXPECT_EQ(buf[2],1.0);
+        ASSERT_EQ(matx_spdiag_coo_d(&b,a,0,y),MATX_OK);
+        EXPECT_EQ(buf[0],5.0); EXPECT_EQ(buf[2],4.0); EXPECT_EQ(buf[1],42.0);
+        EXPECT_EQ(matx_transpose_coo_d(&b,a,small),MATX_ERR_INVALID_ARG);
+        EXPECT_EQ(matx_spadd_coo_d(&b,1,a,1,a,small),MATX_ERR_INVALID_ARG);
+        EXPECT_EQ(small->values[0],2.0);
+        EXPECT_EQ(matx_spgemm_coo_d(&b,1,a,a,a),MATX_ERR_INVALID_ARG);
+        ASSERT_EQ(matx_spadd_coo_d(&b,1,a,-1,a,out),MATX_OK);
+        EXPECT_EQ(out->nnz,0);
+        ASSERT_EQ(matx_spgemm_coo_d(&b,1,a,a,out),MATX_OK);
+        EXPECT_EQ(out->nnz,2);
+        ASSERT_EQ(matx_spdiag_coo_d(&b,out,0,y),MATX_OK);
+        EXPECT_EQ(buf[0],25.0); EXPECT_EQ(buf[2],16.0);
+        ASSERT_EQ(matx_sparse_optimize_d(&b,a),MATX_OK);
+        double updated[]={1,1,2};
+        ASSERT_EQ(matx_sparse_update_values_d(a,updated,3),MATX_OK);
+        ASSERT_EQ(matx_spgemm_coo_d(&b,1,a,a,out),MATX_OK);
+        EXPECT_EQ(out->values[0],4.0);
+        ASSERT_EQ(matx_sparse_update_values_d(a,vals,3),MATX_OK);
+    }
+    matx_vec_d_destroy(&alloc,y);
+    matx_vec_d_destroy(&alloc,short_y);
+    for(auto m:{a,out,small}) matx_coo_sparse_d_destroy(&alloc,m);
+}
+
+TEST(compute_sparse, triangular_transpose_and_multiple_rhs)
+{
+    auto alloc=matx_alloc_default();
+    matx_int_t r[]={0,1,1}, c[]={0,0,1};
+    double vals[]={2,1,3};
+    matx_coo_d_t a{},bad{};
+    matx_dense_d_t rhs{};
+    ASSERT_EQ(matx_coo_sparse_d_create(&alloc,&a,2,2,3,r,c,vals),MATX_OK);
+    ASSERT_EQ(matx_coo_sparse_d_create(&alloc,&bad,2,2,2,r,c,vals),MATX_OK);
+    for(auto b:{matx_sparse_default(),matx_sparse_by_type(MATX_SPARSE_BACKEND_REFERENCE)}) {
+        auto expected=b.kind==MATX_SPARSE_BACKEND_AOCL_SPARSE?b.kind:MATX_SPARSE_BACKEND_REFERENCE;
+        EXPECT_EQ(matx_sparse_kernel_provider(&b,MATX_SPARSE_OP_SPTRSM),expected);
+        for(auto layout:{MATX_ROW_MAJOR,MATX_COL_MAJOR}) {
+            ASSERT_EQ(matx_dense_d_create(&alloc,&rhs,layout,2,2,nullptr),MATX_OK);
+            auto at=[&](int i,int j)->double& {
+                return rhs->data[spmm_test_offset(layout,rhs->stride,i,j)];
+            };
+            at(0,0)=5; at(1,0)=3; at(0,1)=8; at(1,1)=6;
+            EXPECT_EQ(matx_sptrsm_coo_d(&b,MATX_LOWER,MATX_TRANS,MATX_NON_UNIT_DIAG,bad,rhs),MATX_ERR_INVALID_ARG);
+            EXPECT_EQ(at(0,0),5.0);
+            ASSERT_EQ(matx_sptrsm_coo_d(&b,MATX_LOWER,MATX_TRANS,MATX_NON_UNIT_DIAG,a,rhs),MATX_OK);
+            EXPECT_NEAR(at(0,0),2,1e-12); EXPECT_NEAR(at(1,0),1,1e-12);
+            EXPECT_NEAR(at(0,1),3,1e-12); EXPECT_NEAR(at(1,1),2,1e-12);
+            matx_dense_d_destroy(&alloc,rhs);
+            rhs=nullptr;
+        }
+    }
+    matx_coo_sparse_d_destroy(&alloc,a);
+    matx_coo_sparse_d_destroy(&alloc,bad);
+}
+
+TEST(compute_sparse, complex_compressed_and_adjoint)
+{
+    auto alloc=matx_alloc_default();
+    auto backend=matx_sparse_default();
+    matx_int_t r[]={0,1,1},c[]={0,0,1};
+    matx_complex_d_t v[]={{1,1},{0,1},{2,0}},one{1,0},zero{};
+    matx_coo_z_t a{};
+    matx_vec_z_t x{},y{};
+    ASSERT_EQ(matx_coo_sparse_z_create(&alloc,&a,2,2,3,r,c,v),MATX_OK);
+    ASSERT_EQ(matx_vec_z_create(&alloc,&x,nullptr,2),MATX_OK);
+    ASSERT_EQ(matx_vec_z_create(&alloc,&y,nullptr,2),MATX_OK);
+    if (backend.kind==MATX_SPARSE_BACKEND_AOCL_SPARSE) {
+        auto original=a->values;
+        ASSERT_EQ(matx_sparse_optimize_z(&backend,a),MATX_OK);
+        ASSERT_EQ(aocl_2_coo_z_i8(a),size_t(0));
+        EXPECT_EQ(a->values,original);
+    }
+    x->data[0]={1,-3}; x->data[1]={4,0};
+    ASSERT_EQ(matx_sptrsv_coo_z(&backend,MATX_LOWER,MATX_CONJ_TRANS,MATX_NON_UNIT_DIAG,a,x),MATX_OK);
+    EXPECT_NEAR(x->data[0].real,1,1e-12);
+    EXPECT_NEAR(x->data[0].imag,0,1e-12);
+    EXPECT_NEAR(x->data[1].real,2,1e-12);
+    for(auto layout:{MATX_ROW_MAJOR,MATX_COL_MAJOR}) {
+        matx_compressed_z_t m{},p{};
+        ASSERT_EQ(matx_compress_z(a,layout,0,&m),MATX_OK);
+        auto mv=layout==MATX_ROW_MAJOR?matx_spmv_csr_z:matx_spmv_csc_z;
+        auto gemm=layout==MATX_ROW_MAJOR?matx_spgemm_csr_z:matx_spgemm_csc_z;
+        ASSERT_EQ(mv(one,m,x,zero,y),MATX_OK);
+        EXPECT_NEAR(y->data[0].imag,1,1e-12);
+        EXPECT_NEAR(y->data[1].real,4,1e-12);
+        auto mm=layout==MATX_ROW_MAJOR?matx_spmm_csr_z:matx_spmm_csc_z;
+        matx_dense_z_t rhs{},result{};
+        matx_complex_d_t identity[]={one,zero,zero,one};
+        ASSERT_EQ(matx_dense_z_create(&alloc,&rhs,layout,2,2,identity),MATX_OK);
+        ASSERT_EQ(matx_dense_z_create(&alloc,&result,layout,2,2,nullptr),MATX_OK);
+        ASSERT_EQ(matx_sparse_optimize_z(&backend,a),MATX_OK);
+        ASSERT_EQ(matx_spmm_coo_z(&backend,one,a,rhs,zero,result),MATX_OK);
+        ASSERT_EQ(mm(one,m,rhs,one,result),MATX_OK);
+        ASSERT_EQ(mm(one,m,rhs,one,result),MATX_OK);
+        EXPECT_NEAR(result->data[0].imag,3,1e-12);
+        EXPECT_NEAR(result->data[spmm_test_offset(layout,result->stride,1,0)].imag,3,1e-12);
+        EXPECT_NEAR(result->data[3].real,6,1e-12);
+        EXPECT_NEAR(rhs->data[0].real,1,1e-12);
+        matx_dense_z_destroy(&alloc,rhs);
+        matx_dense_z_destroy(&alloc,result);
+        ASSERT_EQ(gemm(m,m,&p),MATX_OK);
+        ASSERT_EQ(mv(one,p,x,zero,y),MATX_OK);
+        EXPECT_NEAR(y->data[0].imag,2,1e-12);
+        EXPECT_NEAR(y->data[1].real,7,1e-12);
+        EXPECT_NEAR(y->data[1].imag,3,1e-12);
+        matx_compressed_z_destroy(&m);
+        matx_compressed_z_destroy(&p);
+    }
+    matx_coo_sparse_z_destroy(&alloc,a);
+    matx_vec_z_destroy(&alloc,x);
+    matx_vec_z_destroy(&alloc,y);
 }

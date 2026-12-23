@@ -3,12 +3,10 @@
 add_library(${PROJECT_NAME}
   src/matx_compressed.cpp
   src/matx_sparse_blas_backend.c
-  src/matx_aocl_sparse_ref.c
+  src/matx_native.c
+  src/matx_sparse_ops.cpp
   src/tools.c
 )
-
-# This file also owns the portable COO kernels.
-target_sources(${PROJECT_NAME} PRIVATE src/matx_graphblas_ref.c)
 
 add_library(MatX::sparse_blas ALIAS ${PROJECT_NAME})
 
@@ -32,11 +30,13 @@ target_compile_definitions(${PROJECT_NAME}
 )
 
 if(MATX_ENABLE_GRAPHBLAS)
+    target_sources(${PROJECT_NAME} PRIVATE src/matx_graphblas_ref.c)
     target_compile_definitions(${PROJECT_NAME} PRIVATE MATX_HAVE_GRAPHBLAS=1)
     target_link_libraries(${PROJECT_NAME} PRIVATE SuiteSparse::GraphBLAS)
 endif()
 
 if(MATX_ENABLE_AOCL_SPARSE)
+    target_sources(${PROJECT_NAME} PRIVATE src/matx_aocl_sparse_ref.c)
     include(MatXAOCLSparse)
     target_compile_definitions(${PROJECT_NAME} PRIVATE MATX_HAVE_AOCL_SPARSE=1)
     target_link_libraries(${PROJECT_NAME} PRIVATE matx_aocl_sparse)

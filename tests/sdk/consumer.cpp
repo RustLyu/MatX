@@ -22,6 +22,20 @@ int main()
     std::printf("Sparse BLAS %s\n", sparse_name);
     if (std::strcmp(std::strcmp(EXPECTED_SPARSE, "NATIVE") ? EXPECTED_SPARSE : "REFERENCE",
                     sparse_name)) return 5;
+    if (matx_sparse_kernel_provider(&sp, MATX_SPARSE_OP_SPGEMM) != sp.kind) return 6;
+    {
+        matx_int_t idx[]{0,1};
+        double vals[]{2,4}, updated[]{4,2}, data[]{8,12,6,10};
+        matx_coo_d_t a{};
+        matx_dense_d_t rhs{};
+        if (matx_coo_sparse_d_create(&alloc,&a,2,2,2,idx,idx,vals) ||
+            matx_dense_d_wrap(&alloc,&rhs,2,2,2,MATX_ROW_MAJOR,data) ||
+            matx_sparse_optimize_d(&sp,a) || matx_sparse_update_values_d(a,updated,2) ||
+            matx_sptrsm_coo_d(&sp,MATX_LOWER,MATX_NO_TRANS,MATX_NON_UNIT_DIAG,a,rhs)) return 7;
+        if (data[0]!=2 || data[1]!=3 || data[2]!=3 || data[3]!=5) return 8;
+        matx_dense_d_destroy(&alloc,rhs);
+        matx_coo_sparse_d_destroy(&alloc,a);
+    }
     matx_sparse_linsolve_backend_kind_t kinds[6]{};
     const auto count = matx_sparse_solver_list(kinds, 6);
     for (size_t i=0; i<count; ++i) {

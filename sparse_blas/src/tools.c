@@ -42,7 +42,8 @@ void free_aocl_matrix(void* impl)
 size_t coo_2_grb_d_i8(matx_coo_d_i8_t A)
 {
     matx_handle_t* h = MATX_HANDLE(A, MATX_HANDLE_TYPE_GRB_MATRIX);
-    GrB_Matrix_free((GrB_Matrix*) &h->impl);
+    if (h->impl) GrB_Matrix_free((GrB_Matrix*)&h->impl);
+    h->valid = 0;
     // GraphBLAS imports GrB_Index arrays even in LP64 builds.
 #if MATX_INTEGER_SIZE == 32
     if ((size_t)A->nnz > SIZE_MAX / (2 * sizeof(GrB_Index))) return (size_t)-1;
@@ -57,18 +58,12 @@ size_t coo_2_grb_d_i8(matx_coo_d_i8_t A)
     const GrB_Index* rows = (const GrB_Index*)A->rows;
     const GrB_Index* cols = (const GrB_Index*)A->columns;
 #endif
-    GrB_Info info
-        = GrB_Matrix_import_FP64((GrB_Matrix*) &h->impl,
-                                 GrB_FP64,
-                                 A->nrows,
-                                 A->ncols,
-                                 rows,
-                                 cols,
-                                 A->values,
-                                 A->nnz,
-                                 A->nnz,
-                                 A->nnz,
-                                 GrB_COO_FORMAT);
+    GrB_Matrix matrix = NULL;
+    GrB_Info info = GrB_Matrix_new(&matrix, GrB_FP64, A->nrows, A->ncols);
+    if (info == GrB_SUCCESS)
+        info = GrB_Matrix_build_FP64(matrix, rows, cols, A->values, A->nnz, GrB_PLUS_FP64);
+    if (info != GrB_SUCCESS) GrB_Matrix_free(&matrix);
+    h->impl = matrix;
 #if MATX_INTEGER_SIZE == 32
     matx_free(&A->alloc, rows);
 #endif
@@ -500,9 +495,11 @@ size_t coo_2_aocl_d_i8(matx_coo_d_i8_t A)
     A->aocl_csr_row_ptr = csr_m.row_ptr;
     A->aocl_csr_col_ind = csr_m.col_ind;
     A->aocl_csr_values = csr_m.val;
-#endif
-
     return 0;
+#else
+    (void) A;
+    return (size_t) -1;
+#endif
 }
 
 size_t coo_2_aocl_z_i8(matx_coo_z_i8_t A)
@@ -569,33 +566,38 @@ size_t coo_2_aocl_z_i8(matx_coo_z_i8_t A)
     A->aocl_csr_row_ptr = csr_m.row_ptr;
     A->aocl_csr_col_ind = csr_m.col_ind;
     A->aocl_csr_values = csr_m.val;
-#endif
-
     return 0;
+#else
+    (void) A;
+    return (size_t) -1;
+#endif
 }
 
 size_t aocl_2_coo_z_i8(matx_coo_z_i8_t A)
 {
 #if MATX_HAVE_AOCL_SPARSE
-    matx_handle_t* ha = MATX_HANDLE(A, MATX_HANDLE_TYPE_AOCL_MATRIX);
-    aoclsparse_index_base base;
-    aoclsparse_status st = aoclsparse_export_zcoo(ha->impl,
-                                                  &base,
-                                                  &A->nrows,
-                                                  &A->ncols,
-                                                  &A->nnz,
-                                                  &A->rows,
-                                                  &A->columns,
-                                                  (aoclsparse_double_complex**) (&A->values));
-    if (st != aoclsparse_status_success) {
-        MATX_ERROR("aocl expoert zcoo error: %d", st);
+    /* The optimized handle borrows CSR storage. Keep the COO buffers owned
+       by the original allocator (or caller, for wrapped matrices). */
+    if (!A || !A->rows || !A->columns || !A->values || !A->aocl_csr_row_ptr ||
+        !A->aocl_csr_col_ind || !A->aocl_csr_values ||
+        !MATX_HANDLE(A, MATX_HANDLE_TYPE_AOCL_MATRIX)->valid)
         return (size_t) -1;
+    matx_int_t count = A->aocl_csr_row_ptr[A->nrows];
+    if (count < 0 || count > A->nnz_capacity) return (size_t) -1;
+    for (matx_int_t i = 0; i < A->nrows; ++i) {
+        for (matx_int_t p = A->aocl_csr_row_ptr[i]; p < A->aocl_csr_row_ptr[i+1]; ++p) {
+            A->rows[p] = i;
+            A->columns[p] = A->aocl_csr_col_ind[p];
+            A->values[p] = A->aocl_csr_values[p];
+        }
     }
-    ha->type = MATX_HANDLE_TYPE_AOCL_MATRIX;
-    ha->valid = 1;
-    ha->custom_free_func = &free_aocl_matrix;
-#endif
+    A->nnz = count;
+    if (A->handle_csc) A->handle_csc->struct_update = 1;
     return 0;
+#else
+    (void) A;
+    return (size_t) -1;
+#endif
 }
 
 #if MATX_HAVE_GRAPHBLAS
@@ -661,7 +663,7 @@ size_t grb_2_coo_d_i8(matx_coo_d_i8_t A)
     matx_handle_t* h = MATX_HANDLE(A, MATX_HANDLE_TYPE_GRB_MATRIX);
     GrB_Index count = 0;
     if (GrB_Matrix_nvals(&count, h->impl) != GrB_SUCCESS ||
-        count > (GrB_Index) A->nnz || count > MATX_INT_MAX ||
+        count > (GrB_Index) A->nnz_capacity || count > MATX_INT_MAX ||
         count > SIZE_MAX / (2 * sizeof(GrB_Index))) return (size_t)-1;
     if (count) {
 #if MATX_INTEGER_SIZE == 32
@@ -744,6 +746,8 @@ size_t grb_2_vec_d_i8(matx_vec_d_i8_t v)
 size_t coo_2_grb_z_i8(matx_coo_z_i8_t A)
 {
     matx_handle_t* h = MATX_HANDLE(A, MATX_HANDLE_TYPE_GRB_MATRIX);
+    if (h->impl) GrB_Matrix_free((GrB_Matrix*)&h->impl);
+    h->valid = 0;
     // GraphBLAS imports GrB_Index arrays even in LP64 builds.
 #if MATX_INTEGER_SIZE == 32
     if ((size_t)A->nnz > SIZE_MAX / (2 * sizeof(GrB_Index))) return (size_t)-1;
@@ -758,18 +762,12 @@ size_t coo_2_grb_z_i8(matx_coo_z_i8_t A)
     const GrB_Index* rows = (const GrB_Index*)A->rows;
     const GrB_Index* cols = (const GrB_Index*)A->columns;
 #endif
-    GrB_Info info
-        = GxB_Matrix_import_FC64((GrB_Matrix*) &h->impl,
-                                 GxB_FC64,
-                                 A->nrows,
-                                 A->ncols,
-                                 rows,
-                                 cols,
-                                 (void*) A->values,
-                                 A->nnz,
-                                 A->nnz,
-                                 A->nnz,
-                                 GrB_COO_FORMAT);
+    GrB_Matrix matrix = NULL;
+    GrB_Info info = GrB_Matrix_new(&matrix, GxB_FC64, A->nrows, A->ncols);
+    if (info == GrB_SUCCESS)
+        info = GxB_Matrix_build_FC64(matrix, rows, cols, (const GxB_FC64_t*)A->values, A->nnz, GxB_PLUS_FC64);
+    if (info != GrB_SUCCESS) GrB_Matrix_free(&matrix);
+    h->impl = matrix;
 #if MATX_INTEGER_SIZE == 32
     matx_free(&A->alloc, rows);
 #endif
@@ -843,7 +841,7 @@ size_t grb_2_coo_z_i8(matx_coo_z_i8_t A)
     matx_handle_t* h = MATX_HANDLE(A, MATX_HANDLE_TYPE_GRB_MATRIX);
     GrB_Index count = 0;
     if (GrB_Matrix_nvals(&count, h->impl) != GrB_SUCCESS ||
-        count > (GrB_Index) A->nnz || count > MATX_INT_MAX ||
+        count > (GrB_Index) A->nnz_capacity || count > MATX_INT_MAX ||
         count > SIZE_MAX / (2 * sizeof(GrB_Index))) return (size_t)-1;
     if (count) {
 #if MATX_INTEGER_SIZE == 32

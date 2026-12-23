@@ -1,6 +1,17 @@
 #include "matx/matx_sparse_compute.h"
 #include "matx/matx_types_internal.h"
 
+#include "matx_sparse_internal.h"
+#include <cstring>
+#include <mutex>
+#include <type_traits>
+#if MATX_HAVE_GRAPHBLAS
+extern "C" {
+#include <GraphBLAS.h>
+}
+#elif MATX_HAVE_AOCL_SPARSE
+#include <aoclsparse.h>
+#endif
 #include <algorithm>
 #include <cmath>
 #include <complex>
@@ -17,6 +28,19 @@ struct Compressed {
     bool csr;
     std::vector<Index> offsets, indices;
     std::vector<T> values;
+#if MATX_HAVE_GRAPHBLAS || MATX_HAVE_AOCL_SPARSE
+    // Immutable compressed objects own their vendor representation.
+#if MATX_HAVE_AOCL_SPARSE
+    struct CsrStorage { std::vector<Index> ptr,ind; std::vector<T> values; };
+    mutable CsrStorage csr_cache;
+#endif
+    mutable std::once_flag prepared;
+    mutable matx_handle_t handle{};
+    mutable matx_status_t status=MATX_OK;
+    ~Compressed() {
+        if(handle.impl && handle.custom_free_func) handle.custom_free_func(handle.impl);
+    }
+#endif
     Index major() const { return csr ? rows : cols; }
     Index minor() const { return csr ? cols : rows; }
 
@@ -116,11 +140,20 @@ matx_status_t compress(COO a, matx_layout_t format, double tol, M** out)
     });
 }
 
+template<class D> auto& at(D m, Index r, Index c);
+#include "matx_sparse_products.hpp"
+
 template<class M, class T, class V>
 matx_status_t spmv(const M* a, T alpha, V x, T beta, V y)
 {
     if (!a || !x || !y || !x->data || !y->data || x->n != a->cols || y->n != a->rows ||
         x->stride <= 0 || y->stride <= 0) return MATX_ERR_INVALID_ARG;
+#if MATX_HAVE_AOCL_SPARSE || MATX_HAVE_GRAPHBLAS
+    if (!a->values.empty() && x->data!=y->data && x->stride==1 && y->stride==1) {
+        auto status = provider_multiply<true>(a,alpha,x,beta,y);
+        if (status != MATX_ERR_NOT_SUPPORTED) return status;
+    }
+#endif
     std::vector<T> backup;
     if (x->data == y->data) {
         try {
@@ -165,6 +198,12 @@ matx_status_t spmm(const M* a, T alpha, D b, T beta, D c)
     if (!a || !b || !c || !b->data || !c->data || b->data == c->data ||
         b->nrows != a->cols || c->nrows != a->rows || b->ncols != c->ncols)
         return MATX_ERR_INVALID_ARG;
+#if MATX_HAVE_AOCL_SPARSE || MATX_HAVE_GRAPHBLAS
+    if (!a->values.empty() && b->layout==c->layout) {
+        auto status = provider_multiply<false>(a,alpha,b,beta,c);
+        if (status != MATX_ERR_NOT_SUPPORTED) return status;
+    }
+#endif
     for (Index r = 0; r < c->nrows; ++r)
         for (Index j = 0; j < c->ncols; ++j) {
             auto& v = at(c,r,j);
@@ -184,6 +223,12 @@ template<class M>
 matx_status_t spgemm(const M* a, const M* b, M** out)
 {
     if (!a || !b || a->cols != b->rows || a->csr != b->csr) return MATX_ERR_INVALID_ARG;
+#if MATX_HAVE_AOCL_SPARSE || MATX_HAVE_GRAPHBLAS
+    if (!a->values.empty() && !b->values.empty()) {
+        auto status = provider_result(a,b,out,MATX_SPARSE_OP_SPGEMM,a->rows,b->cols);
+        if (status != MATX_ERR_NOT_SUPPORTED) return status;
+    }
+#endif
     // For CSC traverse B^T A^T to keep the same row accumulator.
     return assemble(out, a->rows, b->cols, a->csr, [&](M& m) {
         auto l = a->csr ? a : b;
@@ -223,6 +268,9 @@ matx_status_t hadamard(const M* a, const M* b, M** out)
 {
     if (!a || !b || a->rows != b->rows || a->cols != b->cols || a->csr != b->csr)
         return MATX_ERR_INVALID_ARG;
+#if MATX_HAVE_GRAPHBLAS
+    return provider_result(a,b,out,MATX_SPARSE_OP_HADAMARD,a->rows,a->cols);
+#endif
     return assemble(out, a->rows, a->cols, a->csr, [&](M& m) {
         for (Index i = 0; i < m.major(); ++i) {
             Index p = a->offsets[i], q = b->offsets[i];
@@ -246,6 +294,9 @@ matx_status_t kron(const M* a, const M* b, M** out)
     if (!a || !b || a->rows > MATX_INT_MAX/b->rows || a->cols > MATX_INT_MAX/b->cols ||
         (!b->values.empty() && a->values.size() > MATX_INT_MAX/b->values.size()))
         return MATX_ERR_INVALID_ARG;
+#if MATX_HAVE_GRAPHBLAS
+    return provider_result(a,b,out,MATX_SPARSE_OP_KRON,a->rows*b->rows,a->cols*b->cols);
+#endif
     return assemble(out, a->rows*b->rows, a->cols*b->cols, a->csr, [&](M& result) {
         return triplets(result, [&](auto put) {
             a->visit([&](Index i, Index j, auto x) {
@@ -271,6 +322,9 @@ matx_status_t select_entries(const M* a, Index nr, const Index* rows, Index nc, 
             if (cols[j]<0 || cols[j]>=a->cols || ci[cols[j]]>=0) return MATX_ERR_INVALID_ARG;
             ci[cols[j]]=j;
         }
+#if MATX_HAVE_GRAPHBLAS
+        return provider_select(a,result,nr,rows,nc,cols);
+#endif
         return triplets(result, [&](auto put) {
             a->visit([&](Index i, Index j, auto x) {
                 if (ri[i]>=0 && ci[j]>=0) put(ri[i],ci[j],x);
@@ -440,7 +494,6 @@ matx_status_t matx_spgemm_csc_z_i8(matx_compressed_z_i8_t A, matx_compressed_z_i
     return spgemm(A, B, out);
 }
 
-#if !MATX_ENABLE_GRAPHBLAS
 template<class M, class T, class COO, class Dense>
 static matx_status_t native_product(T alpha, COO a, COO b, T beta, Dense c)
 {
@@ -479,4 +532,22 @@ extern "C" matx_status_t matx_native_zsp2md(matx_complex_d_t alpha, matx_coo_z_t
 {
     return native_product<matx_compressed_z_i8>(load(alpha),a,b,load(beta),c);
 }
+
+void matx_register_products(matx_sparse_backend_t* b)
+{
+    matx_register_triangular(b);
+#if MATX_HAVE_GRAPHBLAS
+    b->vt.spmv_d_i8 = graph_coo<true>;
+    b->vt.spmv_z_i8 = graph_coo<true>;
+    b->vt.spmm_d_i8 = graph_coo<false>;
+    b->vt.spmm_z_i8 = graph_coo<false>;
+    b->vt.dsp2md_d_i8 = graph_product;
+    b->vt.zsp2md_z_i8 = graph_product;
 #endif
+#if MATX_HAVE_AOCL_SPARSE || MATX_HAVE_GRAPHBLAS
+    b->vt.spgemm_d_i8=coo_gemm<double,matx_coo_d_t>;
+    b->vt.spgemm_z_i8=coo_gemm<matx_complex_d_t,matx_coo_z_t>;
+    b->vt.spadd_d_i8=coo_binary<true,double,matx_coo_d_t>;
+    b->vt.spadd_z_i8=coo_binary<true,matx_complex_d_t,matx_coo_z_t>;
+#endif
+}

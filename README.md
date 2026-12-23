@@ -17,7 +17,7 @@ the selected build directory; nothing is installed system-wide by default.
 - `io`: matrix/vector MTX-format print and read helpers.
 - `vec_blas`: vector compute wrappers (`scal/copy/swap/dot/nrm2/asum/iamax/axpy/norm`) with vtable backend dispatch.
 - `dense_blas`: dense compute wrappers (`gemm/gemv/geadd/ger/trsv/trsm/syrk/herk/transpose/conj_transpose/norm`) with vtable backend dispatch.
-- `sparse_blas`: sparse compute wrappers (`spmv/spmm/dsp2md/transpose/conj/mat_norm/spadd`) with vtable backend dispatch.
+- `sparse_blas`: COO, CSR and CSC operations with compile-time provider selection and native fallback.
 - `dense_solve`: dense linear factor + solve APIs (f64/c64), backed by the selected LAPACK provider.
 - `sparse_solve`: sparse direct factor + solve APIs (f64/c64), plus optional iterative APIs backed by Ginkgo, PETSc KSP, and hypre.
 - `tests`: unit tests using the local test harness.
@@ -40,8 +40,12 @@ flowchart TD
     provider -.-> OpenBLAS
     provider -.-> AOCL[BLIS + libFLAME]
     provider -.-> Netlib
-    sparse_blas --> compressed[Native CSR and CSC operations]
-    sparse_blas --> sparse_ops[GraphBLAS, AOCL-Sparse or native]
+    sparse_blas --> sparse_ops[COO / CSR / CSC]
+    sparse_ops --> sparse_provider{One sparse provider per build}
+    sparse_provider -.-> GraphBLAS
+    sparse_provider -.-> AOCL_Sparse[AOCL-Sparse]
+    sparse_provider -.-> Native
+    sparse_ops --> Native[Native kernels and fallback]
     sparse_solve --> direct[SuiteSparse / SuperLU / MUMPS]
     sparse_solve --> iterative[Ginkgo / PETSc / hypre]
 ```
@@ -126,11 +130,41 @@ The SDK exports `MatX_SPARSE_BLAS_BACKEND`. At runtime inspect
 The AOCL-Sparse 5.3 build uses AMD sparse kernels and the AOCL-Utils CPU
 detector. It omits AMD iterative solvers to avoid bringing BLIS and libFLAME
 into an OpenBLAS or Netlib build. It requires an x86-64 target with AVX2,
-FMA, BMI and BMI2, and a GNU-compatible compiler. The cached CSR conversion
-serves real and complex COO SpMV, SpMM and sparse products with dense output.
-Strided vectors, aliased operands and mixed dense layouts use native kernels.
-Compressed CSR/CSC operations, sparse-output SpGEMM and triangular solves
-retain their MatX implementations. SuiteSparse direct solvers remain independent.
+FMA, BMI and BMI2, and a GNU-compatible compiler. The sparse solver selection is independent.
+
+The table shows the preferred implementation for each operator family.
+All three builds include the native kernels for real and complex double precision.
+
+| Operation | GRAPHBLAS | AOCL_SPARSE | NATIVE |
+| --- | --- | --- | --- |
+| COO, CSR and CSC SpMV, SpMM, SpGEMM | GraphBLAS | AOCL-Sparse | Native |
+| COO sparse product with dense output | GraphBLAS | AOCL-Sparse | Native |
+| COO SpAdd | GraphBLAS | AOCL-Sparse for beta = 1 | Native |
+| COO SpTRSV and SpTRSM | Native | AOCL-Sparse | Native |
+| Compressed Hadamard product, Kronecker product and selection | GraphBLAS | Native | Native |
+| Transpose, conjugate transpose, norms, diagonal, row and column statistics and scaling | Native | Native | Native |
+
+Use `matx_sparse_kernel_provider(&backend, op)` to query the preferred provider.
+Individual calls may use native kernels depending on shape, stride, layout and
+coefficients. GraphBLAS uses direct kernels for unprepared COO SpMV and SpMM
+up to 3 million entries and 50 million scalar products. GraphBLAS JIT is
+disabled on Windows. Use `matx_sparse_by_type(MATX_SPARSE_BACKEND_REFERENCE)`
+to select native kernels explicitly for operations that take a backend.
+Compressed operations use the build's configured provider.
+
+- Call `matx_sparse_optimize_d` or `matx_sparse_optimize_z` to prepare a COO
+  matrix for repeated use. Compressed matrices cache their own handles on demand.
+- Use `matx_sparse_update_values_d` or `matx_sparse_update_values_z` with the
+  original COO entry order and current entry count. This invalidates cached
+  handles. The next preparation rebuilds them. Recompress separately to
+  refresh an existing CSR or CSC snapshot.
+- Use `matx_sptrsm_coo_d` or `matx_sptrsm_coo_z` to solve multiple right-hand
+  sides in place. Each column of the dense matrix is one right-hand side.
+- Allocate a separate COO output for transpose, SpAdd and SpGEMM. Its initial
+  entry count sets the capacity. A smaller result preserves that capacity for
+  reuse. Insufficient space returns `MATX_ERR_INVALID_ARG`.
+- Row and column counts and absolute sums use stored entries. Diagonal
+  extraction and matrix products sum duplicate coordinates.
 
 ### Integer width
 

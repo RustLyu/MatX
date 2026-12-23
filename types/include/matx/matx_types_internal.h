@@ -36,6 +36,7 @@ static inline void matx_handles_destroy(matx_handle_t* handles, matx_int_t* num)
         if (h->valid > 0 && h->custom_free_func && h->impl) {
             h->custom_free_func(h->impl);
         }
+        memset(h, 0, sizeof(*h));
     }
     *num = 0;
 }
@@ -132,6 +133,7 @@ typedef struct matx_coo_d_i8_opaque_t
     matx_int_t* aocl_csr_row_ptr;
     matx_int_t* aocl_csr_col_ind;
     matx_double* aocl_csr_values;
+    matx_int_t nnz_capacity;
 } matx_coo_d_i8_opaque_t;
 
 typedef struct matx_csc_z_i8_opaque_t
@@ -169,6 +171,7 @@ typedef struct matx_coo_z_i8_opaque_t
     matx_int_t* aocl_csr_row_ptr;
     matx_int_t* aocl_csr_col_ind;
     matx_complex_d_t* aocl_csr_values;
+    matx_int_t nnz_capacity;
 } matx_coo_z_i8_opaque_t;
 #ifdef __cplusplus
 }

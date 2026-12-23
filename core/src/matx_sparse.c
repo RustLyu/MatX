@@ -85,6 +85,7 @@ matx_status_t matx_coo_sparse_##PREFIX##_create(const matx_alloc_t* alloc,      
     out_value->nrows = nrows;                                                   \
     out_value->ncols = ncols;                                                   \
     out_value->nnz = nnz;                                                       \
+    out_value->nnz_capacity = nnz;                                                       \
     out_value->rows = rows;                                                     \
     out_value->columns = cols;                                                  \
     out_value->values = values_buf;                                             \
@@ -347,6 +348,7 @@ matx_status_t matx_coo_sparse_z_i8_wrap(const matx_alloc_t* alloc,
     out_value->nrows = nrows;
     out_value->ncols = ncols;
     out_value->nnz = nnz;
+    out_value->nnz_capacity = nnz;
     out_value->rows = (matx_int_t*) rows;
     out_value->columns = (matx_int_t*) cols;
     out_value->values = (matx_complex_d_t*) values;

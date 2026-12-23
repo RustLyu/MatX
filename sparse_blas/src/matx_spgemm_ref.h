@@ -131,7 +131,7 @@ static matx_status_t ref_spgemm_d_i8(matx_double alpha,
         if (e->row != -1 && (e->real != 0.0 || e->imag != 0.0))
             w.slots[count++] = *e;
     }
-    if (count > (uint64_t)out->nnz) {
+    if (count > (uint64_t)out->nnz_capacity) {
         status = MATX_ERR_INVALID_ARG;
         goto done;
     }
@@ -192,7 +192,7 @@ static matx_status_t ref_spgemm_z_i8(matx_complex_d_t alpha,
         if (e->row != -1 && (e->real != 0.0 || e->imag != 0.0))
             w.slots[count++] = *e;
     }
-    if (count > (uint64_t)out->nnz) {
+    if (count > (uint64_t)out->nnz_capacity) {
         status = MATX_ERR_INVALID_ARG;
         goto done;
     }

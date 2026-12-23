@@ -125,7 +125,33 @@ typedef struct matx_sparse_backend_t
     matx_sparse_vtable_t vt;
 } matx_sparse_backend_t;
 
-// Initialize default backend based on MATX_BLAS_BACKEND (AUTO picks a reasonable default at build time).
+/* The configured provider can use native kernels for unsupported layouts. */
+typedef enum matx_sparse_operation_t {
+    MATX_SPARSE_OP_SPMV, MATX_SPARSE_OP_SPMM, MATX_SPARSE_OP_SP2MD,
+    MATX_SPARSE_OP_SPGEMM, MATX_SPARSE_OP_SPADD, MATX_SPARSE_OP_SPTRSV,
+    MATX_SPARSE_OP_SPTRSM, MATX_SPARSE_OP_TRANSPOSE, MATX_SPARSE_OP_HADAMARD,
+    MATX_SPARSE_OP_KRON, MATX_SPARSE_OP_SELECT, MATX_SPARSE_OP_NORM,
+    MATX_SPARSE_OP_REDUCE, MATX_SPARSE_OP_SCALE, MATX_SPARSE_OP_DIAGONAL
+} matx_sparse_operation_t;
+MATX_SPARSE_BLAS_API matx_sparse_backend_kind_t matx_sparse_kernel_provider(
+    const matx_sparse_backend_t* backend, matx_sparse_operation_t op);
+
+/* Solve op(A) X = B in place. B may be row- or column-major. */
+MATX_SPARSE_BLAS_API matx_status_t matx_sptrsm_coo_d_i8(
+    const matx_sparse_backend_t* backend, matx_uplo_t uplo, matx_trans_t trans,
+    matx_diag_t diag, matx_coo_d_i8_t A, matx_dense_d_i8_t B);
+MATX_SPARSE_BLAS_API matx_status_t matx_sparse_update_values_d_i8(
+    matx_coo_d_i8_t A, const double* values, matx_int_t count);
+MATX_SPARSE_BLAS_API matx_status_t matx_sparse_optimize_d_i8(
+    const matx_sparse_backend_t* backend, matx_coo_d_i8_t A);
+MATX_SPARSE_BLAS_API matx_status_t matx_sptrsm_coo_z_i8(
+    const matx_sparse_backend_t* backend, matx_uplo_t uplo, matx_trans_t trans,
+    matx_diag_t diag, matx_coo_z_i8_t A, matx_dense_z_i8_t B);
+MATX_SPARSE_BLAS_API matx_status_t matx_sparse_update_values_z_i8(
+    matx_coo_z_i8_t A, const matx_complex_d_t* values, matx_int_t count);
+MATX_SPARSE_BLAS_API matx_status_t matx_sparse_optimize_z_i8(
+    const matx_sparse_backend_t* backend, matx_coo_z_i8_t A);
+
 MATX_SPARSE_BLAS_API matx_sparse_backend_t matx_sparse_default(void);
 MATX_SPARSE_BLAS_API matx_sparse_backend_t matx_sparse_by_type(matx_sparse_backend_kind_t t);
 MATX_SPARSE_BLAS_API const char* matx_sparse_backend_name(matx_sparse_backend_kind_t k);
