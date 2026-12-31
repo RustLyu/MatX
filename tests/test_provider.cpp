@@ -7,6 +7,7 @@
 #include "matx/matx_sparse_solve.h"
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <complex>
 #include <cstring>
 #include <initializer_list>
@@ -876,4 +877,60 @@ TEST(provider, parallel_spgemm_and_reuse)
     matx_vec_d_destroy(&alloc, X);
     matx_vec_d_destroy(&alloc, Y);
     matx_coo_sparse_d_destroy(&alloc, h);
+}
+
+TEST(provider, spgemm_short_sort_first_write_and_duplicates)
+{
+    using I = matx_int_t;
+    I p[]{0,1,1,2}, j[]{0,0};
+    matx_csr_pattern_t a{3,1,2,p,j};
+    for (I n : {1,2,15,16,17,32}) {
+        for (bool repeat : {false,true}) {
+            I q[]{0,n+I(repeat)};
+            std::vector<I> cols(q[1]);
+            std::vector<double> b(q[1]);
+            for (I k=0;k<n;++k) {
+                cols[k]=n-1-k;
+                b[k]=double(n-k);
+            }
+            if (repeat) { cols[n]=0; b[n]=-1; }
+            matx_csr_pattern_t rhs{1,n,q[1],q,cols.data()}, result{};
+            matx_spgemm_plan_t plan{};
+            ASSERT_EQ(matx_spgemm_analyze(&a,&rhs,&plan),MATX_OK);
+            ASSERT_EQ(matx_spgemm_pattern(plan,&result),MATX_OK);
+            ASSERT_EQ(result.nnz,2*n);
+            EXPECT_EQ(result.offsets[2],n);
+            double x[]{2,-1,-0.,3};
+            std::vector<double> y(4*n,std::numeric_limits<double>::quiet_NaN());
+            ASSERT_EQ(matx_spgemm_numeric_batch_d(plan,2,2,x,2,q[1],b.data(),0,2*n,y.data(),2*n),MATX_OK);
+            for(I k=0;k<4*n;++k) {
+                EXPECT_EQ(result.indices[k%(2*n)],k%n);
+                EXPECT_EQ(y[k],0.+x[k/n]*(repeat && k%n==0 ? 0. : double(k%n+1)));
+                if(y[k]==0.) EXPECT_TRUE(!std::signbit(y[k]));
+            }
+            matx_spgemm_plan_destroy(&plan);
+        }
+    }
+}
+
+TEST(provider, spgemm_complex_exceptional_products)
+{
+    matx_int_t p[]{0,1}, j[]{0};
+    matx_csr_pattern_t a{1,1,1,p,j};
+    matx_spgemm_plan_t plan{};
+    ASSERT_EQ(matx_spgemm_analyze(&a,&a,&plan),MATX_OK);
+    using Z=std::complex<double>;
+    using L=std::numeric_limits<double>;
+    for(Z x : {Z(-0.,0.),Z(1.,-3.),Z(L::infinity(),1.),Z(L::max(),L::max()),Z(L::quiet_NaN(),1.)})
+        for(Z y : {Z(0.,1.),Z(2.,2.),Z(1.,-1.)}) {
+            matx_complex_d_t u{x.real(),x.imag()},v{y.real(),y.imag()},out{17.,18.};
+            ASSERT_EQ(matx_spgemm_numeric_z(plan,1,&u,1,&v,1,&out),MATX_OK);
+            Z ref=Z{}+x*y;
+            auto same=[](double a,double b) {
+                return std::isnan(b) ? std::isnan(a) : a==b && std::signbit(a)==std::signbit(b);
+            };
+            EXPECT_TRUE(same(out.real,ref.real()));
+            EXPECT_TRUE(same(out.imag,ref.imag()));
+        }
+    matx_spgemm_plan_destroy(&plan);
 }

@@ -335,7 +335,7 @@ matx_status_t spmm(const M* a, T alpha, D b, T beta, D c)
 template<class T, class M>
 matx_status_t numeric_csr(matx_spgemm_plan_i8_t plan, Index na, const T* a, Index nb, const T* b, M** out)
 {
-    if (!plan || !out || na != plan->left.back() || nb != plan->nb || (na && !a) || (nb && !b))
+    if (!plan || !out || na != plan->na || nb != plan->nb || (na && !a) || (nb && !b))
         return MATX_ERR_INVALID_ARG;
     auto evaluate = [&](M& result) {
         auto rc = matx_product::numeric(*plan,na,a,nb,b,plan->offsets.back(),result.values.data());

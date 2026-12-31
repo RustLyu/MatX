@@ -22,3 +22,9 @@
 以 60e9a6c 为基线。下载本目录后打开 pzero.html，选择算例、位宽和线程上限。复数 Ybus 专项独立比较自动调度、固定 4 线程与作用域内绑核的连续和间隔调用。
 
 [复现步骤](pzero_method.md) · [性能汇总](pzero_summary.csv) · [尾延迟](pzero_tail.csv) · [内存](pzero_memory.csv) · [误差](pzero_accuracy.csv)
+
+## Native SpGEMM 短行排序、首次写入、索引压缩与复数乘法
+
+以 4f6890d 为基线。下载本目录后打开 pone.html，选择算例、位宽和线程上限。复数 Ybus 专项独立比较两版自动调度和作用域内绑核的连续和间隔调用。
+
+[复现步骤](pone_method.md) · [性能汇总](pone_summary.csv) · [尾延迟](pone_tail.csv) · [内存](pone_memory.csv) · [误差](pone_accuracy.csv)

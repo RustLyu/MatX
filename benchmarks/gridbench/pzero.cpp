@@ -200,7 +200,16 @@ void run(string path, matx_sparse_backend_t &be, int samples, ostream &log) {
   check(matx_spgemm_pattern(plan,&cp));
   size_t bytes=sizeof(*plan);
   auto add=[&](auto& v){bytes+=v.capacity()*sizeof(v[0]);};
-  add(plan->left);add(plan->inner);add(plan->right);add(plan->start);add(plan->offsets);add(plan->indices);
+  // Accept both historical and compact plan layouts.
+  [&](auto* p) {
+    if constexpr (requires { p->compact; }) {
+      add(p->compact.left); add(p->compact.inner); add(p->compact.right);
+      add(p->full.left); add(p->full.inner); add(p->full.right);
+    } else {
+      add(p->left); add(p->inner); add(p->right); add(p->start);
+    }
+  }(plan);
+  add(plan->offsets);add(plan->indices);
   add(plan->small);add(plan->medium);add(plan->wide);
   log<<"plan,0,"<<bytes<<endl;
   vector<S> output(cp.nnz);

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <complex>
+#include <cmath>
 #include <limits>
 #include <memory>
 #include <vector>
@@ -21,14 +22,20 @@
 
 struct matx_spgemm_plan_i8 {
     using I = matx_int_t;
-    I rows, cols, nb;
-    std::vector<I> left, inner, right, offsets, indices;
+    I rows, cols, na, nb;
+    template <class J> struct Traversal {
+        std::vector<J> left, inner, right;
+    };
+    Traversal<int32_t> compact;
+    Traversal<I> full;
+    std::vector<I> offsets, indices;
     // Per-row destinations, selected by the widest output row.
     std::vector<uint8_t> small;
     std::vector<uint16_t> medium;
     std::vector<I> wide;
     std::shared_ptr<const char> identity = std::make_shared<char>();
-    std::vector<size_t> start;
+    // Retain only the path cursors needed by the supported partition counts.
+    size_t paths, path_begin[9][9]{};
     I cuts[9][9]{}; // cuts[team][rank], immutable across concurrent evaluations
 };
 
@@ -229,6 +236,46 @@ struct TrimOnExit {
     ~TrimOnExit() { workspace.trim(); }
 };
 
+template <class J> inline void sort_columns(std::vector<J>& row)
+{
+    if (row.size() < 2)
+        return;
+    if (row.size() > 16) {
+        if (!std::is_sorted(row.begin(), row.end()))
+            std::sort(row.begin(), row.end());
+        return;
+    }
+    for (size_t k = 1; k < row.size(); ++k) {
+        J value = row[k];
+        if (value >= row[k - 1])
+            continue;
+        size_t j = k;
+        do {
+            row[j] = row[j - 1];
+            --j;
+        } while (j && row[j - 1] > value);
+        row[j] = value;
+    }
+}
+
+using Complex = std::complex<double>;
+inline Complex complex_product(double ar, double ai, double br, double bi)
+{
+    const double re = ar * br - ai * bi, im = ar * bi + ai * br;
+    // Preserve the standard library's recovery of infinite components.
+    if (std::isunordered(re, im))
+        return Complex(ar, ai) * Complex(br, bi);
+    return {re, im};
+}
+inline Complex product(Complex a, Complex b)
+{
+    return complex_product(a.real(), a.imag(), b.real(), b.imag());
+}
+inline double product(double a, double b)
+{
+    return a * b;
+}
+
 // One pass over the product per partition. Never share a row accumulator.
 // Partition cost uses the degrees of the right-hand rows actually visited.
 template <class M> matx_status_t multiply(const M& a, const M& b, M& out, M* previous)
@@ -294,15 +341,16 @@ template <class M> matx_status_t multiply(const M& a, const M& b, M& out, M* pre
                     I k = a.indices[p];
                     for (I q = b.offsets[k]; q < b.offsets[k + 1]; ++q) {
                         I j = b.indices[q];
+                        const auto term = product(a.values[p], b.values[q]);
                         if (mark[j] != i) {
                             mark[j] = i;
                             touched.push_back(j);
-                            sums[j] = {};
-                        }
-                        sums[j] += a.values[p] * b.values[q];
+                            sums[j] = T{} + term;
+                        } else
+                            sums[j] += term;
                     }
                 }
-                std::sort(touched.begin(), touched.end());
+                sort_columns(touched);
                 for (I j : touched) {
                     if (sums[j] == T{})
                         continue;
@@ -377,12 +425,13 @@ inline bool valid(const Pattern& p)
 // A single worker can append sorted rows directly. Buffer only the current
 // row's paths, widening already written destinations once if necessary.
 // The caller bounds both the scratch size and the conversion to uint32_t.
-inline matx_status_t analyze_serial(const Pattern& a, const Pattern& b, Plan& m, size_t longest)
+inline matx_status_t analyze_serial(const Pattern& a, const Pattern& b, Plan& m, size_t longest,
+                                    const std::vector<size_t>& start)
 {
     constexpr uint32_t pending = UINT32_MAX;
     std::vector<uint32_t> lookup(b.cols), path(longest), row;
-    m.small.resize(m.start.back());
-    m.indices.reserve(std::min(m.start.back(), size_t(a.nnz) * 3));
+    m.small.resize(start.back());
+    m.indices.reserve(std::min(start.back(), size_t(a.nnz) * 3));
     for (I i = 0; i < a.rows; ++i) {
         row.clear();
         size_t n = 0;
@@ -399,15 +448,15 @@ inline matx_status_t analyze_serial(const Pattern& a, const Pattern& b, Plan& m,
         }
         if (row.size() > size_t(MATX_INT_MAX) - m.indices.size())
             return MATX_ERR_INVALID_ARG;
-        std::sort(row.begin(), row.end());
+        sort_columns(row);
         for (uint32_t d = 0; d < row.size(); ++d) {
             lookup[row[d]] = d;
             m.indices.push_back(I(row[d]));
         }
         m.offsets[i + 1] = I(m.indices.size());
-        const size_t first = m.start[i];
+        const size_t first = start[i];
         if (row.size() > 256 && m.medium.empty()) {
-            m.medium.resize(m.start.back());
+            m.medium.resize(start.back());
             std::copy_n(m.small.begin(), first, m.medium.begin());
             std::vector<uint8_t>().swap(m.small);
         }
@@ -431,15 +480,23 @@ inline matx_status_t analyze(const Pattern& a, const Pattern& b, Plan** out)
     m.rows = a.rows;
     m.cols = b.cols;
     m.nb = b.nnz;
-    m.left.assign(a.offsets, a.offsets + a.rows + 1);
-    if (a.nnz)
-        m.inner.assign(a.indices, a.indices + a.nnz);
-    m.right.assign(b.offsets, b.offsets + b.rows + 1);
-    m.start.resize(size_t(a.rows) + 1);
+    m.na = a.nnz;
+    auto store = [&](auto& v) {
+        v.left.assign(a.offsets, a.offsets + a.rows + 1);
+        if (a.nnz)
+            v.inner.assign(a.indices, a.indices + a.nnz);
+        v.right.assign(b.offsets, b.offsets + b.rows + 1);
+    };
+    // Output CSR remains at the public ABI width, even for huge column IDs.
+    if (a.nnz <= INT32_MAX && b.nnz <= INT32_MAX && b.rows <= INT32_MAX)
+        store(m.compact);
+    else
+        store(m.full);
+    std::vector<size_t> start(size_t(a.rows) + 1);
     m.offsets.resize(size_t(a.rows) + 1);
     size_t longest = 0;
     for (I i = 0; i < a.rows; ++i) {
-        size_t count = m.start[i];
+        size_t count = start[i];
         for (I p = a.offsets[i]; p < a.offsets[i + 1]; ++p) {
             I k = a.indices[p];
             size_t degree = b.offsets[k + 1] - b.offsets[k];
@@ -447,15 +504,17 @@ inline matx_status_t analyze(const Pattern& a, const Pattern& b, Plan** out)
                 return MATX_ERR_INVALID_ARG;
             count += degree;
         }
-        longest = std::max(longest, count - m.start[i]);
-        m.start[i + 1] = count;
+        longest = std::max(longest, count - start[i]);
+        start[i + 1] = count;
     }
     for (int team = 1; team <= 8; ++team) {
         m.cuts[team][team] = a.rows;
-        for (int rank = 1; rank < team; ++rank)
-            m.cuts[team][rank] = boundary(a.rows, [&](I i) { return m.start[i]; }, rank, team);
+        for (int rank = 1; rank < team; ++rank) {
+            m.cuts[team][rank] = boundary(a.rows, [&](I i) { return start[i]; }, rank, team);
+            m.path_begin[team][rank] = start[m.cuts[team][rank]];
+        }
     }
-    const size_t paths = m.start.back();
+    const size_t paths = m.paths = start.back();
     if (!paths) {
         *out = plan.release();
         return MATX_OK;
@@ -463,7 +522,7 @@ inline matx_status_t analyze(const Pattern& a, const Pattern& b, Plan** out)
     const bool dense = b.cols <= 2000000;
     const int team = workers(a.rows, paths, dense ? size_t(b.cols) * sizeof(I) : 0);
     if (team == 1 && dense && longest <= 65536) {
-        auto rc = analyze_serial(a, b, m, longest);
+        auto rc = analyze_serial(a, b, m, longest, start);
         if (rc == MATX_OK)
             *out = plan.release();
         return rc;
@@ -504,7 +563,7 @@ inline matx_status_t analyze(const Pattern& a, const Pattern& b, Plan** out)
                         }
                     });
                     if (!dense || emit) {
-                        std::sort(row.begin(), row.end());
+                        sort_columns(row);
                         if (!dense)
                             row.erase(std::unique(row.begin(), row.end()), row.end());
                         if (row.size() > size_t(MATX_INT_MAX)) {
@@ -521,7 +580,7 @@ inline matx_status_t analyze(const Pattern& a, const Pattern& b, Plan** out)
                             if (dense)
                                 lookup[row[d]] = d;
                         }
-                        size_t pos = m.start[i];
+                        size_t pos = start[i];
                         visit([&](I j) {
                             I d = dense ? lookup[j]
                                         : I(std::lower_bound(row.begin(), row.end(), j) - row.begin());
@@ -575,45 +634,67 @@ template <class T, class U, class Slot>
 void evaluate(const Plan& m, const T* left, const T* right, U* output, const Slot* slots, I batch = 1,
               size_t sa = 0, size_t sb = 0, size_t sc = 0)
 {
-    auto run = [&](I first, I end, const T* a, const T* b, U* c) {
-        std::fill(c + m.offsets[first], c + m.offsets[end], U{});
-        size_t s = m.start[first];
-        for (I i = first; i < end; ++i)
-            for (I p = m.left[i]; p < m.left[i + 1]; ++p) {
-                I k = m.inner[p];
-                for (I q = m.right[k]; q < m.right[k + 1]; ++q) {
-                    U& dest = c[m.offsets[i] + slots[s++]];
-                    if constexpr (std::is_same_v<T, double>)
-                        dest += a[p] * b[q];
-                    else {
-                        using Z = std::complex<double>;
-                        Z z = Z(a[p].real, a[p].imag) * Z(b[q].real, b[q].imag);
-                        if constexpr (std::is_same_v<U, Z>)
-                            dest += z;
-                        else {
-                            dest.real += z.real();
-                            dest.imag += z.imag();
+    int team = workers(m.rows, m.paths);
+    // One path per output implies that no destination is ever revisited.
+    // Dispatch outside the loops, so overlapping products need no per-path flags.
+    auto execute = [&](const auto& v, auto unique) {
+        partitions(team, [&](int rank) {
+            I first = m.cuts[team][rank], end = m.cuts[team][rank + 1];
+            for (I t = 0; t < batch; ++t) {
+                const T *a = left + t * sa, *b = right + t * sb;
+                U* c = output + t * sc;
+                size_t s = m.path_begin[team][rank];
+                // Keep cleared rows hot while accumulating their contributions.
+                for (I base = first; base < end;) {
+                    const I last = base + std::min<I>(end - base, 128);
+                    if constexpr (!decltype(unique)::value)
+                        std::fill(c + m.offsets[base], c + m.offsets[last], U{});
+                    for (I i = base; i < last; ++i) {
+                        U* row = c + m.offsets[i];
+                        for (auto p = v.left[i]; p < v.left[i + 1]; ++p) {
+                            const size_t k = v.inner[p];
+                            const T x = a[p];
+                            for (auto q = v.right[k]; q < v.right[k + 1]; ++q) {
+                                U& dest = row[slots[s++]];
+                                // Keep +0 for signed-zero parity without reading stale output.
+                                U prev{};
+                                if constexpr (!decltype(unique)::value)
+                                    prev = dest;
+                                if constexpr (std::is_same_v<T, double>)
+                                    dest = prev + x * b[q];
+                                else {
+                                    auto z = complex_product(x.real, x.imag, b[q].real, b[q].imag);
+                                    if constexpr (std::is_same_v<U, Complex>)
+                                        dest = prev + z;
+                                    else
+                                        dest = {prev.real + z.real(), prev.imag + z.imag()};
+                                }
+                            }
                         }
                     }
+                    base = last;
                 }
             }
+        });
     };
-    int team = workers(m.rows, m.start.back());
-    // All products are independent. One parallel region, no inter-product
-    // barriers. Each logical partition owns the same rows in every output.
-    partitions(team, [&](int rank) {
-        I first = m.cuts[team][rank], end = m.cuts[team][rank + 1];
-        for (I k = 0; k < batch; ++k)
-            run(first, end, left + k * sa, right + k * sb, output + k * sc);
-    });
+    auto dispatch = [&](const auto& v) {
+        if (m.paths == m.indices.size())
+            execute(v, std::true_type{});
+        else
+            execute(v, std::false_type{});
+    };
+    if (m.compact.left.empty())
+        dispatch(m.full);
+    else
+        dispatch(m.compact);
 }
 
 template <class T>
 matx_status_t batch_numeric(const Plan& m, I batch, I na, const T* a, I sa, I nb, const T* b, I sb, I nc,
                             T* c, I sc)
 {
-    if (batch < 0 || na != m.left.back() || nb != m.nb || nc != m.offsets.back() || sa < 0 || sb < 0 ||
-        sc < 0 || (sa && sa < na) || (sb && sb < nb) || (batch > 1 && sc < nc))
+    if (batch < 0 || na != m.na || nb != m.nb || nc != m.offsets.back() || sa < 0 || sb < 0 || sc < 0 ||
+        (sa && sa < na) || (sb && sb < nb) || (batch > 1 && sc < nc))
         return MATX_ERR_INVALID_ARG;
     if (!batch)
         return MATX_OK;
@@ -645,7 +726,7 @@ matx_status_t batch_numeric(const Plan& m, I batch, I na, const T* a, I sa, I nb
 template <class T, class U>
 matx_status_t numeric(const Plan& m, I na, const T* a, I nb, const T* b, I nc, U* c)
 {
-    if (na != m.left.back() || nb != m.nb || nc != m.offsets.back() || (na && !a) || (nb && !b) || (nc && !c))
+    if (na != m.na || nb != m.nb || nc != m.offsets.back() || (na && !a) || (nb && !b) || (nc && !c))
         return MATX_ERR_INVALID_ARG;
     if constexpr (std::is_same_v<T, U>)
         if (overlaps(a, na, c, nc) || overlaps(b, nb, c, nc))

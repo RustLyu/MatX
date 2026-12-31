@@ -261,6 +261,18 @@ matx_spgemm_plan_destroy(&plan);
 
 ### Native SpGEMM scheduling and memory
 
+- Native products and symbolic analysis use insertion sort for rows of up
+  to 16 distinct columns and skip sorting already ordered longer rows.
+  Ordinary multiplication initializes each touched entry on first use.
+  Fixed patterns with exactly one contribution per output skip clearing
+  the output. With collisions each partition clears its range in 128-row blocks.
+  Both paths preserve contribution order. Complex multiplication falls
+  back to the standard library if either component evaluates to NaN.
+- The public CSR pattern always uses matx_int_t. Plans use signed 32-bit
+  traversal indices when both input nonzero counts and the right row
+  count fit. Larger inputs keep the ABI width. Only partition start
+  cursors survive analysis, so changing team size needs no reanalysis.
+
 - `matx_spgemm_set_threads(0, NULL)` (default) picks a team by workload.
   A value from 1 through 8 requests a team for this calling thread, including
   ordinary CSR/CSC products, symbolic analysis and numeric evaluation. It can
