@@ -1,0 +1,50 @@
+[
+  {
+    "file": "case9241pegase_Y.bin",
+    "dim": 9241,
+    "nnz": 37655,
+    "fd_error": 4.557767929811741e-11,
+    "sha256": "593a58ecddb5af509ff94410a6630f81021b48fa31da0694ff516acfa9ea5f3b",
+    "matrix_sha256": "f024bb740b27ee0803c7e16f7c6f4f6eee166a9adf92e0cc27cbb672cc655999"
+  },
+  {
+    "file": "case9241pegase_J.bin",
+    "dim": 17036,
+    "nnz": 128701,
+    "fd_error": 4.557767929811741e-11,
+    "sha256": "593a58ecddb5af509ff94410a6630f81021b48fa31da0694ff516acfa9ea5f3b",
+    "matrix_sha256": "9af35e9468a811a37be1afff31c209ce9dd894507b29cff1edf64e8abf401b5f"
+  },
+  {
+    "file": "case13659pegase_Y.bin",
+    "dim": 13659,
+    "nnz": 50909,
+    "fd_error": 4.390509520440555e-11,
+    "sha256": "6b4f7fec7a509db8291b0e3b2acefa0b164fdfc595085af9eda9634be65271dd",
+    "matrix_sha256": "878f533dc58db513c92242183d429b8365a46b41d002c126df35365742c0ab44"
+  },
+  {
+    "file": "case13659pegase_J.bin",
+    "dim": 23225,
+    "nnz": 173948,
+    "fd_error": 4.390509520440555e-11,
+    "sha256": "6b4f7fec7a509db8291b0e3b2acefa0b164fdfc595085af9eda9634be65271dd",
+    "matrix_sha256": "58d7e974a8d1cb995653515b6892210bbac730eefe083325b0ff1863139f2650"
+  },
+  {
+    "file": "case_ACTIVSg70k_Y.bin",
+    "dim": 70000,
+    "nnz": 236636,
+    "fd_error": 4.848470136584325e-11,
+    "sha256": "5df8c785c75f174555d307e05ae279c51f888ebbd85c469dab3265baf3e96293",
+    "matrix_sha256": "055fe461dbccf28bf1adfffec5479b65977b85fc174dbec5d46aed32814396e7"
+  },
+  {
+    "file": "case_ACTIVSg70k_J.bin",
+    "dim": 132918,
+    "nnz": 891438,
+    "fd_error": 4.848470136584325e-11,
+    "sha256": "5df8c785c75f174555d307e05ae279c51f888ebbd85c469dab3265baf3e96293",
+    "matrix_sha256": "40759b4d8fce8922ace7924cc25b79c1b41a1cef142fa473b469529829d184e7"
+  }
+]
