@@ -25,6 +25,49 @@ template <class T> struct Entries {
     }
 };
 
+// Vendor products already have unique coordinates. Copy their compressed
+// slices directly, sorting only unsorted slices and dropping exact zeros.
+template <class M, class J, class Value>
+matx_status_t compressed_slices(M& dst, const J* ptr, const J* ind, Index count, Value value)
+{
+    using T = typename decltype(dst.values)::value_type;
+    if (!ptr || ptr[0] || ptr[dst.major()] != J(count) || (count && !ind))
+        return MATX_ERR_INTERNAL;
+    dst.indices.reserve(count);
+    dst.values.reserve(count);
+    std::vector<std::pair<Index,T>> row;
+    for (Index i = 0; i < dst.major(); ++i) {
+        if (ptr[i+1] < ptr[i] || ptr[i+1] > J(count)) return MATX_ERR_INTERNAL;
+        const Index end = Index(ptr[i+1]);
+        bool sorted = true;
+        Index prev = -1;
+        for (Index p = Index(ptr[i]); p < end; ++p) {
+            if (uint64_t(ind[p]) >= uint64_t(dst.minor())) return MATX_ERR_INTERNAL;
+            T v = value(p);
+            if (v == T{}) continue;
+            Index j = Index(ind[p]);
+            sorted &= j > prev;
+            prev = j;
+            dst.indices.push_back(j);
+            dst.values.push_back(v);
+        }
+        if (!sorted) {
+            const Index first = dst.offsets[i];
+            row.clear();
+            for (size_t p = first; p < dst.indices.size(); ++p)
+                row.emplace_back(dst.indices[p], dst.values[p]);
+            std::sort(row.begin(), row.end(), [](auto& x, auto& y) { return x.first < y.first; });
+            for (size_t p = 0; p < row.size(); ++p) {
+                if (p && row[p-1].first == row[p].first) return MATX_ERR_INTERNAL;
+                dst.indices[first+p] = row[p].first;
+                dst.values[first+p] = row[p].second;
+            }
+        }
+        dst.offsets[i+1] = Index(dst.indices.size());
+    }
+    return MATX_OK;
+}
+
 #if MATX_HAVE_GRAPHBLAS
 using VendorHandle = GrB_Matrix;
 struct GraphMatrix {
@@ -63,9 +106,9 @@ template <class T> matx_status_t extract(GrB_Matrix m, T alpha, Entries<T>& out)
     return MATX_OK;
 }
 
-template <class T>
+template <class T, class M = void>
 matx_status_t compute(matx_sparse_operation_t op, VendorHandle a, VendorHandle b, Index rows, Index cols,
-                      T alpha, T beta, Entries<T>& out)
+                      T alpha, T beta, Entries<T>& out, M* compressed = nullptr)
 {
     GraphMatrix result;
     if (GrB_Matrix_new(&result.m, graph_type<T>(), rows, cols) != GrB_SUCCESS)
@@ -101,6 +144,28 @@ matx_status_t compute(matx_sparse_operation_t op, VendorHandle a, VendorHandle b
         st = GrB_mxm(result.m, nullptr, nullptr, ring<T>(), a, b, nullptr);
     if (st != GrB_SUCCESS)
         return MATX_ERR_INTERNAL;
+    if constexpr (!std::is_void_v<M>) {
+        // MatX initializes SuiteSparse with the default allocator. Unpack
+        // only the temporary result, never a cached input. NULL jumbled
+        // requests sorted indices; iso matrices store just one value.
+        uint64_t *ptr = nullptr, *ind = nullptr, ps = 0, js = 0, xs = 0;
+        void* values = nullptr;
+        bool iso = false;
+        auto unpack = compressed->csr ? GxB_Matrix_unpack_CSR : GxB_Matrix_unpack_CSC;
+        st = unpack(result.m, &ptr, &ind, &values, &ps, &js, &xs, &iso, nullptr, nullptr);
+        std::unique_ptr<void,decltype(&std::free)> p(ptr,&std::free), j(ind,&std::free), x(values,&std::free);
+        if (st != GrB_SUCCESS) return st == GrB_OUT_OF_MEMORY ? MATX_ERR_OUT_OF_MEMORY : MATX_ERR_INTERNAL;
+        if (!ptr || ps / sizeof(*ptr) <= uint64_t(compressed->major())) return MATX_ERR_INTERNAL;
+        uint64_t count = ptr[compressed->major()];
+        if (count > MATX_INT_MAX) return MATX_ERR_INVALID_ARG;
+        if (count && (!values || js / sizeof(*ind) < count || xs / sizeof(T) < (iso ? 1 : count)))
+            return MATX_ERR_INTERNAL;
+        return compressed_slices(*compressed,ptr,ind,Index(count),[&](Index pos) {
+            T v;
+            std::memcpy(&v,static_cast<const char*>(values)+(iso ? 0 : size_t(pos)*sizeof(T)),sizeof(T));
+            return v;
+        });
+    }
     return extract(result.m, alpha, out);
 }
 
@@ -185,9 +250,9 @@ struct Descriptor {
             aoclsparse_destroy_mat_descr(d);
     }
 };
-template <class T>
+template <class T, class M = void>
 matx_status_t compute(matx_sparse_operation_t op, VendorHandle a, VendorHandle b, Index rows, Index cols,
-                      T alpha, T beta, Entries<T>& out)
+                      T alpha, T beta, Entries<T>& out, M* compressed = nullptr)
 {
     constexpr bool real = std::is_same_v<T, double>;
     AoclResult result;
@@ -222,6 +287,15 @@ matx_status_t compute(matx_sparse_operation_t op, VendorHandle a, VendorHandle b
         st = aoclsparse_export_zcsr(result.m, &base, &m, &n, &count, &ptr, &ind, &values);
     if (st != aoclsparse_status_success || rows != m || cols != n || base != aoclsparse_index_base_zero)
         return MATX_ERR_INTERNAL;
+    if constexpr (!std::is_void_v<M>) {
+        if (count < 0 || (count && !values)) return MATX_ERR_INTERNAL;
+        if (!count) return MATX_OK;
+        if (compressed->csr)
+            return compressed_slices(*compressed,ptr,ind,count,[&](Index pos) {
+                if constexpr (real) return values[pos];
+                else return T(values[pos].real,values[pos].imag);
+            });
+    }
     for (Index i = 0; i < m; ++i)
         for (Index p = ptr[i]; p < ptr[i + 1]; ++p) {
             if constexpr (real)
@@ -296,9 +370,15 @@ matx_status_t provider_result(const M* a, const M* b, M** out, matx_sparse_opera
         if (rc == MATX_OK)
             rc = prepare(b, y);
         Entries<T> data;
-        if (rc == MATX_OK)
+        if (rc != MATX_OK) return rc;
+#if MATX_HAVE_AOCL_SPARSE
+        // AOCL exports CSR only. Keep the scatter path for CSC results.
+        if (!result.csr) {
             rc = compute(op, x, y, rows, cols, T(1), T{}, data);
-        return rc == MATX_OK ? data.compress_into(result) : rc;
+            return rc == MATX_OK ? data.compress_into(result) : rc;
+        }
+#endif
+        return compute(op, x, y, rows, cols, T(1), T{}, data, &result);
     });
 }
 

@@ -10,3 +10,9 @@
     Set-Location build_i4/gridbench
 
 从 [MATPOWER 8.1](https://github.com/MATPOWER/matpower/tree/8.1/data) 取 case9241pegase.m、case13659pegase.m 和 case_ACTIVSg70k.m 放入该目录。按测试说明运行脚本。prepare.py 会重新生成 matrices.json，请与仓库中的哈希值核对。
+
+## SpGEMM 优化前后对比
+
+以 5a7fd60 为基线，比较符号分析、计划内存、供应商结果转换和直接换值输出 CSR。下载本目录后打开 four.html 查看交互报告。
+
+[复测方法](four_method.md) · [性能与内存汇总](four_summary.csv) · [精度检查](four_accuracy.csv) · [Ybus 追加测量](four_ycheck.csv)

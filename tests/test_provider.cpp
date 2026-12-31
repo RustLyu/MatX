@@ -507,6 +507,130 @@ TEST(provider, fixed_spgemm_plan)
     matx_spgemm_plan_destroy(&plan);
 }
 
+TEST(provider, spgemm_local_slots)
+{
+    using I = matx_int_t;
+    // The last destination is 255, 256, 65535 or 65536. The second
+    // output row has a nonzero base and the right input is reversed.
+    for (I n : {256, 257, 65536, 65537}) {
+        I ap[]{0,1,2}, aj[]{0,0}, bp[]{0,n};
+        std::vector<I> bj(n);
+        std::vector<double> b(n), c(2*n);
+        double a[]{2,-1};
+        for (I i=0; i<n; ++i) { bj[i]=n-1-i; b[i]=i+1; }
+        matx_csr_pattern_t A{2,1,2,ap,aj}, B{1,n,n,bp,bj.data()}, C{};
+        matx_spgemm_plan_t plan{};
+        ASSERT_EQ(matx_spgemm_analyze(&A,&B,&plan),MATX_OK);
+        ASSERT_EQ(matx_spgemm_pattern(plan,&C),MATX_OK);
+        ASSERT_EQ(C.nnz,2*n);
+        ASSERT_EQ(matx_spgemm_numeric_d(plan,2,a,n,b.data(),2*n,c.data()),MATX_OK);
+        bool ok = true;
+        for (I i=0; i<n; ++i)
+            ok &= C.indices[i]==i && C.indices[n+i]==i && c[i]==2*(n-i) && c[n+i]==i-n;
+        EXPECT_TRUE(ok);
+        matx_spgemm_plan_destroy(&plan);
+    }
+}
+
+TEST(provider, spgemm_late_widening)
+{
+    using I = matx_int_t;
+    // The second row forces 16-bit slots after the first row was mapped.
+    I ap[]{0,1,2}, aj[]{0,1}, bp[]{0,2,259};
+    std::vector<I> bj{2,0};
+    for (I j=256; j>=0; --j) bj.push_back(j);
+    matx_csr_pattern_t a{2,2,2,ap,aj}, b{2,257,259,bp,bj.data()};
+    matx_spgemm_plan_t plan{};
+    ASSERT_EQ(matx_spgemm_analyze(&a,&b,&plan),MATX_OK);
+    std::vector<double> values(259,1.), output(259);
+    double x[]{2,3};
+    values[0]=4.;
+    values[2]=7.;
+    ASSERT_EQ(matx_spgemm_numeric_d(plan,2,x,259,values.data(),259,output.data()),MATX_OK);
+    EXPECT_EQ(output[0],2.);
+    EXPECT_EQ(output[1],8.);
+    EXPECT_EQ(output[2],3.);
+    EXPECT_EQ(output.back(),21.);
+    matx_spgemm_plan_destroy(&plan);
+}
+
+TEST(provider, spgemm_refresh_compressed)
+{
+    using I = matx_int_t;
+    I ptr[]{0,2,4}, col[]{1,0,1,0};
+    matx_csr_pattern_t a{2,2,4,ptr,col};
+    matx_spgemm_plan_t plan{};
+    ASSERT_EQ(matx_spgemm_analyze(&a,&a,&plan),MATX_OK);
+    auto alloc = matx_alloc_default();
+    double values[]{1,1,-1,1}, x[]{2,3}, y[2]{};
+    matx_vec_d_t X{},Y{};
+    ASSERT_EQ(matx_vec_d_wrap(&alloc,&X,2,1,x),MATX_OK);
+    ASSERT_EQ(matx_vec_d_wrap(&alloc,&Y,2,1,y),MATX_OK);
+    matx_compressed_d_t c{}, product{};
+    auto refresh = [&] { return matx_spgemm_numeric_csr_d(plan,4,values,4,values,&c); };
+    ASSERT_EQ(refresh(),MATX_OK);
+    auto saved=c;
+    ASSERT_EQ(refresh(),MATX_OK);
+    EXPECT_EQ(saved,c);
+    EXPECT_EQ(matx_spgemm_numeric_csr_d(plan,3,values,4,values,&c),MATX_ERR_INVALID_ARG);
+    EXPECT_EQ(matx_spgemm_numeric_csr_d(plan,4,nullptr,4,values,&c),MATX_ERR_INVALID_ARG);
+    EXPECT_EQ(matx_spgemm_numeric_csr_d(plan,4,values,4,values,nullptr),MATX_ERR_INVALID_ARG);
+    EXPECT_EQ(saved,c);
+    I nr,nc,nz;
+    ASSERT_EQ(matx_compressed_shape_d(c,&nr,&nc,&nz),MATX_OK);
+    EXPECT_EQ(nz,4); // Include structural zeros in 2I.
+    ASSERT_EQ(matx_csr_set_policy(MATX_SPARSE_OP_SPGEMM,MATX_CSR_PROVIDER),MATX_OK);
+    ASSERT_EQ(matx_spgemm_csr_d(c,c,&product),MATX_OK);
+    ASSERT_EQ(matx_compressed_shape_d(product,&nr,&nc,&nz),MATX_OK);
+    EXPECT_EQ(nz,2); // Ordinary product drops exact zeros.
+    ASSERT_EQ(matx_spmv_csr_d(1,product,X,0,Y),MATX_OK);
+    EXPECT_EQ(y[0],8.);
+    EXPECT_EQ(y[1],12.);
+    values[2]=1; // All ones. Cached 2I must not survive replacement.
+    ASSERT_EQ(refresh(),MATX_OK);
+    ASSERT_EQ(matx_spgemm_csr_d(c,c,&product),MATX_OK);
+    ASSERT_EQ(matx_spmv_csr_d(1,product,X,0,Y),MATX_OK);
+    EXPECT_EQ(y[0],40.);
+    EXPECT_EQ(y[1],40.);
+    matx_csr_set_policy(MATX_SPARSE_OP_SPGEMM,MATX_CSR_AUTO);
+    matx_spgemm_plan_destroy(&plan);
+    ASSERT_EQ(matx_spmv_csr_d(1,c,X,0,Y),MATX_OK);
+    EXPECT_EQ(y[0],10.);
+    EXPECT_EQ(y[1],10.);
+    matx_vec_d_destroy(&alloc,X);
+    matx_vec_d_destroy(&alloc,Y);
+    matx_compressed_d_destroy(&product);
+    matx_compressed_d_destroy(&c);
+}
+
+TEST(provider, spgemm_complex_and_empty_refresh)
+{
+    matx_int_t p[]{0,1}, j[]{0}, empty[]{0,0};
+    matx_csr_pattern_t a{1,1,1,p,j}, b{1,1,0,empty,nullptr};
+    matx_spgemm_plan_t plan{};
+    matx_compressed_z_t c{};
+    auto alloc=matx_alloc_default();
+    matx_complex_d_t v[]{ {1,2} }, x[]{ {1,0} }, y[1]{};
+    matx_vec_z_t X{},Y{};
+    ASSERT_EQ(matx_vec_z_wrap(&alloc,&X,1,1,x),MATX_OK);
+    ASSERT_EQ(matx_vec_z_wrap(&alloc,&Y,1,1,y),MATX_OK);
+    ASSERT_EQ(matx_spgemm_analyze(&a,&a,&plan),MATX_OK);
+    ASSERT_EQ(matx_spgemm_numeric_csr_z(plan,1,v,1,v,&c),MATX_OK);
+    ASSERT_EQ(matx_spmv_csr_z({1,0},c,X,{0,0},Y),MATX_OK);
+    EXPECT_EQ(y[0].real,-3.);
+    EXPECT_EQ(y[0].imag,4.);
+    matx_spgemm_plan_destroy(&plan);
+    ASSERT_EQ(matx_spgemm_analyze(&a,&b,&plan),MATX_OK);
+    ASSERT_EQ(matx_spgemm_numeric_csr_z(plan,1,v,0,nullptr,&c),MATX_OK);
+    matx_int_t nr,nc,nz;
+    ASSERT_EQ(matx_compressed_shape_z(c,&nr,&nc,&nz),MATX_OK);
+    EXPECT_EQ(nz,0);
+    matx_spgemm_plan_destroy(&plan);
+    matx_compressed_z_destroy(&c);
+    matx_vec_z_destroy(&alloc,X);
+    matx_vec_z_destroy(&alloc,Y);
+}
+
 TEST(provider, parallel_spgemm_and_reuse)
 {
     using I = matx_int_t;

@@ -238,6 +238,22 @@ matx_spgemm_plan_destroy(&plan);
   nnz and must not overlap either input. Input arrays may be shared. The
   plan is immutable after analysis. Concurrent evaluations require separate
   outputs. Destroy only after all calls have finished.
+- For a result usable by the compressed BLAS API, initialize
+  `matx_compressed_d_t csr = NULL;` once and call
+  `matx_spgemm_numeric_csr_d(plan, na, av, nb, bv, &csr)` for each step.
+  The complex variant is `matx_spgemm_numeric_csr_z`. Both read the current
+  value arrays directly and retain structural zeros. The result owns its
+  storage and can outlive the plan. Pass the same exclusive output handle
+  to reuse its storage. A different plan or a cached vendor representation
+  can require replacement. Release the final handle with
+  `matx_compressed_d_destroy(&csr)` or `matx_compressed_z_destroy(&csr)`.
+- Symbolic analysis partitions rows by the number of scalar products,
+  counts distinct columns and fills independent slices in parallel when
+  OpenMP is available and the problem is large enough. A single worker
+  can append sorted rows in one pass for bounded row workloads. Each destination
+  is an offset within its output row. Plans use one byte per destination
+  up to 256 entries in the widest row, two up to 65536, and the configured
+  index width above that. Public CSR indices always retain the selected ABI.
 - The plan keeps one destination index per scalar product plus row offsets
   and structural indices. Highly connected products can require substantially
   more memory than the final matrix. Prefer ordinary SpGEMM for a single

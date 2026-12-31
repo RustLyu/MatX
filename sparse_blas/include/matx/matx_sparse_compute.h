@@ -606,6 +606,16 @@ MATX_SPARSE_BLAS_API matx_status_t matx_spgemm_plan_destroy_i8(matx_spgemm_plan_
 typedef struct matx_compressed_d_i8* matx_compressed_d_i8_t;
 typedef struct matx_compressed_z_i8* matx_compressed_z_i8_t;
 
+/* Evaluate with borrowed input values in original CSR order. *out must be
+ * NULL or an exclusively owned compressed handle. Success replaces its
+ * contents (including structural zeros); failure leaves it unchanged.
+ * The result remains valid after destroying the plan. */
+MATX_SPARSE_BLAS_API matx_status_t matx_spgemm_numeric_csr_d_i8(matx_spgemm_plan_i8_t plan,
+    matx_int_t na, const double* a, matx_int_t nb, const double* b, matx_compressed_d_i8_t* out);
+MATX_SPARSE_BLAS_API matx_status_t matx_spgemm_numeric_csr_z_i8(matx_spgemm_plan_i8_t plan,
+    matx_int_t na, const matx_complex_d_t* a, matx_int_t nb, const matx_complex_d_t* b,
+    matx_compressed_z_i8_t* out);
+
 MATX_SPARSE_BLAS_API matx_status_t matx_compress_d_i8(matx_coo_d_i8_t A, matx_layout_t format,
     double tolerance, matx_compressed_d_i8_t* out);
 MATX_SPARSE_BLAS_API matx_status_t matx_compressed_d_i8_destroy(matx_compressed_d_i8_t* A);

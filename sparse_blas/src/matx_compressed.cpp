@@ -30,6 +30,7 @@ template<class T>
 struct Compressed {
     Index rows, cols;
     bool csr;
+    std::shared_ptr<const char> plan_id;
     std::vector<Index> offsets, indices;
     std::vector<T> values;
 #if MATX_HAVE_GRAPHBLAS || MATX_HAVE_AOCL_SPARSE
@@ -329,6 +330,31 @@ matx_status_t spmm(const M* a, T alpha, D b, T beta, D c)
     return MATX_OK;
 }
 
+template<class T, class M>
+matx_status_t numeric_csr(matx_spgemm_plan_i8_t plan, Index na, const T* a, Index nb, const T* b, M** out)
+{
+    if (!plan || !out || na != plan->left.back() || nb != plan->nb || (na && !a) || (nb && !b))
+        return MATX_ERR_INVALID_ARG;
+    auto evaluate = [&](M& result) {
+        auto rc = matx_product::numeric(*plan,na,a,nb,b,plan->offsets.back(),result.values.data());
+        if (rc == MATX_OK) lastCsr = MATX_SPARSE_BACKEND_REFERENCE;
+        return rc;
+    };
+    // Never reuse a cached provider handle after changing its source values.
+    if (*out && (*out)->plan_id == plan->identity
+#if MATX_HAVE_GRAPHBLAS || MATX_HAVE_AOCL_SPARSE
+        && !(*out)->handle.impl && (*out)->status == MATX_OK
+#endif
+    ) return evaluate(**out);
+    return assemble(out, plan->rows, plan->cols, true, [&](M& result) {
+        result.plan_id = plan->identity;
+        result.offsets = plan->offsets;
+        result.indices = plan->indices;
+        result.values.resize(plan->indices.size());
+        return evaluate(result);
+    });
+}
+
 template<class M>
 matx_status_t spgemm(const M* a, const M* b, M** out)
 {
@@ -451,6 +477,18 @@ matx_status_t matx_spgemm_numeric_z_i8(matx_spgemm_plan_i8_t m, Index na, const 
     auto rc=matx_product::numeric(*m,na,a,nb,b,nc,c);
     if (rc==MATX_OK) lastCsr=MATX_SPARSE_BACKEND_REFERENCE;
     return rc;
+}
+
+matx_status_t matx_spgemm_numeric_csr_d_i8(matx_spgemm_plan_i8_t plan, Index na, const double* a,
+                                           Index nb, const double* b, matx_compressed_d_i8_t* out)
+{
+    return numeric_csr(plan,na,a,nb,b,out);
+}
+
+matx_status_t matx_spgemm_numeric_csr_z_i8(matx_spgemm_plan_i8_t plan, Index na, const matx_complex_d_t* a,
+                                           Index nb, const matx_complex_d_t* b, matx_compressed_z_i8_t* out)
+{
+    return numeric_csr(plan,na,a,nb,b,out);
 }
 
 matx_status_t matx_spgemm_plan_destroy_i8(matx_spgemm_plan_i8_t* plan)
