@@ -28,3 +28,9 @@
 以 4f6890d 为基线。下载本目录后打开 pone.html，选择算例、位宽和线程上限。复数 Ybus 专项独立比较两版自动调度和作用域内绑核的连续和间隔调用。
 
 [复现步骤](pone_method.md) · [性能汇总](pone_summary.csv) · [尾延迟](pone_tail.csv) · [内存](pone_memory.csv) · [误差](pone_accuracy.csv)
+
+## Native SpGEMM 常驻线程、固定分区与低延迟等待
+
+以 acbeb6f 为基线。下载本目录后打开 ptwo.html，选择算例、位宽和线程上限。复数 Ybus 专项独立比较新旧默认调度、作用域内绑核、常驻线程和常驻绑核的连续和间隔调用。
+
+[复现步骤](ptwo_method.md) · [性能汇总](ptwo_summary.csv) · [尾延迟](ptwo_tail.csv) · [内存](ptwo_memory.csv) · [误差](ptwo_accuracy.csv) · [交替复测](ptwo_paired.csv)

@@ -11,6 +11,8 @@ add_library(${PROJECT_NAME}
 )
 
 add_library(MatX::sparse_blas ALIAS ${PROJECT_NAME})
+find_package(Threads REQUIRED)
+target_link_libraries(matx_sparse_blas PRIVATE Threads::Threads)
 
 target_link_libraries(${PROJECT_NAME}
   PUBLIC 

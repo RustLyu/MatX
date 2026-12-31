@@ -453,7 +453,14 @@ matx_status_t select_entries(const M* a, Index nr, const Index* rows, Index nc, 
 
 matx_status_t matx_spgemm_set_threads_i8(int threads, const int* cpu_ids)
 {
+    if (matx_product::resident) return MATX_ERR_INVALID_ARG;
     return matx_product::configure(threads, cpu_ids);
+}
+
+matx_status_t matx_spgemm_run_team_i8(int threads, const int* cpu_ids, int spin_us,
+                                      matx_spgemm_job_t job, void* context)
+{
+    return matx_product::run_team(threads, cpu_ids, spin_us, job, context);
 }
 
 void matx_spgemm_set_workspace_limit_i8(size_t bytes)

@@ -1,5 +1,5 @@
 #pragma once
-#include "matx/matx_sparse_compute.h"
+#include "matx/matx_spgemm_team.h"
 #include <algorithm>
 #include <cstdint>
 #include <complex>
@@ -128,9 +128,20 @@ struct ScopedCpu {
 #endif
 };
 
+} // namespace matx_product
+#include "matx_spgemm_team.hpp"
+namespace matx_product
+{
 template <class Fn> void partitions(int team, const Fn& fn)
 {
 #if MATX_CSR_OPENMP
+    if (resident) {
+        if (team > 1)
+            resident->run(team, fn);
+        else
+            fn(0);
+        return;
+    }
     const Policy settings = policy;
     if (team > 1) {
 #pragma omp parallel num_threads(team)
@@ -314,7 +325,11 @@ template <class M> matx_status_t multiply(const M& a, const M& b, M& out, M* pre
     auto* parts = scratch.parts;
     // Capture pointers, not TLS references, before entering the team.
     auto* costs = prefix.data();
-    auto bound = [&](int rank) { return boundary(rows, [&](I i) { return costs[i]; }, rank, team); };
+    I cuts[9]{};
+    cuts[team] = rows;
+    for (int r = 1; r < team; ++r)
+        cuts[r] = boundary(rows, [&](I i) { return costs[i]; }, r, team);
+    auto bound = [&](int rank) { return cuts[rank]; };
     auto compute = [&](int rank) {
         auto& part = parts[rank];
         part.status = MATX_OK;
@@ -471,6 +486,35 @@ inline matx_status_t analyze_serial(const Pattern& a, const Pattern& b, Plan& m,
     return MATX_OK;
 }
 
+// Keep a rank on the same contiguous row range across calls and batches.
+// Prefer cache-line multiples for aligned double and complex output, but
+// move a cut by at most 1% of a rank's nominal work. Keep the original
+// cut for short or heavily skewed partitions.
+inline void localize_cuts(Plan& m, const std::vector<size_t>& start)
+{
+    for (int team = 2; team <= 8; ++team) {
+        const size_t budget = m.paths / team / 100;
+        for (int r = 1; r < team; ++r) {
+            auto& cut = m.cuts[team][r];
+            const auto low = cut - std::min<I>(cut, 8);
+            const auto high = cut + std::min<I>(m.rows - cut, 8);
+            auto best = cut;
+            size_t cost = SIZE_MAX;
+            for (I j = low; j <= high; ++j) {
+                if (j <= m.cuts[team][r - 1] || j >= m.cuts[team][r + 1] || m.offsets[j] % 8)
+                    continue;
+                const size_t delta = start[j] > start[cut] ? start[j] - start[cut] : start[cut] - start[j];
+                if (delta <= budget && delta < cost) {
+                    cost = delta;
+                    best = j;
+                }
+            }
+            cut = best;
+            m.path_begin[team][r] = start[cut];
+        }
+    }
+}
+
 inline matx_status_t analyze(const Pattern& a, const Pattern& b, Plan** out)
 {
     if (!out || *out || a.cols != b.rows || !valid(a) || !valid(b))
@@ -523,8 +567,10 @@ inline matx_status_t analyze(const Pattern& a, const Pattern& b, Plan** out)
     const int team = workers(a.rows, paths, dense ? size_t(b.cols) * sizeof(I) : 0);
     if (team == 1 && dense && longest <= 65536) {
         auto rc = analyze_serial(a, b, m, longest, start);
-        if (rc == MATX_OK)
+        if (rc == MATX_OK) {
+            localize_cuts(m, start);
             *out = plan.release();
+        }
         return rc;
     }
     // Count unique columns first. This gives exact allocation sizes and
@@ -618,6 +664,7 @@ inline matx_status_t analyze(const Pattern& a, const Pattern& b, Plan** out)
     rc = widest <= 256 ? fill(m.small) : widest <= 65536 ? fill(m.medium) : fill(m.wide);
     if (rc != MATX_OK)
         return rc;
+    localize_cuts(m, start);
     *out = plan.release();
     return MATX_OK;
 }

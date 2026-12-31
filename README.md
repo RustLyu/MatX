@@ -259,6 +259,33 @@ matx_spgemm_plan_destroy(&plan);
   more memory than the final matrix. Prefer ordinary SpGEMM for a single
   product or when the plan would exceed the available memory.
 
+### Persistent teams for native SpGEMM
+
+Include matx/matx_spgemm_team.h and link MatX::sparse_blas. For repeated
+products, call matx_spgemm_run_team(threads, cpu_ids, spin_us, job, context)
+once around a loop. The job receives context on the calling thread and
+returns a matx_status_t. Its return status propagates to the caller.
+The default APIs outside this scope continue to use normal scheduling.
+
+- The team includes the caller. Choose 1 to 8 threads within the OpenMP
+  thread limit. Multiple threads require MATX_SPARSE_OPENMP and OpenMP.
+  Explicit teams are independent of OpenMP dynamic team sizing. Nested
+  teams and calls from an active OpenMP parallel region are unsupported.
+- Pass NULL for normal placement or one distinct allowed logical CPU per
+  rank. Affinity applies throughout the callback, including unrelated work
+  on the calling thread. Restoration is best effort. Finish the callback
+  normally to join all workers and restore the previous scheduling policy.
+  Changing the thread policy inside the callback returns an error.
+- Set spin_us to zero for passive waiting. Values 1 to 10000 bound the
+  initial busy wait per handoff in microseconds before parking. Short waits
+  can reduce wakeups at the cost of CPU time. This provides no deadline
+  guarantee. Amortize startup over several calls and avoid oversubscribing
+  the machine with concurrent teams.
+- A rank keeps the same row range across repeated evaluations for a given
+  plan and team size. Numeric partition cuts prefer multiples of eight
+  output entries within eight rows and 1% of nominal per-rank work.
+  Actual cache-line alignment depends on the supplied output address.
+
 ### Native SpGEMM scheduling and memory
 
 - Native products and symbolic analysis use insertion sort for rows of up

@@ -10,6 +10,7 @@ set(_matx_lib_dir "${_matx_prefix}/@CMAKE_INSTALL_LIBDIR@")
 # archives still need them when a downstream executable is linked.
 set(spdlog_DIR "${_matx_cmake_dir}/../spdlog")
 find_dependency(spdlog CONFIG)
+find_dependency(Threads)
 if(@MATX_BATCH_OPENMP@ AND NOT "@BUILD_SHARED_LIBS@")
   find_dependency(OpenMP COMPONENTS C)
 endif()

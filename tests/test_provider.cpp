@@ -4,6 +4,8 @@
 #include "matx/matx_dense_compute.h"
 #include "matx/matx_dense_solve.h"
 #include "matx/matx_sparse_compute.h"
+#include "matx/matx_spgemm_team.h"
+#include <chrono>
 #include "matx/matx_sparse_solve.h"
 #include <algorithm>
 #include <cmath>
@@ -693,6 +695,9 @@ TEST(provider, spgemm_affinity_scope)
     auto rc=matx_spgemm_set_threads(1,&cpu);
     if(rc==MATX_ERR_NOT_SUPPORTED)return;
     ASSERT_EQ(rc,MATX_OK);
+    EXPECT_EQ(matx_spgemm_run_team(1,&cpu,50,[](void*) {
+        return MATX_ERR_INVALID_ARG;
+    },nullptr),MATX_ERR_INVALID_ARG);
     int repeated[]{cpu,cpu};
     EXPECT_EQ(matx_spgemm_set_threads(2,repeated),MATX_ERR_INVALID_ARG);
     matx_int_t p[]{0,1}, j[]{0};
@@ -730,6 +735,12 @@ TEST(provider, spgemm_parallel_cancellation_replaces_output)
         ASSERT_EQ(matx_compress_d(h,fmt,0,&m),MATX_OK);
         ASSERT_EQ(matx_compress_d(h,fmt,0,&result),MATX_OK);
         auto multiply = fmt==MATX_ROW_MAJOR ? matx_spgemm_csr_d : matx_spgemm_csc_d;
+        auto run=[&]{return multiply(m,m,&result);};
+        auto status=matx_spgemm_run_team(2,nullptr,0,[](void* ctx) {
+            return (*static_cast<decltype(run)*>(ctx))();
+        },&run);
+        if(status==MATX_ERR_NOT_SUPPORTED) status=run();
+        ASSERT_EQ(status,MATX_OK);
         ASSERT_EQ(multiply(m,m,&result),MATX_OK);
         matx_int_t nr,nc,nz;
         ASSERT_EQ(matx_compressed_shape_d(result,&nr,&nc,&nz),MATX_OK);
@@ -830,6 +841,28 @@ TEST(provider, parallel_spgemm_and_reuse)
         ASSERT_EQ(matx_spgemm_numeric_d(plan,a.nnz,v.data(),a.nnz,v.data(),result.nnz,values.data()),MATX_OK);
         for(int k=0;k<3;++k)
             EXPECT_TRUE(std::equal(values.begin(),values.end(),batch.begin()+k*result.nnz));
+    }
+    auto repeat = [&]() -> matx_status_t {
+        for (int step=0; step<24; ++step) {
+            if (step==12) std::this_thread::sleep_for(std::chrono::milliseconds(2));
+            auto status=matx_spgemm_numeric_batch_d(plan,3,a.nnz,v.data(),0,a.nnz,v.data(),0,
+                                                   result.nnz,batch.data(),result.nnz);
+            if (status!=MATX_OK) return status;
+            for(int k=0;k<3;++k)
+                if(!std::equal(values.begin(),values.end(),batch.begin()+k*result.nnz))
+                    return MATX_ERR_INVALID_ARG;
+        }
+        return MATX_OK;
+    };
+    for (int t : {1,2,5,8}) {
+        for (int spin : {0,200}) {
+            std::fill(batch.begin(),batch.end(),-99.);
+            auto status=matx_spgemm_run_team(t,nullptr,spin,[](void* ctx) {
+                return (*static_cast<decltype(repeat)*>(ctx))();
+            },&repeat);
+            if(t>1 && status==MATX_ERR_NOT_SUPPORTED) continue;
+            ASSERT_EQ(status,MATX_OK);
+        }
     }
     auto evaluate = [&](double* out) {
         return matx_spgemm_numeric_d(plan, a.nnz, v.data(), a.nnz, v.data(), result.nnz, out);
@@ -933,4 +966,52 @@ TEST(provider, spgemm_complex_exceptional_products)
             EXPECT_TRUE(same(out.imag,ref.imag()));
         }
     matx_spgemm_plan_destroy(&plan);
+}
+
+TEST(provider, spgemm_team_scope_and_errors)
+{
+    auto job=[](void* ptr)->matx_status_t {
+        ++*static_cast<int*>(ptr);
+        if(matx_spgemm_set_threads(0,nullptr)!=MATX_ERR_INVALID_ARG) return MATX_OK;
+        if(matx_spgemm_run_team(1,nullptr,0,[](void*){return MATX_OK;},nullptr)!=MATX_ERR_INVALID_ARG)
+            return MATX_OK;
+        return MATX_ERR_NOT_SUPPORTED;
+    };
+    int calls=0;
+    for(int t : {-1,0,9})
+        EXPECT_EQ(matx_spgemm_run_team(t,nullptr,0,job,&calls),MATX_ERR_INVALID_ARG);
+    for(int spin : {-1,10001})
+        EXPECT_EQ(matx_spgemm_run_team(1,nullptr,spin,job,&calls),MATX_ERR_INVALID_ARG);
+    EXPECT_EQ(matx_spgemm_run_team(1,nullptr,0,nullptr,nullptr),MATX_ERR_INVALID_ARG);
+    EXPECT_EQ(calls,0);
+    EXPECT_EQ(matx_spgemm_run_team(1,nullptr,0,job,&calls),MATX_ERR_NOT_SUPPORTED);
+    EXPECT_EQ(calls,1);
+    EXPECT_EQ(matx_spgemm_set_threads(0,nullptr),MATX_OK);
+    auto check=[](void*)->matx_status_t {
+        matx_int_t p[]{0,1,2},j[]{1,0};
+        matx_csr_pattern_t a{2,2,2,p,j};
+        matx_spgemm_plan_t plan{};
+        auto status=matx_spgemm_analyze(&a,&a,&plan);
+        if(status!=MATX_OK) return status;
+        matx_complex_d_t x[]={{2,1},{1,-1}},out[2]{};
+        for(int i=1;i<=64;++i){
+            x[0].real=i;
+            status=matx_spgemm_numeric_z(plan,2,x,2,x,2,out);
+            if(status!=MATX_OK) break;
+            for(auto z:out) if(z.real!=i+1||z.imag!=1-i) status=MATX_ERR_INVALID_ARG;
+            if(status!=MATX_OK) break;
+        }
+        matx_spgemm_plan_destroy(&plan);
+        return status;
+    };
+    auto invoke=[&]{
+        auto rc=matx_spgemm_run_team(2,nullptr,100,check,nullptr);
+        return rc==MATX_ERR_NOT_SUPPORTED?matx_spgemm_run_team(1,nullptr,0,check,nullptr):rc;
+    };
+    matx_status_t other{};
+    std::thread worker([&]{other=invoke();});
+    auto rc=invoke();
+    worker.join();
+    EXPECT_EQ(rc,MATX_OK);
+    EXPECT_EQ(other,MATX_OK);
 }
