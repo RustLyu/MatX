@@ -263,3 +263,19 @@ TEST(advanced, indexed_updates_and_transposed_dense_product)
     EXPECT_EQ(a.a->nnz, 0);
     matx_dense_d_destroy(&alloc, d);
 }
+
+TEST(advanced, small_mode_requires_local_accuracy)
+{
+    Mat a(5, 5);
+    for (I i = 0; i < 5; i++)
+        a.set(i, i, i, i == 4 ? 1e16 : i + 1.);
+    matx_linear_operator_d_t op{};
+    ASSERT_EQ(matx_operator_from_coo_d(a.a, &op), MATX_OK);
+    matx_eigs_options_t o{1, 3, 0, 1e-10, MATX_EIG_SM, {}, false};
+    C w{};
+    double res{};
+    matx_eigs_result_t info{};
+    EXPECT_EQ(matx_operator_eigs_d(op, &o, &w, nullptr, &res, &info), MATX_ERR_INTERNAL);
+    EXPECT_EQ(info.converged, 0);
+    matx_operator_destroy_d(&op);
+}

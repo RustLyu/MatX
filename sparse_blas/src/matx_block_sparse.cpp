@@ -2,7 +2,7 @@
 #include "../../core/src/matx_numeric.hpp"
 using namespace matx_numeric;
 #include <memory>
-#include <map>
+#include <algorithm>
 template <class S> struct Blocks {
     I m, n, size;
     std::vector<I> offsets, columns;
@@ -27,21 +27,47 @@ template <class M, class B> matx_status_t compress(M a, I s, B* out)
     p->m = a->nrows;
     p->n = a->ncols;
     p->size = s;
-    std::map<std::pair<I, I>, I> blocks;
-    for (I k = 0; k < a->nnz; k++)
-        blocks[{a->rows[k] / s, a->columns[k] / s}] = 0;
+    // Sort once, retaining original summation order for duplicate coordinates.
+    struct Entry {
+        I row, col, source;
+    };
+    std::vector<Entry> entries;
+    entries.reserve(a->nnz);
+    for (I k = 0; k < a->nnz; ++k)
+        entries.push_back({a->rows[k] / s, a->columns[k] / s, k});
+    auto less = [](const Entry& x, const Entry& y) {
+        if (x.row != y.row)
+            return x.row < y.row;
+        if (x.col != y.col)
+            return x.col < y.col;
+        return x.source < y.source;
+    };
+    if (!std::is_sorted(entries.begin(), entries.end(), less))
+        std::sort(entries.begin(), entries.end(), less);
     p->offsets.resize(size_t(rows) + 1);
-    p->values.resize(product(I(blocks.size()), I(area)));
-    for (auto& [key, idx] : blocks) {
-        idx = I(p->columns.size());
-        p->columns.push_back(key.second);
-        p->offsets[key.first + 1]++;
+    p->columns.reserve(std::min(size_t(a->nnz), size_t(rows)));
+    I row = -1, col = -1;
+    for (auto e : entries) {
+        if (e.row != row || e.col != col) {
+            row = e.row;
+            col = e.col;
+            p->columns.push_back(col);
+            ++p->offsets[row + 1];
+        }
     }
-    for (I i = 0; i < rows; i++)
+    for (I i = 0; i < rows; ++i)
         p->offsets[i + 1] += p->offsets[i];
-    for (I k = 0; k < a->nnz; k++) {
-        I i = a->rows[k], j = a->columns[k];
-        S& v = p->values[area * blocks.at({i / s, j / s}) + (i % s) * s + j % s];
+    p->values.resize(product(I(p->columns.size()), I(area)));
+    I block = -1;
+    row = col = -1;
+    for (auto e : entries) {
+        if (e.row != row || e.col != col) {
+            row = e.row;
+            col = e.col;
+            ++block;
+        }
+        I k = e.source;
+        S& v = p->values[area * block + (a->rows[k] % s) * s + a->columns[k] % s];
         v = pack(val(v) + val(a->values[k]));
     }
     *out = p.release();

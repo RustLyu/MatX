@@ -185,14 +185,17 @@ matx_status_t find_root(matx_root_method_t method, matx_scalar_fn_t f, void* ctx
     }
     if (method != MATX_ROOT_SECANT && std::signbit(fa) == std::signbit(fb))
         return MATX_ERR_INVALID_ARG;
+    const double initial = std::min(std::abs(fa), std::abs(fb));
     double c = a, fc = fa, d = c;
     bool bisected = true;
     for (I k = 0; k < limit; k++) {
-        if (method != MATX_ROOT_SECANT && std::abs(fa) < std::abs(fb)) {
+        // A sign change lets us safeguard a stalled secant step with bisection.
+        bool bracket = std::signbit(fa) != std::signbit(fb);
+        if (bracket && std::abs(fa) < std::abs(fb)) {
             std::swap(a, b);
             std::swap(fa, fb);
         }
-        if (std::abs(a - b) <= tol && method != MATX_ROOT_SECANT) {
+        if (std::abs(a - b) <= tol && bracket) {
             *root = b;
             return MATX_OK;
         }
@@ -209,21 +212,25 @@ matx_status_t find_root(matx_root_method_t method, matx_scalar_fn_t f, void* ctx
             if (bisected)
                 s = std::midpoint(a, b);
         }
-        if (method == MATX_ROOT_BISECTION)
+        if (method == MATX_ROOT_BISECTION || (method == MATX_ROOT_SECANT && bracket &&
+                                              (!std::isfinite(s) || std::abs(s - b) < .1 * std::abs(a - b) ||
+                                               !(s > std::min(a, b) && s < std::max(a, b)))))
             s = std::midpoint(a, b);
         if (!std::isfinite(s))
             return MATX_ERR_INTERNAL;
         double fs = f(ctx, s);
         if (!std::isfinite(fs))
             return MATX_ERR_INTERNAL;
-        if (!fs || (method == MATX_ROOT_SECANT && std::abs(b - s) <= tol)) {
+        if (!fs || (method == MATX_ROOT_SECANT && !bracket && std::abs(b - s) <= tol &&
+                    std::abs(fs) < std::abs(fb) &&
+                    std::abs(fs) <= std::sqrt(std::numeric_limits<double>::epsilon()) * initial)) {
             *root = s;
             return MATX_OK;
         }
         d = c;
         c = b;
         fc = fb;
-        if (method == MATX_ROOT_SECANT) {
+        if (method == MATX_ROOT_SECANT && !bracket) {
             a = b;
             fa = fb;
             b = s;

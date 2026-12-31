@@ -39,10 +39,26 @@ template <class T> void write(const Vec<T>& v, Raw<T>* p)
     for (size_t i = 0; i < v.size(); i++)
         p[i] = pack(v[i]);
 }
-template <class O, class T> matx_status_t apply_op(O a, const Vec<T>& x, Vec<T>& y, bool transpose = false)
+template <class T> struct ApplyWorkspace {
+    Vec<Raw<T>> input, output;
+};
+template <class O, class T>
+matx_status_t apply_op(O a, const Vec<T>& x, Vec<T>& y, bool transpose, ApplyWorkspace<T>& scratch)
 {
     constexpr auto reverse = std::is_same_v<T, double> ? MATX_TRANS : MATX_CONJ_TRANS;
-    Vec<Raw<T>> input(x.size()), output(transpose ? a->cols : a->rows);
+    if constexpr (std::is_same_v<T, double>) {
+        y.resize(transpose ? a->cols : a->rows);
+        auto rc = a->apply(transpose ? reverse : MATX_NO_TRANS, x.data(), y.data());
+        if (rc != MATX_OK)
+            return rc;
+        for (double t : y)
+            if (!std::isfinite(t))
+                return MATX_ERR_INTERNAL;
+        return MATX_OK;
+    }
+    auto& [input, output] = scratch;
+    input.resize(x.size());
+    output.resize(transpose ? a->cols : a->rows);
     write(x, input.data());
     auto rc = a->apply(transpose ? reverse : MATX_NO_TRANS, input.data(), output.data());
     if (rc != MATX_OK)
@@ -87,20 +103,25 @@ matx_status_t krylov(O op, const S* seed, I r, S* basis, S* projected, I* actual
     for (I i = 0; i < n; i++)
         v[i] = val(seed[i]);
     Basis<T> q;
+    q.reserve(r);
+    ApplyWorkspace<T> scratch;
+    Vec<T> col;
+    col.reserve(size_t(r) + 1);
     if (!orthogonalize(v, q))
         return MATX_ERR_INVALID_ARG;
     for (I j = 0; j < r; j++) {
         q.push_back(v);
-        auto rc = apply_op(op, q[j], v);
+        auto rc = apply_op(op, q[j], v, false, scratch);
         if (rc != MATX_OK)
             return rc;
-        Vec<T> col(size_t(j) + 2);
+        col.assign(size_t(j) + 2, T{});
         bool more = orthogonalize(v, q, &col);
+        double threshold = hermitian ? 1e-10 * std::max(1., norm2(col)) : 0.;
         for (I i = 0; i <= j; i++) {
             if (hermitian) {
                 // Full reorthogonalization preserves the Lanczos basis around clustered modes.
                 T expected = i == j ? adj(col[i]) : adj(h[i * r + j]);
-                if (std::abs(col[i] - expected) > 1e-10 * std::max(1., norm2(col)))
+                if (std::abs(col[i] - expected) > threshold)
                     return MATX_ERR_INVALID_ARG;
                 if (i + 1 < j)
                     col[i] = 0.;
@@ -129,11 +150,12 @@ matx_status_t project(O op, I m, I p, I r, const S* b, const S* c, const S* q, S
     product(n, p);
     product(n, r);
     using T = decltype(val(S{}));
+    ApplyWorkspace<T> scratch;
     Vec<T> a(product(r, r)), input(product(r, m)), output(product(p, r)), v(n), y;
     for (I j = 0; j < r; j++) {
         for (I k = 0; k < n; k++)
             v[k] = val(q[j * n + k]);
-        auto rc = apply_op(op, v, y);
+        auto rc = apply_op(op, v, y, false, scratch);
         if (rc != MATX_OK)
             return rc;
         for (I k = 0; k < n; k++) {
@@ -161,7 +183,7 @@ matx_status_t least(O op, const S* b, double tol, I limit, S* x, matx_ls_result_
     Vec<T> u(m), v(n), state(n), tmp, res, normal;
     for (I i = 0; i < m; i++)
         u[i] = val(b[i]);
-    double beta = norm2(u), bn = beta;
+    double beta = norm2(u);
     if (!std::isfinite(beta))
         return MATX_ERR_INVALID_ARG;
     if (beta == 0) {
@@ -170,22 +192,47 @@ matx_status_t least(O op, const S* b, double tol, I limit, S* x, matx_ls_result_
         return MATX_OK;
     }
     divide(u, beta);
-    auto rc = apply_op(op, u, v, true);
+    ApplyWorkspace<T> scratch;
+    auto rc = apply_op(op, u, v, true, scratch);
     if (rc != MATX_OK)
         return rc;
-    double alpha = norm2(v), atb = alpha * beta;
+    double alpha = norm2(v);
     if (alpha == 0) {
         info->residual_norm = beta;
         write(state, x);
         info->converged = true;
         return MATX_OK;
     }
+    if (!std::isfinite(alpha))
+        return MATX_ERR_INTERNAL;
+    // Solve (2^-ae A) y = 2^-be b. Keep scale factors as exponents, including subnormals.
+    int ae = std::ilogb(alpha), be = std::ilogb(beta);
+    auto shift = [](T x, int e) -> T {
+        if constexpr (std::is_same_v<T, double>)
+            return std::scalbn(x, e);
+        else
+            return {std::scalbn(x.real(), e), std::scalbn(x.imag(), e)};
+    };
+    auto scaled = [&](const Vec<T>& in, Vec<T>& out, bool reverse = false) {
+        auto status = apply_op(op, in, out, reverse, scratch);
+        if (status != MATX_OK)
+            return status;
+        for (auto& value : out) {
+            value = shift(value, -ae);
+            if (!std::isfinite(std::abs(value)))
+                return MATX_ERR_INTERNAL;
+        }
+        return MATX_OK;
+    };
     divide(v, alpha);
+    alpha = std::scalbn(alpha, -ae);
+    beta = std::scalbn(beta, -be);
+    const double bn = beta, atb = alpha * beta;
     Vec<T> h = v, hbar(n);
     double phibar = beta, rhobar = alpha, zetabar = atb, alphabar = alpha, rho = 1, rbar = 1, cbar = 1,
            sbar = 0;
     for (I k = 0; k < limit; k++) {
-        rc = apply_op(op, v, tmp);
+        rc = scaled(v, tmp);
         if (rc != MATX_OK)
             return rc;
         axpy(tmp, T(-alpha), u);
@@ -193,7 +240,7 @@ matx_status_t least(O op, const S* b, double tol, I limit, S* x, matx_ls_result_
         beta = norm2(u);
         if (beta)
             divide(u, beta);
-        rc = apply_op(op, u, tmp, true);
+        rc = scaled(u, tmp, true);
         if (rc != MATX_OK)
             return rc;
         axpy(tmp, T(-beta), v);
@@ -201,6 +248,7 @@ matx_status_t least(O op, const S* b, double tol, I limit, S* x, matx_ls_result_
         alpha = norm2(v);
         if (alpha)
             divide(v, alpha);
+        double estimate;
         // Both recurrences use Golub-Kahan bidiagonalization. LSMR uses a second rotation.
         if (lsmr) {
             double old = rho;
@@ -217,6 +265,7 @@ matx_status_t least(O op, const S* b, double tol, I limit, S* x, matx_ls_result_
             sbar = theta / rbar;
             double zeta = cbar * zetabar;
             zetabar *= -sbar;
+            estimate = std::abs(zetabar) / atb;
             for (I i = 0; i < n; i++) {
                 hbar[i] = h[i] - (bar_theta * rho / (old * prev)) * hbar[i];
                 state[i] += (zeta / (rho * rbar)) * hbar[i];
@@ -230,23 +279,33 @@ matx_status_t least(O op, const S* b, double tol, I limit, S* x, matx_ls_result_
             rhobar = -c * alpha;
             double phi = c * phibar;
             phibar *= s;
+            estimate = std::min(std::abs(phibar) / bn, std::abs(alpha * c * phibar) / atb);
             axpy(state, T(phi / rho), h);
             for (I i = 0; i < n; i++)
                 h[i] = v[i] - (theta / rho) * h[i];
         }
         // Check the original system, including inconsistent least-squares problems.
-        rc = apply_op(op, state, res);
+        // Check early on predicted convergence, breakdown, and always on the last step.
+        if (k + 1 < limit && (k + 1) % 8 && alpha && beta && estimate > tol)
+            continue;
+        rc = scaled(state, res);
         if (rc != MATX_OK)
             return rc;
         for (I i = 0; i < m; i++)
-            res[i] -= val(b[i]);
-        rc = apply_op(op, res, normal, true);
+            res[i] -= shift(val(b[i]), -be);
+        rc = scaled(res, normal, true);
         if (rc != MATX_OK)
             return rc;
         info->iterations = k + 1;
-        info->residual_norm = norm2(res);
-        info->normal_residual_norm = norm2(normal);
-        if (info->residual_norm <= tol * bn || info->normal_residual_norm <= tol * atb) {
+        double rn = norm2(res), gn = norm2(normal);
+        info->residual_norm = std::scalbn(rn, be);
+        info->normal_residual_norm = std::scalbn(gn, be + ae);
+        if (rn <= tol * bn || gn <= tol * atb) {
+            for (auto& value : state) {
+                value = shift(value, be - ae);
+                if (!std::isfinite(std::abs(value)))
+                    return MATX_ERR_INTERNAL;
+            }
             info->converged = true;
             write(state, x);
             return MATX_OK;
@@ -286,10 +345,11 @@ matx_status_t svds(O op, I k, I l, double tol, I limit, S* u, double* sigma, S* 
     };
     if (!complete())
         return MATX_ERR_INTERNAL;
+    ApplyWorkspace<T> scratch;
+    Vec<T> z;
     for (I step = 0; step < limit; step++) {
-        Vec<T> z;
         for (I j = 0; j < l; j++) {
-            auto rc = apply_op(op, q[j], z);
+            auto rc = apply_op(op, q[j], z, false, scratch);
             if (rc != MATX_OK)
                 return rc;
             std::copy(z.begin(), z.end(), a.begin() + m * j);
@@ -307,14 +367,14 @@ matx_status_t svds(O op, I k, I l, double tol, I limit, S* u, double* sigma, S* 
         bool converged = true;
         for (I j = 0; j < l; j++) {
             Vec<T> y(left.begin() + j * m, left.begin() + (j + 1) * m);
-            auto rc = apply_op(op, y, z, true);
+            auto rc = apply_op(op, y, z, true, scratch);
             if (rc != MATX_OK)
                 return rc;
             if (j < k) {
                 Vec<T> right(n), r = z, t;
                 for (I i = 0; i < l; i++)
                     axpy(right, adj(vh[i * l + j]), q[i]);
-                rc = apply_op(op, right, t);
+                rc = apply_op(op, right, t, false, scratch);
                 if (rc != MATX_OK)
                     return rc;
                 axpy(t, T(-w[j]), y);
@@ -357,10 +417,81 @@ matx_status_t phi(O op, I order, double time, const S* x, S* y, double tol, I li
     };
     if (!order)
         return expm(op, time, x, y, tol, limit);
+    if (!(tol > 0 && tol < 1) || limit <= 0)
+        return MATX_ERR_INVALID_ARG;
+    if (time == 0) {
+        Vec<S> result(x, x + op->rows);
+        for (auto& entry : result) {
+            auto value = val(entry);
+            if (!std::isfinite(std::abs(value)))
+                return MATX_ERR_INVALID_ARG;
+            for (I j = 2; j <= order && std::abs(value) > 0; ++j)
+                value /= double(j);
+            entry = pack(value);
+        }
+        std::copy(result.begin(), result.end(), y);
+        return MATX_OK;
+    }
     // The last column of the augmented exponential yields phi_order(t A) x.
     I n = op->rows, m = n + order;
     std::remove_pointer_t<O> aug{};
     aug.rows = aug.cols = m;
+    double scale = 0;
+    for (I i = 0; i < n; ++i) {
+        double v = std::abs(val(x[i]));
+        if (!std::isfinite(v))
+            return MATX_ERR_INVALID_ARG;
+        scale = std::max(scale, v);
+    }
+    if (!scale) {
+        std::fill_n(y, n, S{});
+        return MATX_OK;
+    }
+    // For high orders the augmented chain can amplify a local truncation
+    // error by a binomial coefficient across substeps. Sum k! phi_k directly
+    // when the term ratio is bounded, without allocating a chain of length k.
+    double bound = op->infinity_bound ? std::abs(time) * op->infinity_bound() : -1.;
+    if (bound >= 0 && bound <= .5 * (double(order) + 1)) {
+        Vec<S> term(n), next(n), sum(n);
+        for (I i = 0; i < n; ++i)
+            sum[i] = term[i] = pack(val(x[i]) / scale);
+        for (int j = 1; j <= 128; ++j) {
+            auto rc = op->apply(MATX_NO_TRANS, term.data(), next.data());
+            if (rc != MATX_OK)
+                return rc;
+            double last = 0, total = 0;
+            for (I i = 0; i < n; ++i) {
+                auto v = val(next[i]) * (time / (double(order) + j));
+                auto w = val(sum[i]) + v;
+                if (!std::isfinite(std::abs(w)))
+                    return MATX_ERR_INTERNAL;
+                last = std::max(last, std::abs(v));
+                total = std::max(total, std::abs(w));
+                term[i] = pack(v);
+                sum[i] = pack(w);
+            }
+            double q = bound / (double(order) + j + 1);
+            if (last * q <= tol * total * (1 - q)) {
+                // Divide in stages so that k! itself need not be representable.
+                double factor = scale;
+                for (I k = 2; k <= order && factor > 0; ++k)
+                    factor /= double(k);
+                for (I i = 0; i < n; ++i) {
+                    auto value = val(sum[i]) * factor;
+                    if (!std::isfinite(std::abs(value)))
+                        return MATX_ERR_INTERNAL;
+                    sum[i] = pack(value);
+                }
+                std::copy(sum.begin(), sum.end(), y);
+                return MATX_OK;
+            }
+        }
+        return MATX_ERR_INTERNAL;
+    }
+    // Normalize the forcing column. Weight the Jordan chain so its j-th
+    // Taylor term is one instead of 1/j!, then undo the factorial at output.
+    if (op->infinity_bound)
+        aug.infinity_bound = [=] { return std::abs(time) * op->infinity_bound() + double(order); };
     aug.apply = [=](matx_trans_t trans, const S* in, S* out) {
         if (trans != MATX_NO_TRANS)
             return MATX_ERR_NOT_SUPPORTED;
@@ -368,17 +499,38 @@ matx_status_t phi(O op, I order, double time, const S* x, S* y, double tol, I li
         if (rc != MATX_OK)
             return rc;
         for (I i = 0; i < n; i++)
-            out[i] = pack(time * val(out[i]) + val(x[i]) * val(in[n]));
+            out[i] = pack(time * val(out[i]) + (val(x[i]) / scale) * (double(order) * val(in[n])));
         for (I i = n; i < m - 1; i++)
-            out[i] = in[i + 1];
+            out[i] = pack(double(m - 1 - i) * val(in[i + 1]));
         out[m - 1] = {};
         return MATX_OK;
     };
     Vec<S> e(m), z(m);
     e.back() = pack(decltype(val(S{}))(1));
-    auto rc = expm(&aug, 1, e.data(), z.data(), tol, limit);
-    if (rc == MATX_OK)
+    // Budget for amplification between substeps in the weighted chain.
+    double local = std::scalbn(tol, -int(std::min<I>(order, 1075)));
+    if (!local)
+        return MATX_ERR_INTERNAL;
+    auto rc = expm(&aug, 1, e.data(), z.data(), local, limit);
+    if (rc == MATX_OK) {
+        for (I i = 0; i < n; ++i) {
+            auto value = val(z[i]);
+            if (scale < 1.)
+                value *= scale;
+            double multiplier = std::max(1., scale);
+            for (I j = 2; j <= order; ++j) {
+                if (multiplier >= j)
+                    multiplier /= double(j);
+                else
+                    value /= double(j);
+            }
+            value *= multiplier;
+            if (!std::isfinite(std::abs(value)))
+                return MATX_ERR_INTERNAL;
+            z[i] = pack(value);
+        }
         std::copy_n(z.data(), n, y);
+    }
     return rc;
 }
 template <class F, class S>

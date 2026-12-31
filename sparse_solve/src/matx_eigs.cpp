@@ -198,7 +198,9 @@ matx_status_t iterate(I n, const Options& o, const Action& action, const Action&
                 if (rc != MATX_OK)
                     return rc;
                 Z z = o.left ? adj(lambda[j]) : lambda[j];
-                double denom = std::max(a_scale, norm(av)) + std::abs(z) * norm(bv);
+                // Use the action on this Ritz vector. A bounded absolute floor
+                // handles numerical zero modes without masking error by a remote large eigenvalue.
+                double denom = std::max(std::min(1., a_scale), norm(av) + std::abs(z) * norm(bv));
                 if (!std::isfinite(denom))
                     return MATX_ERR_INTERNAL;
                 for (I i = 0; i < n; i++)

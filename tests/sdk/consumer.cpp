@@ -67,6 +67,14 @@ int main()
         };
         if (matx_ode_step_d(1, decay, nullptr, 0, 0.5, nullptr, 0, input, &step) ||
             std::abs(input[0]-0.6) > 1e-9) return 11;
+        auto dae_residual = [](void*, matx_int_t, double, const double*, const double* dx, double* y) {
+            *y = *dx;
+            return MATX_OK;
+        };
+        matx_time_result_t timing{};
+        double rate = 0;
+        if (matx_dae_integrate_ex_d(1, dae_residual, nullptr, nullptr, nullptr, 0., 1., .5,
+                                    1e-6, 1e-6, 1e-9, 10, input, &rate, &step, &timing)) return 40;
         matx_decomp_d_t qr{};
         auto status = matx_sparse_qr_factor_d(a, &qr);
         if (status == MATX_OK) {

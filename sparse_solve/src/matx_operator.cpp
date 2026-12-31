@@ -6,7 +6,7 @@ using namespace matx_numeric;
 #include "matx_operator_internal.hpp"
 namespace
 {
-template <class O, class F> matx_status_t create(I m, I n, F f, O* out)
+template <class O, class F> matx_status_t create(I m, I n, F f, O* out, std::function<double()> bound = {})
 {
     if (!out || *out || m <= 0 || n <= 0)
         return MATX_ERR_INVALID_ARG;
@@ -14,6 +14,7 @@ template <class O, class F> matx_status_t create(I m, I n, F f, O* out)
     p->rows = m;
     p->cols = n;
     p->apply = f;
+    p->infinity_bound = std::move(bound);
     *out = p.release();
     return MATX_OK;
 }
@@ -141,7 +142,7 @@ matx_status_t matx_operator_from_coo_d_i8(matx_coo_d_i8_t a, matx_linear_operato
                 mv(a, op, x, y);
                 return MATX_OK;
             },
-            out);
+            out, [a] { return coo_infinity_bound(a); });
     });
 }
 matx_status_t matx_operator_from_coo_z_i8(matx_coo_z_i8_t a, matx_linear_operator_z_t* out)
@@ -155,7 +156,7 @@ matx_status_t matx_operator_from_coo_z_i8(matx_coo_z_i8_t a, matx_linear_operato
                 mv(a, op, x, y);
                 return MATX_OK;
             },
-            out);
+            out, [a] { return coo_infinity_bound(a); });
     });
 }
 matx_status_t matx_operator_apply_d_i8(matx_linear_operator_d_t a, matx_trans_t op, const double* x,

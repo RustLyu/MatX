@@ -314,3 +314,101 @@ TEST(control, dense_product_path)
         for (int j = 0; j < n; j++)
             EXPECT_NEAR(x[i * n + j], q[i * n + j] / (2 + i + j), 1e-12);
 }
+
+TEST(control, safeguarded_secant_and_scaled_krylov)
+{
+    double root{};
+    auto f = [](void*, double x) { return std::exp(50 * x) - 2; };
+    ASSERT_EQ(matx_root_d(MATX_ROOT_SECANT, f, nullptr, 0, 1, 1e-10, 100, &root), MATX_OK);
+    EXPECT_NEAR(root, std::log(2.) / 50, 1e-10);
+    for (double scale : {1e-200, 1e200}) {
+        auto alloc = matx_alloc_default();
+        I r[] = {0, 1};
+        double a[] = {scale, 2 * scale}, b[] = {scale, scale}, y[2]{};
+        C az[] = {{scale, 0}, {2 * scale, 0}}, bz[] = {{0, scale}, {0, scale}}, z[2]{};
+        matx_coo_d_t h{};
+        matx_coo_z_t g{};
+        ASSERT_EQ(matx_coo_sparse_d_create(&alloc, &h, 2, 2, 2, r, r, a), MATX_OK);
+        ASSERT_EQ(matx_coo_sparse_z_create(&alloc, &g, 2, 2, 2, r, r, az), MATX_OK);
+        matx_linear_operator_d_t op{};
+        matx_linear_operator_z_t oz{};
+        ASSERT_EQ(matx_operator_from_coo_d(h, &op), MATX_OK);
+        ASSERT_EQ(matx_operator_from_coo_z(g, &oz), MATX_OK);
+        matx_ls_result_t info{};
+        for (auto solve : {matx_lsqr_d, matx_lsmr_d}) {
+            ASSERT_EQ(solve(op, b, 1e-10, 100, y, &info), MATX_OK);
+            EXPECT_NEAR(y[0], 1., 1e-10);
+            EXPECT_NEAR(y[1], .5, 1e-10);
+        }
+        for (auto solve : {matx_lsqr_z, matx_lsmr_z}) {
+            ASSERT_EQ(solve(oz, bz, 1e-10, 100, z, &info), MATX_OK);
+            EXPECT_NEAR(z[0].imag, 1., 1e-10);
+            EXPECT_NEAR(z[1].imag, .5, 1e-10);
+        }
+        double x[] = {1e15, 0};
+        C u[] = {{0, 1e15}, {}};
+        ASSERT_EQ(matx_operator_phi_multiply_d(op, 16, 0, x, y, 1e-10, 100), MATX_OK);
+        ASSERT_EQ(matx_operator_phi_multiply_z(oz, 16, 0, u, z, 1e-10, 100), MATX_OK);
+        EXPECT_NEAR(y[0], 47.794773323873855, 1e-11);
+        EXPECT_NEAR(z[0].imag, 47.794773323873855, 1e-11);
+        // k! phi_k(1) = 1 + 1/(k+1) + 1/((k+1)(k+2)) + ...
+        double ref = 1, term = 1;
+        for (int j = 1; j <= 16; ++j)
+            ref += (term /= 50 + j);
+        ASSERT_EQ(matx_operator_phi_multiply_d(op, 50, 1 / scale, x, y, 1e-12, 100), MATX_OK);
+        EXPECT_NEAR(y[0] * std::tgamma(51.) / x[0], ref, 1e-10);
+        ASSERT_EQ(matx_operator_phi_multiply_z(oz, 50, 1 / scale, u, z, 1e-12, 100), MATX_OK);
+        EXPECT_NEAR(z[0].imag * std::tgamma(51.) / u[0].imag, ref, 1e-10);
+        matx_operator_destroy_d(&op);
+        matx_operator_destroy_z(&oz);
+        matx_coo_sparse_d_destroy(&alloc, h);
+        matx_coo_sparse_z_destroy(&alloc, g);
+    }
+}
+
+TEST(control, bsr_unsorted_duplicates_and_empty_row)
+{
+    auto alloc = matx_alloc_default();
+    I r[] = {4, 0, 4, 1, 0}, c[] = {2, 0, 2, 1, 2};
+    double a[] = {2, 1, 3, 4, -1}, x[] = {1, 2, 3}, y[5]{};
+    matx_coo_d_t h{};
+    matx_bsr_d_t b{};
+    ASSERT_EQ(matx_coo_sparse_d_create(&alloc, &h, 5, 3, 5, r, c, a), MATX_OK);
+    ASSERT_EQ(matx_bsr_create_d(h, 2, &b), MATX_OK);
+    ASSERT_EQ(matx_spmv_bsr_d(1, b, x, 0, y), MATX_OK);
+    EXPECT_EQ(y[0], -2.);
+    EXPECT_EQ(y[1], 8.);
+    EXPECT_EQ(y[2], 0.);
+    EXPECT_EQ(y[3], 0.);
+    EXPECT_EQ(y[4], 15.);
+    matx_bsr_destroy_d(&b);
+    matx_coo_sparse_d_destroy(&alloc, h);
+}
+
+TEST(control, least_squares_periodic_residual)
+{
+    auto diag = [](void* ctx, matx_trans_t, const double* x, double* y) {
+        ++*static_cast<int*>(ctx);
+        for (int i = 0; i < 24; ++i)
+            y[i] = (1. + i * .1) * x[i];
+        return MATX_OK;
+    };
+    int calls = 0;
+    matx_linear_operator_d_t op{};
+    ASSERT_EQ(matx_operator_create_d(24, 24, diag, &calls, &op), MATX_OK);
+    double b[24], x[24]{};
+    for (auto& value : b)
+        value = 1;
+    for (auto solve : {matx_lsqr_d, matx_lsmr_d}) {
+        calls = 0;
+        matx_ls_result_t info{};
+        ASSERT_EQ(solve(op, b, 1e-10, 100, x, &info), MATX_OK);
+        EXPECT_EQ(calls < 1 + 4 * info.iterations, true);
+        double norm = 0;
+        for (int i = 0; i < 24; ++i)
+            norm = std::hypot(norm, (1 + i * .1) * x[i] - 1);
+        EXPECT_NEAR(info.residual_norm, norm, 1e-14);
+        EXPECT_NEAR(norm, 0., 1e-8);
+    }
+    matx_operator_destroy_d(&op);
+}

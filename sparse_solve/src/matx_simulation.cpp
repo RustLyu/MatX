@@ -97,26 +97,46 @@ matx_status_t jvp(const Fn& f, const Vec& x, const Vec& v, double step, Vec& out
         std::fill(out.begin(), out.end(), 0.);
         return MATX_OK;
     }
-    double h = delta(step, inf(x)) / scale;
+    // Limit relative changes only in coordinates touched by the direction.
+    double relative = 0;
+    for (size_t i = 0; i < x.size(); ++i)
+        relative = std::max(relative, std::abs(v[i]) / std::max(1., std::abs(x[i])));
+    double h = delta(step, 1.) / relative;
     if (!h || !std::isfinite(h))
         return MATX_ERR_INVALID_ARG;
-    Vec a = x, b = x, y(x.size()), z(x.size());
-    bool changed = false;
-    for (size_t i = 0; i < x.size(); i++) {
-        a[i] += h * v[i];
-        b[i] -= h * v[i];
-        changed |= a[i] != b[i];
-    }
-    if (!changed)
-        return MATX_ERR_INVALID_ARG;
-    auto rc = evaluate(f, a, y);
-    if (rc == MATX_OK)
-        rc = evaluate(f, b, z);
+    Vec a(x.size()), b(x.size()), y(x.size()), z(x.size());
+    auto central = [&](double d, Vec& result) -> matx_status_t {
+        bool changed = false;
+        for (size_t i = 0; i < x.size(); ++i) {
+            a[i] = x[i] + d * v[i];
+            b[i] = x[i] - d * v[i];
+            changed |= a[i] != b[i];
+        }
+        if (!changed)
+            return MATX_ERR_INVALID_ARG;
+        auto rc = evaluate(f, a, y);
+        if (rc == MATX_OK)
+            rc = evaluate(f, b, z);
+        if (rc != MATX_OK)
+            return rc;
+        for (size_t i = 0; i < x.size(); ++i)
+            result[i] = .5 * (y[i] - z[i]) / d;
+        return finite_vec(result) ? MATX_OK : MATX_ERR_INTERNAL;
+    };
+    auto rc = central(h, out);
+    if (rc != MATX_OK || step)
+        return rc;
+    Vec fine(x.size());
+    rc = central(h / 2, fine);
     if (rc != MATX_OK)
         return rc;
-    for (size_t i = 0; i < x.size(); i++)
-        out[i] = (y[i] - z[i]) / (2 * h);
-    return finite_vec(out) ? MATX_OK : MATX_ERR_INTERNAL;
+    // Extrapolate only when the two differences agree to avoid magnifying noise.
+    for (size_t i = 0; i < x.size(); ++i) {
+        double diff = fine[i] - out[i];
+        if (std::abs(diff) <= 1e-6 * std::abs(fine[i]))
+            out[i] = fine[i] + diff / 3;
+    }
+    return MATX_OK;
 }
 matx_pattern_view_t view(matx_coo_d_t a)
 {
@@ -603,10 +623,30 @@ matx_status_t ode_step(I n, matx_ode_d_t fn, void* ctx, double t, double h, cons
     std::copy(u.begin(), u.end(), x);
     return MATX_OK;
 }
+// Keep application errors distinct from recoverable nonlinear failures.
+struct TrialCallbacks {
+    matx_dae_d_t fn;
+    matx_dae_jac_d_t jac;
+    void* ctx;
+    matx_status_t status = MATX_OK;
+    static matx_status_t residual(void* p, I n, double t, const double* x, const double* d, double* y)
+    {
+        auto& a = *static_cast<TrialCallbacks*>(p);
+        return a.status = a.fn(a.ctx, n, t, x, d, y);
+    }
+    static matx_status_t matrix(void* p, I n, double t, const double* x, const double* d, double cj,
+                                double* y)
+    {
+        auto& a = *static_cast<TrialCallbacks*>(p);
+        return a.status = a.jac(a.ctx, n, t, x, d, cj, y);
+    }
+};
 matx_status_t integrate(I n, matx_dae_d_t fn, matx_dae_jac_d_t jac, void* ctx, matx_event_d_t event, double t,
                         double end, double h, double atol, double rtol, I limit, double* x, double* dx,
-                        const Step& o, matx_time_result_t* info)
+                        const Step& o, matx_time_result_t* info, double event_xtol = 0)
 {
+    if (!step_ok(event_xtol))
+        return MATX_ERR_INVALID_ARG;
     if (!info || !fn || !x || !dx || x == dx || n <= 0 || !std::isfinite(t) || !std::isfinite(end) ||
         end < t || !std::isfinite(h) || h <= 0 || !(atol > 0) || !std::isfinite(atol) || !step_ok(rtol) ||
         limit <= 0 || !implicit_ok(o))
@@ -635,21 +675,28 @@ matx_status_t integrate(I n, matx_dae_d_t fn, matx_dae_jac_d_t jac, void* ctx, m
         h = std::min(h, end - t);
         if (!(t + h / 2 > t))
             return MATX_ERR_INTERNAL;
+        TrialCallbacks trial_cb{fn, jac, ctx};
+        auto run = [&](double start, double dt, const double* prev, double prev_dt, Vec& u, Vec& v) {
+            return dae_step(n, TrialCallbacks::residual, jac ? TrialCallbacks::matrix : nullptr, &trial_cb,
+                            start, dt, prev, prev_dt, u.data(), v.data(), o);
+        };
         auto advance = [&](double dt, Vec& u, Vec& v) {
-            return dae_step(n, fn, jac, ctx, t, dt, history.empty() ? nullptr : history.data(), ph, u.data(),
-                            v.data(), o);
+            return run(t, dt, history.empty() ? nullptr : history.data(), ph, u, v);
         };
         Vec full = state, df = rate, mid = state, dm = rate;
         auto st = advance(h, full, df);
-        if (st != MATX_OK)
-            return st;
-        st = advance(h / 2, mid, dm);
-        if (st != MATX_OK)
-            return st;
+        if (st == MATX_OK)
+            st = advance(h / 2, mid, dm);
         Vec u = mid, v = dm;
-        st = dae_step(n, fn, jac, ctx, t + h / 2, h / 2, state.data(), h / 2, u.data(), v.data(), o);
-        if (st != MATX_OK)
-            return st;
+        if (st == MATX_OK)
+            st = run(t + h / 2, h / 2, state.data(), h / 2, u, v);
+        if (st != MATX_OK) {
+            if (trial_cb.status != MATX_OK || st != MATX_ERR_INTERNAL)
+                return st;
+            info->rejected++;
+            info->suggested_step = h *= .5;
+            continue;
+        }
         double err = 0;
         for (I i = 0; i < n; i++)
             err = std::max(err, std::abs(u[i] - full[i]) /
@@ -683,16 +730,14 @@ matx_status_t integrate(I n, matx_dae_d_t fn, matx_dae_jac_d_t jac, void* ctx, m
                     v = dm;
                 }
                 if ((first ? gm : ge) != 0)
-                    for (int k = 0; k < 60; k++) {
-                        double dt = (lo + hi) / 2;
+                    for (int k = 0; k < 1075 && hi - lo > event_xtol; k++) {
+                        double dt = std::midpoint(lo, hi);
                         if (start + dt <= start + lo || start + dt >= start + hi)
                             break;
                         Vec a = first ? state : mid, b = first ? rate : dm;
-                        st = first ? advance(dt, a, b)
-                                   : dae_step(n, fn, jac, ctx, start, dt, state.data(), h / 2, a.data(),
-                                              b.data(), o);
+                        st = first ? advance(dt, a, b) : run(start, dt, state.data(), h / 2, a, b);
                         if (st != MATX_OK)
-                            return st;
+                            break;
                         double z;
                         st = value(start + dt, a, z);
                         if (st != MATX_OK)
@@ -706,6 +751,13 @@ matx_status_t integrate(I n, matx_dae_d_t fn, matx_dae_jac_d_t jac, void* ctx, m
                         } else
                             lo = dt;
                     }
+                if (st != MATX_OK) {
+                    if (trial_cb.status != MATX_OK || st != MATX_ERR_INTERNAL)
+                        return st;
+                    info->rejected++;
+                    info->suggested_step = h *= .5;
+                    continue;
+                }
                 info->event = true;
                 h = first ? hi : h / 2 + hi;
             } else
@@ -904,5 +956,17 @@ matx_status_t matx_dae_integrate_d_i8(matx_int_t n, matx_dae_d_t fn, matx_dae_ja
     return guarded([&]() -> matx_status_t {
         return integrate(n, fn, jac, ctx, event, t, end, h, atol, rtol, max_steps, x, dx,
                          options ? *options : step_defaults(), info);
+    });
+}
+
+matx_status_t matx_dae_integrate_ex_d_i8(matx_int_t n, matx_dae_d_t fn, matx_dae_jac_d_t jac, void* ctx,
+                                         matx_event_d_t event, double t, double end, double h, double atol,
+                                         double rtol, double event_xtol, matx_int_t max_steps, double* x,
+                                         double* dx, const matx_step_options_t* options,
+                                         matx_time_result_t* info)
+{
+    return guarded([&]() -> matx_status_t {
+        return integrate(n, fn, jac, ctx, event, t, end, h, atol, rtol, max_steps, x, dx,
+                         options ? *options : step_defaults(), info, event_xtol);
     });
 }

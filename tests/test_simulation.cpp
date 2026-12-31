@@ -313,3 +313,83 @@ TEST(simulation, integrators)
     EXPECT_NEAR(x[0], .5, 1e-8);
     EXPECT_NEAR(x[1], x[0], 1e-8);
 }
+
+TEST(simulation, scaled_actions_and_updates)
+{
+    I r[] = {1, 2, 3}, c[] = {0, 1, 2};
+    double a[] = {1e-12, 1, 1e12}, x[] = {1, 0, 0, 0}, y[4]{};
+    Data m(4, 4, 3, r, c, a);
+    ASSERT_EQ(matx_sparse_expm_multiply_d(m.a, 1, x, y, 1e-10, 100), MATX_OK);
+    EXPECT_NEAR(y[3], 1. / 6, 1e-12);
+    C z[] = {{0, 1}, {}, {}, {}};
+    ASSERT_EQ(matx_sparse_expm_multiply_z(m.z, 1, z, z, 1e-10, 100), MATX_OK);
+    EXPECT_NEAR(z[3].imag, 1. / 6, 1e-12);
+
+    double tiny = 1e-320, row, col;
+    Data t(1, 1, 1, c, c, &tiny);
+    ASSERT_EQ(matx_sparse_equilibrate_d(t.a, &row, &col), MATX_OK);
+    EXPECT_NEAR(tiny * row * col, 1., 1e-12);
+    ASSERT_EQ(matx_sparse_equilibrate_z(t.z, &row, &col), MATX_OK);
+    EXPECT_NEAR(tiny * row * col, 1., 1e-12);
+    Data id(1, 1, 1, c, c, x);
+    auto ls = matx_sparse_linsolve_default(id.alloc);
+    if (ls.vt.solve_ex_d) {
+        matx_factor_sparse_d_t f{};
+        ASSERT_EQ(matx_factor_csc_d(&ls, id.a, &f), MATX_OK);
+        ASSERT_EQ(matx_solve_rank1_update_d(&ls, &f, 1, x, x, 1e16, x, y), MATX_OK);
+        EXPECT_NEAR(y[0] * 1e16, 1., 1e-12);
+        matx_factor_csc_d_destroy(&ls, &f);
+    }
+    if (ls.vt.solve_ex_z) {
+        C one{1, 0}, b{0, 1}, out{};
+        matx_factor_sparse_z_t f{};
+        ASSERT_EQ(matx_factor_csc_z(&ls, id.z, &f), MATX_OK);
+        ASSERT_EQ(matx_solve_low_rank_update_z(&ls, &f, 1, 1, &one, &one, {1e16, 0}, &b, &out), MATX_OK);
+        EXPECT_NEAR(out.imag * 1e16, 1., 1e-12);
+        matx_factor_csc_z_destroy(&ls, &f);
+    }
+}
+TEST(simulation, jvp_ignores_inactive_scale)
+{
+    double x[] = {1e12, 0}, v[] = {0, 1}, y[2]{};
+    auto f = [](void*, I, const double* u, double* out) {
+        out[0] = std::sin(u[0]);
+        out[1] = std::sin(u[1]);
+        return MATX_OK;
+    };
+    ASSERT_EQ(matx_jacobian_vector_product_d(2, f, nullptr, x, v, 0, y), MATX_OK);
+    EXPECT_NEAR(y[1], 1., 1e-9);
+}
+
+TEST(simulation, adaptive_retry_and_event_tolerance)
+{
+    matx_step_options_t o{};
+    matx_step_options_default(&o);
+    o.method = MATX_BACKWARD_EULER;
+    // The first trial has a singular Newton matrix at h=1. Two shorter steps are solvable.
+    auto growth = [](void*, I, double, const double* x, const double* dx, double* y) {
+        *y = *dx - *x;
+        return MATX_OK;
+    };
+    auto jac = [](void*, I, double, const double*, const double*, double cj, double* y) {
+        *y = cj - 1.;
+        return MATX_OK;
+    };
+    auto event = [](void*, I, double t, const double*, double* g) {
+        *g = t - .37;
+        return MATX_OK;
+    };
+    matx_time_result_t info{};
+    double x = 1, dx = 1;
+    ASSERT_EQ(matx_dae_integrate_ex_d(1, growth, jac, nullptr, event, 0, 1, 1, 1., 0., 1e-7, 50, &x, &dx, &o,
+                                      &info),
+              MATX_OK);
+    EXPECT_EQ(info.event, true);
+    EXPECT_EQ(info.rejected > 0, true);
+    EXPECT_NEAR(info.time, .37, 1e-7);
+    auto fail = [](void*, I, double, const double*, const double*, double*) { return MATX_ERR_INTERNAL; };
+    EXPECT_EQ(
+        matx_dae_integrate_d(1, fail, nullptr, nullptr, nullptr, 0, 1, 1, 1., 0., 50, &x, &dx, &o, &info),
+        MATX_ERR_INTERNAL);
+    EXPECT_EQ(info.rejected, 0);
+}

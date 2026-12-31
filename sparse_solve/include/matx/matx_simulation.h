@@ -101,6 +101,12 @@ MATX_SPARSE_SOLVE_API matx_status_t
 matx_dae_integrate_d_i8(matx_int_t n, matx_dae_d_t fn, matx_dae_jac_d_t jac, void* ctx, matx_event_d_t event,
                         double t, double end, double h, double atol, double rtol, matx_int_t max_steps,
                         double* x, double* dx, const matx_step_options_t* options, matx_time_result_t* info);
+/* event_xtol limits the absolute time bracket width, not the global solution error.
+   Zero requests refinement to floating point resolution, as in matx_dae_integrate_d. */
+MATX_SPARSE_SOLVE_API matx_status_t matx_dae_integrate_ex_d_i8(
+    matx_int_t n, matx_dae_d_t fn, matx_dae_jac_d_t jac, void* ctx, matx_event_d_t event, double t,
+    double end, double h, double atol, double rtol, double event_xtol, matx_int_t max_steps, double* x,
+    double* dx, const matx_step_options_t* options, matx_time_result_t* info);
 #ifdef __cplusplus
 }
 #endif

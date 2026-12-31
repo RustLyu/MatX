@@ -300,6 +300,35 @@ matx_status_t woodbury(const matx_sparse_linsolve_t* ls, F f, I n, I k, const S*
             return MATX_ERR_INTERNAL;
         z[i] = pack(t);
     }
+    // Refine the coupled equations x + Z b = A^-1 rhs, b = alpha V^H x.
+    // Updating x directly retains small corrections lost in the first subtraction.
+    std::vector<T> defect(k);
+    for (int pass = 0; pass < 4; ++pass) {
+        bool accurate = true;
+        for (I j = 0; j < k; ++j) {
+            T dot{};
+            double bound = std::abs(b[j]);
+            for (I i = 0; i < n; ++i) {
+                T term = adj(val(v[j * n + i])) * val(z[i]);
+                dot += term;
+                bound += std::abs(val(alpha)) * std::abs(term);
+            }
+            defect[j] = val(alpha) * dot - b[j];
+            if (!std::isfinite(bound) || !std::isfinite(std::abs(defect[j])))
+                return MATX_ERR_INTERNAL;
+            if (std::abs(defect[j]) > 64 * std::numeric_limits<double>::epsilon() * bound)
+                accurate = false;
+        }
+        if (accurate)
+            break;
+        if (pass == 3 || !lu.solve(defect))
+            return MATX_ERR_INTERNAL;
+        for (I j = 0; j < k; ++j) {
+            b[j] += defect[j];
+            for (I i = 0; i < n; ++i)
+                z[i] = pack(val(z[i]) - val(z[(j + 1) * n + i]) * defect[j]);
+        }
+    }
     std::copy_n(z.begin(), n, out);
     return MATX_OK;
 }
@@ -348,14 +377,19 @@ template <class A> matx_status_t equilibrate(A a, double* rows, double* cols)
         return MATX_ERR_INVALID_ARG;
     auto t = entries(a);
     std::vector<double> r(a->nrows), c(a->ncols);
-    for (auto& [p, v] : t)
+    for (auto& [p, v] : t) {
+        if (!std::isfinite(std::abs(v)))
+            return MATX_ERR_INVALID_ARG;
         r[p.first] = std::max(r[p.first], std::abs(v));
+    }
+    // Split scaling across rows and columns when the reciprocal would overflow.
+    auto reciprocal = [](double x) { return x ? 1. / std::max(x, std::numeric_limits<double>::min()) : 1.; };
     for (auto& x : r)
-        x = x ? 1 / x : 1;
+        x = reciprocal(x);
     for (auto& [p, v] : t)
         c[p.second] = std::max(c[p.second], r[p.first] * std::abs(v));
     for (auto& x : c)
-        x = x ? 1 / x : 1;
+        x = reciprocal(x);
     std::copy(r.begin(), r.end(), rows);
     std::copy(c.begin(), c.end(), cols);
     return MATX_OK;
@@ -373,7 +407,7 @@ template <class S> double magnitude(const std::vector<S>& v)
 }
 // Adaptive Taylor action. Reject steps with large internal growth or an unresolved tail.
 template <class S, class Op>
-matx_status_t action(I n, double time, const S* x, S* y, double tol, I limit, Op op)
+matx_status_t action(I n, double time, const S* x, S* y, double tol, I limit, double bound, Op op)
 {
     if (!x || !y || n <= 0 || !std::isfinite(time) || !(tol > 0 && tol < 1) || limit <= 0)
         return MATX_ERR_INVALID_ARG;
@@ -389,7 +423,7 @@ matx_status_t action(I n, double time, const S* x, S* y, double tol, I limit, Op
         }
         term = sum = state;
         bool done = false;
-        I small = 0;
+        double previous = before;
         for (I j = 1; j <= 48; j++) {
             auto rc = op(term.data(), next.data());
             if (rc != MATX_OK)
@@ -401,13 +435,23 @@ matx_status_t action(I n, double time, const S* x, S* y, double tol, I limit, Op
             double size = magnitude(term), s = magnitude(sum);
             if (!std::isfinite(s) || !std::isfinite(size) || size > before * 16)
                 break;
-            if (size == 0 || size <= s * tol * std::abs(h / time)) {
-                if (size == 0 || ++small == 2) {
-                    done = true;
-                    break;
-                }
-            } else
-                small = 0;
+            if (size == 0) {
+                done = true;
+                break;
+            }
+            // For a known induced norm the remaining series is bounded by
+            // size * q/(1-q). Never infer this bound from two small terms.
+            double q = std::abs(h) * bound / (j + 1);
+            double budget = s * tol * std::abs(h / time);
+            if (bound >= 0 && q < 1 && size * q <= budget * (1 - q)) {
+                done = true;
+                break;
+            }
+            // Matrix-free callbacks may not supply a norm. Use the entire
+            // polynomial and require a decaying tail at its final degree.
+            if (bound < 0 && j == 48 && size <= budget && size <= .5 * previous)
+                done = true;
+            previous = size;
         }
         if (!done) {
             h *= 0.5;
@@ -573,6 +617,7 @@ matx_status_t matx_operator_expm_multiply_d_i8(matx_linear_operator_d_t op, doub
         if (!op || op->rows != op->cols)
             return MATX_ERR_INVALID_ARG;
         return action(op->rows, time, x, y, tolerance, max_steps,
+                      op->infinity_bound ? op->infinity_bound() : -1.,
                       [&](const double* u, double* v) { return op->apply(MATX_NO_TRANS, u, v); });
     });
 }
@@ -584,7 +629,7 @@ matx_status_t matx_operator_expm_multiply_z_i8(matx_linear_operator_z_t op, doub
         if (!op || op->rows != op->cols)
             return MATX_ERR_INVALID_ARG;
         return action(
-            op->rows, time, x, y, tolerance, max_steps,
+            op->rows, time, x, y, tolerance, max_steps, op->infinity_bound ? op->infinity_bound() : -1.,
             [&](const matx_complex_d_t* u, matx_complex_d_t* v) { return op->apply(MATX_NO_TRANS, u, v); });
     });
 }
@@ -594,10 +639,11 @@ matx_status_t matx_sparse_expm_multiply_d_i8(matx_coo_d_i8_t a, double time, con
     return guarded([&]() -> matx_status_t {
         if (!matrix_ok(a) || a->nrows != a->ncols)
             return MATX_ERR_INVALID_ARG;
-        return action(a->nrows, time, x, y, tolerance, max_steps, [&](const double* u, double* v) {
-            multiply(a, u, v);
-            return MATX_OK;
-        });
+        return action(a->nrows, time, x, y, tolerance, max_steps, coo_infinity_bound(a),
+                      [&](const double* u, double* v) {
+                          multiply(a, u, v);
+                          return MATX_OK;
+                      });
     });
 }
 matx_status_t matx_sparse_expm_multiply_z_i8(matx_coo_z_i8_t a, double time, const matx_complex_d_t* x,
@@ -606,7 +652,7 @@ matx_status_t matx_sparse_expm_multiply_z_i8(matx_coo_z_i8_t a, double time, con
     return guarded([&]() -> matx_status_t {
         if (!matrix_ok(a) || a->nrows != a->ncols)
             return MATX_ERR_INVALID_ARG;
-        return action(a->nrows, time, x, y, tolerance, max_steps,
+        return action(a->nrows, time, x, y, tolerance, max_steps, coo_infinity_bound(a),
                       [&](const matx_complex_d_t* u, matx_complex_d_t* v) {
                           multiply(a, u, v);
                           return MATX_OK;

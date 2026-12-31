@@ -407,8 +407,9 @@ The default transform factors B. For singular B use TARGET with a nonsingular
 `A - shift B`. The solver factors this matrix once and searches for finite modes.
 Use `left = true` to solve the adjoint problem and report the original eigenvalues.
 An optional eigenvector buffer holds n*k complex entries. Residuals measure
-the original equation, scaled by the sum of the two action norms with a
-matrix scale floor on the first term to accommodate zero modes. Only the
+the original equation, scaled by max(||Av|| + |lambda| ||Bv||, min(1, scale)).
+The bounded floor accommodates zero modes without allowing distant large
+eigenvalues to dominate the convergence test. Only the
 first `info.converged` entries are valid. Exhausting restarts returns
 `MATX_ERR_INTERNAL`. A small residual checks each returned pair and does
 not certify that all modes in a region have been found.
@@ -436,7 +437,9 @@ multiple right-hand sides and Jacobians use column-major order.
 
 Each row also has complex `_z` variants. The low-rank routine uses conjugate
 transpose for complex V. Selected inverse and update routines require a solver
-with multi-RHS support. If the small Woodbury system is singular, the solve
+with multi-RHS support. The solver checks the coupling between the corrected
+solution and the small Woodbury system and refines it using the same small LU.
+If the correction fails to converge or the small system is singular, the solve
 fails and the original LU remains usable. For ill-conditioned corrections
 check the residual against the updated system and refactor explicitly when needed.
 The LDL path uses scalar pivots. A zero pivot can fail even for nonsingular
@@ -461,7 +464,9 @@ Callbacks return a MatX status and fill their entire output. For complex
 nonlinear equations stack the real and imaginary parts in a real system.
 
 - `matx_jacobian_fd_d` and `matx_jacobian_vector_product_d` use centered
-  differences. Set the relative step to 0 for automatic scaling.
+  differences. Set the relative step to 0 for automatic scaling. Directional
+  derivatives use max_i |v_i| / max(1, |x_i|) to scale the perturbation.
+  Automatic mode compares two step sizes, using four residual evaluations.
   `matx_jacobian_check_d` returns the largest absolute difference divided by
   max(1, magnitudes of both entries), and the corresponding row and column.
 - `matx_sparse_jacobian_fd_d` and `matx_sparse_newton_d` require the complete
@@ -510,13 +515,17 @@ with backward Euler after a discontinuity. Single-step routines update the calle
 only on success.
 
 `matx_dae_integrate_d` compares one full step with two half steps and keeps
-the half-step solution. Failed error tests shrink the step and retry. A callback
-or nonlinear solve failure returns the last accepted state and time. Rejected
+the half-step solution. Failed error tests and internal nonlinear failures
+shrink the step and retry within the trial budget. Callback errors propagate
+immediately. On failure the last accepted state and time are preserved. Rejected
 trials and event localization can evaluate callbacks more than once. Keep
 callbacks free of irreversible state changes. A single optional scalar event
 stops integration at a detected zero or sign change using bisection. Crossings
 within one half step that leave both endpoint signs unchanged may be missed.
 Use a suitable maximum integration interval for closely spaced events.
+For a separate absolute event bracket tolerance use `matx_dae_integrate_ex_d`.
+Pass `event_xtol` after `rtol`, before the step limit. Zero selects refinement
+to floating point resolution. Integration error also affects the crossing time.
 
 ### Control, signals, optimization and reduction
 
@@ -590,13 +599,19 @@ a callback. The following functions also support complex operators.
 - LSQR and LSMR accept rectangular operators. Supply transpose actions for
   real data and adjoint actions for complex data. Both start at zero and
   report the norms of r = Ax - b and A^H r. Either residual reaching its
-  relative threshold is sufficient for convergence.
+  relative threshold is sufficient for convergence. Both solvers use power-of-two
+  scaling and check explicit residuals every eight iterations, on predicted
+  convergence and at the iteration limit. Reported norms use original units
+  and may exceed the representable range even for a finite solution.
 - `matx_svds_d` uses block subspace iteration and a projected SVD. Choose
   k <= subspace <= min(m,n). It returns the largest k positive singular
   values, columns of U and V, and relative two-sided residuals. Clustered
   spectra may need additional basis vectors or iterations.
-- `matx_operator_phi_multiply_d` applies phi_k(tA) to a vector via an
-  augmented exponential. Order zero gives the exponential action.
+- `matx_operator_phi_multiply_d` applies phi_k(tA) to a vector via a
+  normalized series for small arguments and a weighted augmented exponential
+  otherwise. At zero time the result is x/k!. Order zero gives the exponential
+  action. COO actions use an induced norm tail bound. Callback operators
+  without such a bound use a degree-48 tail estimate.
 - `matx_solve_sensitivity_d` solves A dx = db - dA x using an existing LU
   and a derivative operator. NULL db means zero. `matx_solve_adjoint_d`
   solves A^H y = g. The LU backend must support the requested solve mode.
@@ -619,6 +634,7 @@ Nyquist bin must have zero imaginary parts. Non-power-of-two lengths use
 Bluestein convolution. Interpolation requires strictly increasing samples
 and rejects out-of-domain queries. Choose linear, natural cubic or PCHIP.
 Bisection and Brent require a sign bracket. Secant uses two starting points.
+After finding a sign bracket it falls back to bisection on poor progress.
 Quadrature offers composite trapezoid, Simpson with even panel count, and
 eight-point Gauss-Legendre per panel. Toeplitz and Hankel arrays must agree
 at their shared corner. Vandermonde columns start at exponent zero.
