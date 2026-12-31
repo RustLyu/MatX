@@ -229,6 +229,16 @@ static matx_status_t umf_system_d(int system, const matx_alloc_t* alloc,
                                    (double*) ptr->solve_work);
         atomic_store_explicit(&ptr->solve_busy, 0, memory_order_release);
     } else {
+        /* UMFPACK iterative refinement needs the original right-hand side. */
+        double* copy = NULL;
+        if (x == b) {
+            if ((uint64_t) ptr->n > SIZE_MAX / sizeof(double)) return MATX_ERR_INVALID_ARG;
+            size_t bytes = (size_t) ptr->n * sizeof(double);
+            copy = matx_malloc(alloc, bytes);
+            if (!copy) return MATX_ERR_OUT_OF_MEMORY;
+            memcpy(copy, b, bytes);
+            b = copy;
+        }
         status = MATX_UMF_D(solve)(system,
                                   (const matx_int_t*) ptr->Ap,
                                   (const matx_int_t*) ptr->Ai,
@@ -238,6 +248,7 @@ static matx_status_t umf_system_d(int system, const matx_alloc_t* alloc,
                                   ptr->numeric,
                                   NULL,
                                   NULL);
+        if (copy) matx_free(alloc, copy);
     }
     if (status != UMFPACK_OK) {
         MATX_ERROR("umfpack_dl_solve failed status=%d", status);

@@ -20,7 +20,7 @@ Use existing C style in nearby files: tabs are common in C sources, two-space in
 
 ## Simulation math APIs
 
-Keep new C entry points in the owning module. Declare the explicit i8 symbol in its public header so cmake/MatXInteger.cmake generates i4 and neutral aliases. The shared C++ numeric helpers in core/src/matx_numeric.hpp are private. Cover new numerical paths in tests/test_advanced.cpp and exercise installed interfaces in tests/sdk/consumer.cpp.
+Keep new C entry points in the owning module. Declare the explicit i8 symbol in its public header so cmake/MatXInteger.cmake generates i4 and neutral aliases. The shared C++ numeric helpers in core/src/matx_numeric.hpp are private. Cover new numerical paths in tests/test_advanced.cpp or tests/test_simulation.cpp and exercise installed interfaces in tests/sdk/consumer.cpp.
 
 ## Testing Guidelines
 

@@ -414,6 +414,109 @@ not certify that all modes in a region have been found.
 `matx_operator_eigs_d` and `matx_operator_eigs_z` accept standard operators.
 They reject TARGET because a general callback provides no shifted solve.
 
+### Sparse analysis and time integration
+
+Both headers below ship with `MatX::matx_sparse_solve`. Include
+`<matx/matx_sparse_analysis.h>` for linear algebra and
+`<matx/matx_simulation.h>` for nonlinear systems and time integration.
+Use `matx_int_t` for dimensions, indices, counters and callback arguments.
+The same source works with the 32-bit and 64-bit index SDKs. Raw matrices,
+multiple right-hand sides and Jacobians use column-major order.
+
+#### Analysis of a sparse system
+
+| Task | API and contract |
+| --- | --- |
+| Entries of the inverse | `matx_sparse_inverse_selected_d` groups queries by column and solves once per distinct column. `matx_sparse_inverse_diag_d` uses n solves and linear extra storage. `matx_sparse_inverse_columns_d` uses a multiple-RHS solve. |
+| Low-rank correction | `matx_solve_low_rank_update_d` solves (A + alpha U V^H)x = b given LU(A) and two n by k arrays. Use negative alpha for subtraction. The original factor is unchanged. |
+| Scaling and accuracy | `matx_sparse_equilibrate_d` returns row factors and then column factors based on row-scaled maxima. Zero axes use 1. `matx_sparse_residual_d` returns b - Ax and the maximum componentwise backward error. |
+| Exponential action | `matx_sparse_expm_multiply_d` and `matx_operator_expm_multiply_d` compute exp(t A)x using adaptive Taylor substeps. The tolerance controls the tail estimate. The step budget includes retries. |
+| Reusable sparse factors | `matx_sparse_qr_factor_d` uses CXSparse for full-column-rank least squares with m >= n. `matx_sparse_ldl_factor_d` uses CHOLMOD on the lower triangle of a symmetric or Hermitian matrix. Use `matx_sparse_factor_solve_d` and release with `matx_sparse_decomp_destroy_d`. |
+
+Each row also has complex `_z` variants. The low-rank routine uses conjugate
+transpose for complex V. Selected inverse and update routines require a solver
+with multi-RHS support. If the small Woodbury system is singular, the solve
+fails and the original LU remains usable. For ill-conditioned corrections
+check the residual against the updated system and refactor explicitly when needed.
+The LDL path uses scalar pivots. A zero pivot can fail even for nonsingular
+indefinite systems. `matx_sparse_inertia_d` counts pivot signs after successful
+factorization. Initialize all decomposition handles to NULL.
+
+`matx_pattern_view_t` borrows zero-based COO indices. Every stored entry,
+including an explicit zero, contributes to the pattern. A directed edge goes
+from its row to its column. Weak and strong components and reverse Cuthill-McKee
+ordering run without an external graph library. `matx_sparse_order` also
+accepts AMD and COLAMD with SuiteSparse. CXSparse supplies maximum matching,
+structural rank, Dulmage-Mendelsohn decomposition and block triangular form.
+BTF requires a structurally full-rank square pattern. Unmatched vertices have
+index -1. Optional operations return `MATX_ERR_NOT_SUPPORTED` when unavailable.
+
+#### Jacobians and real nonlinear systems
+
+Use `matx_nonlinear_options_default` before adjusting tolerances or the method.
+The stopping test uses the infinity norm and the threshold
+`atol + rtol * initial_norm`. On failure the input state is preserved.
+Callbacks return a MatX status and fill their entire output. For complex
+nonlinear equations stack the real and imaginary parts in a real system.
+
+- `matx_jacobian_fd_d` and `matx_jacobian_vector_product_d` use centered
+  differences. Set the relative step to 0 for automatic scaling.
+  `matx_jacobian_check_d` returns the largest absolute difference divided by
+  max(1, magnitudes of both entries), and the corresponding row and column.
+- `matx_sparse_jacobian_fd_d` and `matx_sparse_newton_d` require the complete
+  possible Jacobian pattern with unique coordinates. Their COO values are
+  scratch space. Coloring groups independent columns for two residual calls
+  per color. Sparse Newton reuses the coloring and attempts LU refactorization
+  before falling back to a fresh factorization.
+- `matx_nonlinear_solve_d` takes F(x) for Newton, damped Newton, Broyden and
+  Newton-Krylov. The Krylov path uses finite-difference products and bounded
+  GMRES. The other three use dense Jacobians. Fixed-point and depth-one
+  Anderson iteration take the map g(x) instead. `matx_continuation_d` solves
+  at equally spaced parameter values, starting with the initial parameter.
+
+#### ODE and DAE steps
+
+```c
+#include <matx/matx_simulation.h>
+
+static matx_status_t decay(void* ctx, matx_int_t n, double t,
+                           const double* x, double* rate)
+{
+    (void)ctx;
+    (void)n;
+    (void)t;
+    rate[0] = -x[0];
+    return MATX_OK;
+}
+
+matx_status_t step_decay(double* x)
+{
+    matx_step_options_t step;
+    matx_step_options_default(&step);
+    step.method = MATX_TRAPEZOID;
+    return matx_ode_step_d(1, decay, NULL, 0.0, 0.01, NULL, 0.0, x, &step);
+}
+```
+
+For implicit equations supply F(t,x,xdot) = 0. The optional stage Jacobian
+is Fx + cj Fxdot. `matx_dae_consistent_d` solves for derivatives at differential
+indices and states at algebraic indices. It holds the complementary entries fixed.
+`matx_dae_step_d` accepts backward Euler, trapezoidal, theta, variable-step BDF2,
+TR-BDF2 and two-stage Radau IIA. Radau uses a coupled numerical stage solve.
+`matx_ode_step_d` also supports RK4 and Rosenbrock-Euler. For BDF2 keep a copy
+of the preceding accepted state and its step size. Pass NULL to start or restart
+with backward Euler after a discontinuity. Single-step routines update the caller
+only on success.
+
+`matx_dae_integrate_d` compares one full step with two half steps and keeps
+the half-step solution. Failed error tests shrink the step and retry. A callback
+or nonlinear solve failure returns the last accepted state and time. Rejected
+trials and event localization can evaluate callbacks more than once. Keep
+callbacks free of irreversible state changes. A single optional scalar event
+stops integration at a detected zero or sign change using bisection. Crossings
+within one half step that leave both endpoint signs unchanged may be missed.
+Use a suitable maximum integration interval for closely spaced events.
+
 ### Dense solve
 Factor + solve and one-shot solve for real and complex doubles. Eigenvalue solvers (`matx_syev_*`, `matx_geev_*`), QR factorization (`matx_qr_*`), determinant (`matx_det_dense_*`), condition number (`matx_cond_dense_*`).
 

@@ -732,3 +732,73 @@ matx_status_t matx_solve_ldl_coo_z_i8(matx_coo_z_i8_t A, const matx_complex_d_t*
     return MATX_ERR_NOT_SUPPORTED;
 #endif
 }
+
+#include "matx/matx_sparse_analysis.h"
+#include <math.h>
+#include <stdlib.h>
+#if MATX_HAVE_CXSPARSE
+#include <complex.h>
+#include "cs.h"
+#endif
+#define MX_HANDLE matx_decomp_d
+#define MX_HANDLE_T matx_decomp_d_t
+#define MX_FACTOR matx_factor_sparse_d_i8_t
+#define MX_CS MATX_CS_D
+#define MX_API(name) matx_##name##_d_i8
+#define MX_COO matx_coo_d_i8_t
+#define MX_SCALAR double
+#define MX_WORK double
+#define MX_MAGNITUDE fabs
+#define MX_DROP_LDL ss_factor_chol_csc_d_i8_destroy
+#define MX_MAKE_LDL ss_factor_symmetric_d
+#define MX_CHOL_FACTOR matx_factor_sparse_d_i8_cholmod_t
+#define MX_BATCH ss_chol_batch_d
+#define MX_CONVERT coo_to_csc_d_i8
+#define MX_REMAP coo_to_csc_d_i8_value_remap
+#include "matx_decomp.inc"
+#undef MX_HANDLE
+#undef MX_HANDLE_T
+#undef MX_FACTOR
+#undef MX_CS
+#undef MX_API
+#undef MX_COO
+#undef MX_SCALAR
+#undef MX_WORK
+#undef MX_MAGNITUDE
+#undef MX_DROP_LDL
+#undef MX_MAKE_LDL
+#undef MX_CHOL_FACTOR
+#undef MX_BATCH
+#undef MX_CONVERT
+#undef MX_REMAP
+#define MX_HANDLE matx_decomp_z
+#define MX_HANDLE_T matx_decomp_z_t
+#define MX_FACTOR matx_factor_sparse_z_i8_t
+#define MX_CS MATX_CS_Z
+#define MX_API(name) matx_##name##_z_i8
+#define MX_COO matx_coo_z_i8_t
+#define MX_SCALAR matx_complex_d_t
+#define MX_WORK cs_complex_t
+#define MX_MAGNITUDE cabs
+#define MX_DROP_LDL ss_factor_chol_csc_z_i8_destroy
+#define MX_MAKE_LDL ss_factor_symmetric_z
+#define MX_CHOL_FACTOR matx_factor_sparse_z_i8_cholmod_t
+#define MX_BATCH ss_chol_batch_z
+#define MX_CONVERT coo_to_csc_z_i8
+#define MX_REMAP coo_to_csc_z_i8_value_remap
+#include "matx_decomp.inc"
+#undef MX_HANDLE
+#undef MX_HANDLE_T
+#undef MX_FACTOR
+#undef MX_CS
+#undef MX_API
+#undef MX_COO
+#undef MX_SCALAR
+#undef MX_WORK
+#undef MX_MAGNITUDE
+#undef MX_DROP_LDL
+#undef MX_MAKE_LDL
+#undef MX_CHOL_FACTOR
+#undef MX_BATCH
+#undef MX_CONVERT
+#undef MX_REMAP

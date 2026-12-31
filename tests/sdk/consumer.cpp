@@ -7,6 +7,7 @@
 #include <matx/matx_phasor.h>
 #include <matx/matx_sparse_edit.h>
 #include <matx/matx_eigs.h>
+#include <matx/matx_simulation.h>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -50,6 +51,24 @@ int main()
             std::abs(lambda.real-4)>1e-10 || info.converged!=1 ||
             matx_vec_d_wrap(&alloc,&v,2,1,updated) ||
             matx_vec_reciprocal_d(v,v) || updated[0]!=0.25) return 9;
+        double input[]{1, 0}, result[2]{};
+        matx_step_options_t step{};
+        if (matx_step_options_default(&step) ||
+            matx_operator_expm_multiply_d(op, 0.25, input, result, 1e-12, 32) ||
+            std::abs(result[0]-std::exp(1.0)) > 1e-10) return 10;
+        auto decay = [](void*, matx_int_t, double, const double* x, double* y) {
+            *y = -*x;
+            return MATX_OK;
+        };
+        if (matx_ode_step_d(1, decay, nullptr, 0, 0.5, nullptr, 0, input, &step) ||
+            std::abs(input[0]-0.6) > 1e-9) return 11;
+        matx_decomp_d_t qr{};
+        auto status = matx_sparse_qr_factor_d(a, &qr);
+        if (status == MATX_OK) {
+            if (matx_sparse_factor_solve_d(qr, 1, vals, result) ||
+                std::abs(result[0]-0.5)>1e-12 || std::abs(result[1]-2)>1e-12) return 12;
+            matx_sparse_decomp_destroy_d(&qr);
+        } else if (status != MATX_ERR_NOT_SUPPORTED) return 13;
         matx_vec_d_destroy(&alloc,v);
         matx_sparse_pattern_destroy(&pattern);
         matx_operator_destroy_d(&op);

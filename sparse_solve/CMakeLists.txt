@@ -4,6 +4,8 @@ enable_language(CXX)
 
 add_library(${PROJECT_NAME}
   src/matx_solve_backend.c
+  src/matx_simulation.cpp
+  src/matx_sparse_analysis.cpp
   src/matx_eigs.cpp
   src/matx_operator.cpp
   src/matx_sparse_accuracy.cpp
