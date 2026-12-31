@@ -437,3 +437,141 @@ TEST(provider, parallel_complex_csr_with_tail)
     matx_vec_z_destroy(&a,x);matx_dense_z_destroy(&a,b);matx_dense_z_destroy(&a,c);
     matx_compressed_z_destroy(&m);matx_coo_sparse_z_destroy(&a,h);
 }
+
+TEST(provider, fixed_spgemm_plan)
+{
+    using I = matx_int_t;
+    using Z = matx_complex_d_t;
+    I ap[] = {0, 3, 3, 4}, aj[] = {1, 0, 1, 2}, bp[] = {0, 2, 4, 5}, bj[] = {3, 1, 1, 2, 0};
+    matx_csr_pattern_t a{3, 3, 4, ap, aj}, b{3, 4, 5, bp, bj}, c{};
+    matx_spgemm_plan_t plan{};
+    bj[0] = 4;
+    EXPECT_EQ(matx_spgemm_analyze(&a, &b, &plan), MATX_ERR_INVALID_ARG);
+    bj[0] = 3;
+    ap[2] = 2;
+    EXPECT_EQ(matx_spgemm_analyze(&a, &b, &plan), MATX_ERR_INVALID_ARG);
+    ap[2] = 3;
+    ASSERT_EQ(matx_spgemm_analyze(&a, &b, &plan), MATX_OK);
+    EXPECT_EQ(matx_spgemm_analyze(&a, &b, &plan), MATX_ERR_INVALID_ARG);
+    // Neither input array is borrowed after analysis.
+    ap[1] = 0;
+    aj[0] = 0;
+    bp[1] = 0;
+    bj[0] = 0;
+    ASSERT_EQ(matx_spgemm_pattern(plan, &c), MATX_OK);
+    EXPECT_EQ(c.rows, 3);
+    EXPECT_EQ(c.cols, 4);
+    ASSERT_EQ(c.nnz, 4);
+    I expectedOffsets[] = {0, 3, 3, 4}, expectedCols[] = {1, 2, 3, 0};
+    for (I i = 0; i < 4; ++i) {
+        EXPECT_EQ(c.offsets[i], expectedOffsets[i]);
+        EXPECT_EQ(c.indices[i], expectedCols[i]);
+    }
+    double x[] = {1, 1, 2, 1, 0}, y[] = {1, 6, -2, 4, 5}, z[4]{};
+    ASSERT_EQ(matx_spgemm_numeric_d(plan, 4, x, 5, y, 4, z), MATX_OK);
+    EXPECT_EQ(z[0], 0.);
+    EXPECT_EQ(z[1], 12.);
+    EXPECT_EQ(z[2], 1.);
+    EXPECT_EQ(z[3], 5.);
+    x[0] = 2;
+    y[4] = 0;
+    ASSERT_EQ(matx_spgemm_numeric_d(plan, 4, x, 5, y, 4, z), MATX_OK);
+    EXPECT_EQ(z[0], -2.);
+    EXPECT_EQ(z[1], 16.);
+    EXPECT_EQ(z[3], 0.);
+    EXPECT_EQ(matx_spgemm_numeric_d(plan, 4, x, 5, y, 3, z), MATX_ERR_INVALID_ARG);
+    EXPECT_EQ(matx_spgemm_numeric_d(plan, 4, x, 5, y, 4, x + 1), MATX_ERR_INVALID_ARG);
+    EXPECT_EQ(z[0], -2.);
+    Z u[] = {{0, 1}, {0, 1}, {0, 2}, {0, 1}}, v[] = {{0, 1}, {0, 6}, {0, -2}, {0, 4}, {0, 5}}, w[4]{};
+    ASSERT_EQ(matx_spgemm_numeric_z(plan, 4, u, 5, v, 4, w), MATX_OK);
+    EXPECT_EQ(w[1].real, -12.);
+    EXPECT_EQ(w[1].imag, 0.);
+    EXPECT_EQ(w[3].real, -5.);
+    EXPECT_EQ(matx_spgemm_plan_destroy(&plan), MATX_OK);
+    EXPECT_TRUE(!plan);
+    I oneRow[] = {0, 1}, zeroCol[] = {0}, lastCol[] = {MATX_INT_MAX - 1};
+    matx_csr_pattern_t left{1, 1, 1, oneRow, zeroCol}, wide{1, MATX_INT_MAX, 1, oneRow, lastCol};
+    ASSERT_EQ(matx_spgemm_analyze(&left, &wide, &plan), MATX_OK);
+    ASSERT_EQ(matx_spgemm_pattern(plan, &c), MATX_OK);
+    EXPECT_EQ(c.indices[0], MATX_INT_MAX - 1);
+    ASSERT_EQ(matx_spgemm_numeric_d(plan, 1, x, 1, y, 1, z), MATX_OK);
+    EXPECT_EQ(z[0], x[0] * y[0]);
+    matx_spgemm_plan_destroy(&plan);
+    I empty[] = {0, 0, 0, 0};
+    a = {3, 3, 0, empty, nullptr};
+    ASSERT_EQ(matx_spgemm_analyze(&a, &a, &plan), MATX_OK);
+    ASSERT_EQ(matx_spgemm_numeric_d(plan, 0, nullptr, 0, nullptr, 0, nullptr), MATX_OK);
+    ASSERT_EQ(matx_spgemm_pattern(plan, &c), MATX_OK);
+    EXPECT_EQ(c.nnz, 0);
+    EXPECT_EQ(c.offsets[3], 0);
+    matx_spgemm_plan_destroy(&plan);
+}
+
+TEST(provider, parallel_spgemm_and_reuse)
+{
+    using I = matx_int_t;
+    // Square of a periodic second difference stencil, including wrap-around.
+    constexpr I n = 16000;
+    std::vector<I> ptr(n + 1), r, c;
+    std::vector<double> v;
+    for (I i = 0; i < n; ++i) {
+        for (I d = -1; d <= 1; ++d) {
+            r.push_back(i);
+            c.push_back((i + n + d) % n);
+            v.push_back(d ? 1. : -2.);
+        }
+        ptr[i + 1] = I(c.size());
+    }
+    matx_csr_pattern_t a{n, n, I(c.size()), ptr.data(), c.data()}, result{};
+    matx_spgemm_plan_t plan{};
+    ASSERT_EQ(matx_spgemm_analyze(&a, &a, &plan), MATX_OK);
+    ASSERT_EQ(matx_spgemm_pattern(plan, &result), MATX_OK);
+    ASSERT_EQ(result.nnz, 5 * n);
+    std::vector<double> values(result.nnz), other(result.nnz);
+    auto evaluate = [&](double* out) {
+        return matx_spgemm_numeric_d(plan, a.nnz, v.data(), a.nnz, v.data(), result.nnz, out);
+    };
+    matx_status_t rc{};
+    std::thread worker([&] { rc = evaluate(other.data()); });
+    auto mainRc = evaluate(values.data());
+    worker.join();
+    ASSERT_EQ(mainRc, MATX_OK);
+    ASSERT_EQ(rc, MATX_OK);
+    EXPECT_TRUE(values == other);
+    bool valid = true;
+    for (I i = 0; i < n; i++)
+        for (I p = result.offsets[i]; p < result.offsets[i + 1]; ++p) {
+            I dist = (result.indices[p] - i + n) % n;
+            valid &= values[p] == (dist == 0 ? 6. : (dist == 1 || dist == n - 1 ? -4. : 1.));
+        }
+    EXPECT_TRUE(valid);
+    matx_spgemm_plan_destroy(&plan);
+    auto alloc = matx_alloc_default();
+    matx_coo_d_t h{};
+    ASSERT_EQ(matx_coo_sparse_d_create(&alloc, &h, n, n, a.nnz, r.data(), c.data(), v.data()), MATX_OK);
+    std::vector<double> x(n), y(n);
+    for (I i = 0; i < n; ++i)
+        x[i] = double(i % 17);
+    matx_vec_d_t X{}, Y{};
+    ASSERT_EQ(matx_vec_d_wrap(&alloc, &X, n, 1, x.data()), MATX_OK);
+    ASSERT_EQ(matx_vec_d_wrap(&alloc, &Y, n, 1, y.data()), MATX_OK);
+    ASSERT_EQ(matx_csr_set_policy(MATX_SPARSE_OP_SPGEMM, MATX_CSR_NATIVE), MATX_OK);
+    for (auto fmt : {MATX_ROW_MAJOR, MATX_COL_MAJOR}) {
+        matx_compressed_d_t m{};
+        bool csr = fmt == MATX_ROW_MAJOR;
+        ASSERT_EQ(matx_compress_d(h, fmt, 0, &m), MATX_OK);
+        ASSERT_EQ((csr ? matx_spgemm_csr_d : matx_spgemm_csc_d)(m, m, &m), MATX_OK);
+        ASSERT_EQ((csr ? matx_spmv_csr_d : matx_spmv_csc_d)(1, m, X, 0, Y), MATX_OK);
+        for (I i = 0; i < n; i++) {
+            double ref =
+                6 * x[i] - 4 * (x[(i + n - 1) % n] + x[(i + 1) % n]) + x[(i + n - 2) % n] + x[(i + 2) % n];
+            valid &= y[i] == ref;
+        }
+        EXPECT_TRUE(valid);
+        matx_compressed_d_destroy(&m);
+    }
+    matx_csr_set_policy(MATX_SPARSE_OP_SPGEMM, MATX_CSR_AUTO);
+    matx_vec_d_destroy(&alloc, X);
+    matx_vec_d_destroy(&alloc, Y);
+    matx_coo_sparse_d_destroy(&alloc, h);
+}

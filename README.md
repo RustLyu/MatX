@@ -191,6 +191,60 @@ matx_csr_set_policy(MATX_SPARSE_OP_SPMV, MATX_CSR_AUTO);
   OpenMP is unavailable the native path stays serial. A static SDK built with
   this feature needs the OpenMP C++ runtime in the downstream CMake project.
 
+### Native SpGEMM and fixed CSR patterns
+
+The ordinary CSR/CSC product keeps its existing output contract, including
+removal of exact zeros. Native products divide whole rows (columns for CSC)
+by the number of scalar products they require. Each worker has its own
+accumulator. Large scratch requirements reduce the team size.
+
+For repeated evaluations of C = A B with unchanged topology, use the Native
+symbolic plan. This path works in every sparse build, independently of the
+CSR policy. It accepts zero-based raw CSR, including duplicates, explicit
+zeros, empty rows and unsorted column indices. Input row offsets must have
+rows+1 entries, start at zero and end at nnz.
+
+```c
+#include <matx/matx_sparse_compute.h>
+#include <stdlib.h>
+
+matx_int_t ptr[] = {0, 2, 3}, col[] = {0, 1, 1};
+matx_csr_pattern_t a = {2, 2, 3, ptr, col}, c;
+matx_spgemm_plan_t plan = NULL;
+double values[] = {1, 2, -1};
+matx_status_t rc = matx_spgemm_analyze(&a, &a, &plan);
+if (rc == MATX_OK) rc = matx_spgemm_pattern(plan, &c);
+if (rc == MATX_OK) {
+    double *out = calloc((size_t)c.nnz, sizeof(double));
+    if (!out && c.nnz) rc = MATX_ERR_OUT_OF_MEMORY;
+    for (int step = 0; rc == MATX_OK && step < 2; ++step) {
+        values[2] = step ? 1.0 : -1.0;
+        rc = matx_spgemm_numeric_d(plan, 3, values, 3, values, c.nnz, out);
+        /* On success consume c.offsets, c.indices and out here.
+           The (0,1) slot changes from 0 to 4. */
+    }
+    free(out);
+}
+matx_spgemm_plan_destroy(&plan);
+```
+
+- Create with a null handle. The plan copies the required input structure.
+  Rebuild if either pattern or entry order changes. Pass values in their
+  original CSR order. The same plan supports `matx_spgemm_numeric_z`.
+- Output indices are sorted and unique. Structural entries stay in the
+  output even when their numerical value is zero. The returned pattern
+  pointers are read-only and valid until plan destruction.
+- Numeric evaluation overwrites caller storage, which must match the output
+  nnz and must not overlap either input. Input arrays may be shared. The
+  plan is immutable after analysis. Concurrent evaluations require separate
+  outputs. Destroy only after all calls have finished.
+- The plan keeps one destination index per scalar product plus row offsets
+  and structural indices. Highly connected products can require substantially
+  more memory than the final matrix. Prefer ordinary SpGEMM for a single
+  product or when the plan would exceed the available memory.
+
+### Sparse matrix preparation
+
 - Call `matx_sparse_optimize_d` or `matx_sparse_optimize_z` to prepare a COO
   matrix for repeated use. Compressed matrices cache their own handles on demand.
 - Use `matx_sparse_update_values_d` or `matx_sparse_update_values_z` with the

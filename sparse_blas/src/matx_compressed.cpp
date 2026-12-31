@@ -2,6 +2,7 @@
 #include "matx/matx_types_internal.h"
 
 #include "matx_sparse_internal.h"
+#include "matx_spgemm.hpp"
 #include <cstring>
 #include <mutex>
 #if MATX_CSR_OPENMP
@@ -341,35 +342,7 @@ matx_status_t spgemm(const M* a, const M* b, M** out)
 #endif
     // For CSC traverse B^T A^T to keep the same row accumulator.
     auto status = assemble(out, a->rows, b->cols, csr, [&](M& m) {
-        auto l = a->csr ? a : b;
-        auto r = a->csr ? b : a;
-        using T = typename decltype(m.values)::value_type;
-        std::vector<T> sums(m.minor());
-        std::vector<Index> mark(m.minor(), -1), touched;
-        for (Index i = 0; i < m.major(); ++i) {
-            touched.clear();
-            for (Index p = l->offsets[i]; p < l->offsets[i+1]; ++p) {
-                Index k = l->indices[p];
-                for (Index q = r->offsets[k]; q < r->offsets[k+1]; ++q) {
-                    Index j = r->indices[q];
-                    if (mark[j] != i) {
-                        mark[j] = i;
-                        touched.push_back(j);
-                        sums[j] = {};
-                    }
-                    sums[j] += l->values[p] * r->values[q];
-                }
-            }
-            std::sort(touched.begin(), touched.end());
-            for (Index j : touched) {
-                if (sums[j] == T{}) continue;
-                if (m.indices.size() >= MATX_INT_MAX) return MATX_ERR_INVALID_ARG;
-                m.indices.push_back(j);
-                m.values.push_back(sums[j]);
-            }
-            m.offsets[i+1] = static_cast<Index>(m.indices.size());
-        }
-        return MATX_OK;
+        return csr ? matx_product::multiply(*a,*b,m) : matx_product::multiply(*b,*a,m);
     });
     if (csr && status==MATX_OK) lastCsr=MATX_SPARSE_BACKEND_REFERENCE;
     return status;
@@ -444,6 +417,48 @@ matx_status_t select_entries(const M* a, Index nr, const Index* rows, Index nc, 
         }, 0);
     });
 }
+}
+
+matx_status_t matx_spgemm_analyze_i8(const matx_csr_pattern_t* a, const matx_csr_pattern_t* b,
+                                      matx_spgemm_plan_i8_t* out)
+{
+    if (!a || !b) return MATX_ERR_INVALID_ARG;
+    try { return matx_product::analyze(*a,*b,out); }
+    catch (const std::bad_alloc&) { return MATX_ERR_OUT_OF_MEMORY; }
+    catch (...) { return MATX_ERR_INVALID_ARG; }
+}
+
+matx_status_t matx_spgemm_pattern_i8(matx_spgemm_plan_i8_t m, matx_csr_pattern_t* result)
+{
+    if (!m || !result) return MATX_ERR_INVALID_ARG;
+    *result={m->rows,m->cols,m->offsets.back(),m->offsets.data(),m->indices.data()};
+    return MATX_OK;
+}
+
+matx_status_t matx_spgemm_numeric_d_i8(matx_spgemm_plan_i8_t m, Index na, const double* a,
+                                       Index nb, const double* b, Index nc, double* c)
+{
+    if (!m) return MATX_ERR_INVALID_ARG;
+    auto rc=matx_product::numeric(*m,na,a,nb,b,nc,c);
+    if (rc==MATX_OK) lastCsr=MATX_SPARSE_BACKEND_REFERENCE;
+    return rc;
+}
+
+matx_status_t matx_spgemm_numeric_z_i8(matx_spgemm_plan_i8_t m, Index na, const matx_complex_d_t* a,
+                                       Index nb, const matx_complex_d_t* b, Index nc, matx_complex_d_t* c)
+{
+    if (!m) return MATX_ERR_INVALID_ARG;
+    auto rc=matx_product::numeric(*m,na,a,nb,b,nc,c);
+    if (rc==MATX_OK) lastCsr=MATX_SPARSE_BACKEND_REFERENCE;
+    return rc;
+}
+
+matx_status_t matx_spgemm_plan_destroy_i8(matx_spgemm_plan_i8_t* plan)
+{
+    if (!plan) return MATX_ERR_INVALID_ARG;
+    delete *plan;
+    *plan=nullptr;
+    return MATX_OK;
 }
 
 matx_status_t matx_csr_set_policy_i8(matx_sparse_operation_t op, matx_csr_policy_t policy)

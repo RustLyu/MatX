@@ -575,6 +575,29 @@ MATX_SPARSE_BLAS_API matx_status_t matx_sptrsv_coo_z_i8(const matx_sparse_backen
                                            matx_coo_z_i8_t A,
                                            matx_vec_z_i8_t x);
 
+/* Fixed-pattern Native CSR product. The input offsets have rows+1 entries,
+ * start at zero and end at nnz. Column indices are zero-based. Analyze once
+ * with *out=NULL. The plan owns the structure, not the caller's values.
+ * Numeric calls must use the original entry order. The output values use
+ * the sorted, unique pattern returned by matx_spgemm_pattern, including
+ * structural zeros. Its arrays remain valid until the plan is destroyed.
+ * A plan may be shared across threads with separate, non-overlapping outputs. */
+typedef struct matx_csr_pattern_t {
+    matx_int_t rows, cols, nnz;
+    const matx_int_t *offsets, *indices;
+} matx_csr_pattern_t;
+typedef struct matx_spgemm_plan_i8* matx_spgemm_plan_i8_t;
+MATX_SPARSE_BLAS_API matx_status_t matx_spgemm_analyze_i8(
+    const matx_csr_pattern_t* a, const matx_csr_pattern_t* b, matx_spgemm_plan_i8_t* out);
+MATX_SPARSE_BLAS_API matx_status_t matx_spgemm_pattern_i8(
+    matx_spgemm_plan_i8_t plan, matx_csr_pattern_t* result);
+MATX_SPARSE_BLAS_API matx_status_t matx_spgemm_numeric_d_i8(matx_spgemm_plan_i8_t plan,
+    matx_int_t na, const double* a, matx_int_t nb, const double* b, matx_int_t nc, double* c);
+MATX_SPARSE_BLAS_API matx_status_t matx_spgemm_numeric_z_i8(matx_spgemm_plan_i8_t plan,
+    matx_int_t na, const matx_complex_d_t* a, matx_int_t nb, const matx_complex_d_t* b,
+    matx_int_t nc, matx_complex_d_t* c);
+MATX_SPARSE_BLAS_API matx_status_t matx_spgemm_plan_destroy_i8(matx_spgemm_plan_i8_t* plan);
+
 /* Immutable, owned CSR (ROW_MAJOR) or CSC (COL_MAJOR) matrices.
  * Initialize output handles to NULL. A successful call replaces the old handle.
  * Compression sums duplicate entries and drops magnitudes <= tolerance.

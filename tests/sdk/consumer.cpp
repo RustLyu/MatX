@@ -29,6 +29,16 @@ int main()
     auto sp = matx_sparse_default();
     if (matx_csr_set_policy(MATX_SPARSE_OP_SPMV, MATX_CSR_AUTO) ||
         matx_csr_last_provider() != MATX_SPARSE_BACKEND_REFERENCE) return 41;
+    {
+        matx_int_t ptr[]{0,1}, col[]{0};
+        matx_csr_pattern_t pattern{1,1,1,ptr,col}, result{};
+        matx_spgemm_plan_t plan{};
+        double value=3, product=0;
+        if (matx_spgemm_analyze(&pattern,&pattern,&plan) ||
+            matx_spgemm_pattern(plan,&result) || result.nnz!=1 ||
+            matx_spgemm_numeric_d(plan,1,&value,1,&value,1,&product) || product!=9 ||
+            matx_spgemm_plan_destroy(&plan) || plan) return 42;
+    }
     std::puts(matx_backend_get_name());
     const char* sparse_name = matx_sparse_backend_name(sp.kind);
     std::printf("Sparse BLAS %s\n", sparse_name);
