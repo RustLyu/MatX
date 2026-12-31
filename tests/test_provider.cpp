@@ -5,12 +5,21 @@
 #include "matx/matx_dense_solve.h"
 #include "matx/matx_sparse_compute.h"
 #include "matx/matx_sparse_solve.h"
+#include <algorithm>
 #include <cmath>
 #include <complex>
 #include <cstring>
 #include <initializer_list>
 #include <vector>
 #include <thread>
+#if defined(_WIN32)
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#elif defined(__linux__)
+#include <sched.h>
+#endif
 
 TEST(provider, capabilities)
 {
@@ -631,6 +640,163 @@ TEST(provider, spgemm_complex_and_empty_refresh)
     matx_vec_z_destroy(&alloc,Y);
 }
 
+TEST(provider, spgemm_batch_strides_and_broadcast)
+{
+    using I=matx_int_t;
+    I ptr[]{0,1,2}, col[]{1,0};
+    matx_csr_pattern_t p{2,2,2,ptr,col};
+    matx_spgemm_plan_t plan{};
+    ASSERT_EQ(matx_spgemm_analyze(&p,&p,&plan),MATX_OK);
+    double a[]{2,3,99,4,5}, b[]{6,7}, c[]{0,0,42,0,0};
+    ASSERT_EQ(matx_spgemm_numeric_batch_d(plan,2,2,a,3,2,b,0,2,c,3),MATX_OK);
+    EXPECT_EQ(c[0],14.);
+    EXPECT_EQ(c[1],18.);
+    EXPECT_EQ(c[2],42.);
+    EXPECT_EQ(c[3],28.);
+    EXPECT_EQ(c[4],30.);
+    EXPECT_EQ(matx_spgemm_numeric_batch_d(plan,0,2,nullptr,0,2,nullptr,0,2,nullptr,0),MATX_OK);
+    EXPECT_EQ(matx_spgemm_numeric_batch_d(plan,-1,2,a,3,2,b,0,2,c,3),MATX_ERR_INVALID_ARG);
+    EXPECT_EQ(matx_spgemm_numeric_batch_d(plan,2,2,a,1,2,b,0,2,c,3),MATX_ERR_INVALID_ARG);
+    EXPECT_EQ(matx_spgemm_numeric_batch_d(plan,2,2,a,3,2,b,0,2,c,1),MATX_ERR_INVALID_ARG);
+    EXPECT_EQ(matx_spgemm_numeric_batch_d(plan,2,2,a,3,2,b,0,2,a+3,2),MATX_ERR_INVALID_ARG);
+    EXPECT_EQ(matx_spgemm_numeric_batch_d(plan,2,2,nullptr,3,2,b,0,2,c,3),MATX_ERR_INVALID_ARG);
+    EXPECT_EQ(matx_spgemm_numeric_batch_d(plan,MATX_INT_MAX,2,a,MATX_INT_MAX,2,b,0,2,c,3),MATX_ERR_INVALID_ARG);
+    EXPECT_EQ(c[4],30.);
+    matx_complex_d_t z[]{{1,1},{2,0},{3,-1},{1,2}}, out[4]{};
+    ASSERT_EQ(matx_spgemm_numeric_batch_z(plan,2,2,z,0,2,z,2,2,out,2),MATX_OK);
+    EXPECT_EQ(out[0].real,2.);
+    EXPECT_EQ(out[0].imag,2.);
+    EXPECT_EQ(out[2].real,-1.);
+    EXPECT_EQ(out[2].imag,3.);
+    EXPECT_EQ(out[3].real,6.);
+    EXPECT_EQ(out[3].imag,-2.);
+    matx_spgemm_plan_destroy(&plan);
+}
+
+TEST(provider, spgemm_affinity_scope)
+{
+#if defined(_WIN32) || defined(__linux__)
+    int cpu=-1;
+#if defined(_WIN32)
+    GROUP_AFFINITY before{},after{};
+    ASSERT_TRUE(GetThreadGroupAffinity(GetCurrentThread(),&before));
+    for (int i=0; i<int(8*sizeof(before.Mask)); ++i)
+        if (before.Mask & (DWORD_PTR(1)<<i)) { cpu=i; break; }
+#else
+    cpu_set_t before{},after{};
+    ASSERT_EQ(sched_getaffinity(0,sizeof(before),&before),0);
+    for(int i=0; i<CPU_SETSIZE; ++i)
+        if(CPU_ISSET(i,&before)) { cpu=i; break; }
+#endif
+    ASSERT_TRUE(cpu>=0);
+    auto rc=matx_spgemm_set_threads(1,&cpu);
+    if(rc==MATX_ERR_NOT_SUPPORTED)return;
+    ASSERT_EQ(rc,MATX_OK);
+    int repeated[]{cpu,cpu};
+    EXPECT_EQ(matx_spgemm_set_threads(2,repeated),MATX_ERR_INVALID_ARG);
+    matx_int_t p[]{0,1}, j[]{0};
+    matx_csr_pattern_t pattern{1,1,1,p,j};
+    matx_spgemm_plan_t plan{};
+    double x=3,y=0;
+    ASSERT_EQ(matx_spgemm_analyze(&pattern,&pattern,&plan),MATX_OK);
+    ASSERT_EQ(matx_spgemm_numeric_d(plan,1,&x,1,&x,1,&y),MATX_OK);
+    EXPECT_EQ(y,9.);
+    matx_spgemm_plan_destroy(&plan);
+    matx_spgemm_set_threads(0,nullptr);
+#if defined(_WIN32)
+    ASSERT_TRUE(GetThreadGroupAffinity(GetCurrentThread(),&after));
+    EXPECT_EQ(before.Mask,after.Mask);
+    EXPECT_EQ(before.Group,after.Group);
+#else
+    ASSERT_EQ(sched_getaffinity(0,sizeof(after),&after),0);
+    EXPECT_TRUE(CPU_EQUAL(&before,&after));
+#endif
+#endif
+}
+
+TEST(provider, spgemm_parallel_cancellation_replaces_output)
+{
+    auto alloc = matx_alloc_default();
+    matx_int_t r[]{0,0,1,1}, c[]{0,1,0,1};
+    double v[]{1,-1,1,-1}; // A is nonempty but A squared is zero.
+    matx_coo_d_t h{};
+    matx_compressed_d_t m{}, result{};
+    ASSERT_EQ(matx_coo_sparse_d_create(&alloc,&h,2,2,4,r,c,v),MATX_OK);
+    ASSERT_EQ(matx_csr_set_policy(MATX_SPARSE_OP_SPGEMM,MATX_CSR_NATIVE),MATX_OK);
+    auto rc = matx_spgemm_set_threads(2,nullptr);
+    ASSERT_TRUE(rc==MATX_OK || rc==MATX_ERR_NOT_SUPPORTED);
+    for (auto fmt : {MATX_ROW_MAJOR,MATX_COL_MAJOR}) {
+        ASSERT_EQ(matx_compress_d(h,fmt,0,&m),MATX_OK);
+        ASSERT_EQ(matx_compress_d(h,fmt,0,&result),MATX_OK);
+        auto multiply = fmt==MATX_ROW_MAJOR ? matx_spgemm_csr_d : matx_spgemm_csc_d;
+        ASSERT_EQ(multiply(m,m,&result),MATX_OK);
+        matx_int_t nr,nc,nz;
+        ASSERT_EQ(matx_compressed_shape_d(result,&nr,&nc,&nz),MATX_OK);
+        EXPECT_EQ(nz,0);
+    }
+    matx_spgemm_set_threads(0,nullptr);
+    matx_csr_set_policy(MATX_SPARSE_OP_SPGEMM,MATX_CSR_AUTO);
+    matx_spgemm_release_workspace();
+    matx_compressed_d_destroy(&m);
+    matx_compressed_d_destroy(&result);
+    matx_coo_sparse_d_destroy(&alloc,h);
+}
+
+TEST(provider, native_workspace_lifetime)
+{
+    using I=matx_int_t;
+    auto alloc=matx_alloc_default();
+    I r[]{0,0,1,2},c[]{0,2,1,2};
+    double a[]{1,2,3,4}, x[]{1,2,3}, y[3]{};
+    matx_vec_d_t X{},Y{};
+    matx_coo_d_t h{};
+    matx_compressed_d_t m{},out{};
+    matx_spgemm_release_workspace();
+    EXPECT_EQ(matx_spgemm_workspace_bytes(),size_t(0));
+    EXPECT_EQ(matx_spgemm_set_threads(-1,nullptr),MATX_ERR_INVALID_ARG);
+    EXPECT_EQ(matx_spgemm_set_threads(9,nullptr),MATX_ERR_INVALID_ARG);
+    int invalid[]{-1};
+    EXPECT_EQ(matx_spgemm_set_threads(0,invalid),MATX_ERR_INVALID_ARG);
+    auto bad=matx_spgemm_set_threads(1,invalid);
+    EXPECT_TRUE(bad==MATX_ERR_INVALID_ARG || bad==MATX_ERR_NOT_SUPPORTED);
+    ASSERT_EQ(matx_csr_set_policy(MATX_SPARSE_OP_SPGEMM,MATX_CSR_NATIVE),MATX_OK);
+    ASSERT_EQ(matx_vec_d_wrap(&alloc,&X,3,1,x),MATX_OK);
+    ASSERT_EQ(matx_vec_d_wrap(&alloc,&Y,3,1,y),MATX_OK);
+    ASSERT_EQ(matx_coo_sparse_d_create(&alloc,&h,3,3,4,r,c,a),MATX_OK);
+    ASSERT_EQ(matx_compress_d(h,MATX_ROW_MAJOR,0,&m),MATX_OK);
+    for (int team : {1,4,2,8,1}) {
+        auto status=matx_spgemm_set_threads(team,nullptr);
+        if(status==MATX_ERR_NOT_SUPPORTED)continue;
+        ASSERT_EQ(status,MATX_OK);
+        for (int rep=0;rep<3;rep++){
+            ASSERT_EQ(matx_spgemm_csr_d(m,m,&out),MATX_OK);
+            ASSERT_EQ(matx_spmv_csr_d(1,out,X,0,Y),MATX_OK);
+            EXPECT_EQ(y[0],31.);
+            EXPECT_EQ(y[1],18.);
+            EXPECT_EQ(y[2],48.);
+        }
+    }
+    auto retained=matx_spgemm_workspace_bytes();
+    EXPECT_TRUE(retained>0);
+    size_t other=retained;
+    std::thread worker([&]{other=matx_spgemm_workspace_bytes();matx_spgemm_set_workspace_limit(0);});
+    worker.join();
+    EXPECT_EQ(other,size_t(0));
+    EXPECT_EQ(matx_spgemm_workspace_bytes(),retained);
+    matx_spgemm_set_workspace_limit(0);
+    EXPECT_EQ(matx_spgemm_workspace_bytes(),size_t(0));
+    ASSERT_EQ(matx_spgemm_csr_d(m,m,&out),MATX_OK);
+    EXPECT_EQ(matx_spgemm_workspace_bytes(),size_t(0));
+    matx_spgemm_set_workspace_limit(96u<<20);
+    matx_spgemm_set_threads(0,nullptr);
+    matx_csr_set_policy(MATX_SPARSE_OP_SPGEMM,MATX_CSR_AUTO);
+    matx_compressed_d_destroy(&out);
+    matx_compressed_d_destroy(&m);
+    matx_coo_sparse_d_destroy(&alloc,h);
+    matx_vec_d_destroy(&alloc,X);
+    matx_vec_d_destroy(&alloc,Y);
+}
+
 TEST(provider, parallel_spgemm_and_reuse)
 {
     using I = matx_int_t;
@@ -652,6 +818,18 @@ TEST(provider, parallel_spgemm_and_reuse)
     ASSERT_EQ(matx_spgemm_pattern(plan, &result), MATX_OK);
     ASSERT_EQ(result.nnz, 5 * n);
     std::vector<double> values(result.nnz), other(result.nnz);
+    std::vector<double> batch(3*result.nnz);
+    for(int t : {1,3,5,7,8,0}) {
+        auto status=matx_spgemm_set_threads(t,nullptr);
+        if(status==MATX_ERR_NOT_SUPPORTED) continue;
+        ASSERT_EQ(status,MATX_OK);
+        std::fill(batch.begin(),batch.end(),-99.);
+        ASSERT_EQ(matx_spgemm_numeric_batch_d(plan,3,a.nnz,v.data(),0,a.nnz,v.data(),0,
+                                             result.nnz,batch.data(),result.nnz),MATX_OK);
+        ASSERT_EQ(matx_spgemm_numeric_d(plan,a.nnz,v.data(),a.nnz,v.data(),result.nnz,values.data()),MATX_OK);
+        for(int k=0;k<3;++k)
+            EXPECT_TRUE(std::equal(values.begin(),values.end(),batch.begin()+k*result.nnz));
+    }
     auto evaluate = [&](double* out) {
         return matx_spgemm_numeric_d(plan, a.nnz, v.data(), a.nnz, v.data(), result.nnz, out);
     };

@@ -16,3 +16,9 @@
 以 5a7fd60 为基线，比较符号分析、计划内存、供应商结果转换和直接换值输出 CSR。下载本目录后打开 four.html 查看交互报告。
 
 [复测方法](four_method.md) · [性能与内存汇总](four_summary.csv) · [精度检查](four_accuracy.csv) · [Ybus 追加测量](four_ycheck.csv)
+
+## Native SpGEMM 并行合并、工作区与批量计算
+
+以 60e9a6c 为基线。下载本目录后打开 pzero.html，选择算例、位宽和线程上限。复数 Ybus 专项独立比较自动调度、固定 4 线程与作用域内绑核的连续和间隔调用。
+
+[复现步骤](pzero_method.md) · [性能汇总](pzero_summary.csv) · [尾延迟](pzero_tail.csv) · [内存](pzero_memory.csv) · [误差](pzero_accuracy.csv)

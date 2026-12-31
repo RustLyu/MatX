@@ -259,6 +259,47 @@ matx_spgemm_plan_destroy(&plan);
   more memory than the final matrix. Prefer ordinary SpGEMM for a single
   product or when the plan would exceed the available memory.
 
+### Native SpGEMM scheduling and memory
+
+- `matx_spgemm_set_threads(0, NULL)` (default) picks a team by workload.
+  A value from 1 through 8 requests a team for this calling thread, including
+  ordinary CSR/CSC products, symbolic analysis and numeric evaluation. It can
+  override the automatic threshold and OpenMP default team size. Runtime
+  limits, nested regions and scratch space limits still apply. No other
+  BLAS or solver thread settings are changed.
+- Pass an optional array of distinct logical CPU IDs of the requested
+  length to opt into scoped binding on Windows (current processor group)
+  and Linux. The library copies the list and attempts to restore each
+  worker's mask on leaving the region. Binding is best effort and has a
+  per-region cost. Check the return status before use. Leave this disabled
+  when the application or OpenMP runtime manages thread placement.
+- Ordinary products retain per-partition accumulators and temporary
+  vectors on the calling thread, shared across successive calls. The
+  default retention limit is 96 MiB per calling thread across both scalar
+  types. Exceeding the limit releases the scratch buffers after the call.
+  `matx_spgemm_workspace_bytes()` reports retained vector capacities.
+  `matx_spgemm_set_workspace_limit(0)` disables retention and
+  `matx_spgemm_release_workspace()` frees cached storage without changing
+  the limit. Neither limits temporary peak memory or includes output
+  matrices, plan storage or OpenMP runtime allocations.
+- Plans cache complete row partitions for teams of one through eight.
+  `matx_spgemm_numeric_batch_d` and `matx_spgemm_numeric_batch_z` evaluate
+  independent value sets in one parallel region. Each worker owns its rows
+  for the whole batch. There is no synchronization between individual
+  products. Use separate calls if a step depends on the preceding result.
+
+```c
+/* Four independent A[k] * B products, all using the same plan.
+   av contains 4 * na elements, bv contains nb, cv holds 4 * nc.
+   na, nb and nc are the nonzero counts of the three patterns. */
+matx_status_t rc = matx_spgemm_numeric_batch_d(
+    plan, 4, na, av, na, nb, bv, 0, nc, cv, nc);
+```
+
+Strides count elements. Zero broadcasts an input. Other strides must
+cover a full matrix. Output ranges, including padding, must be disjoint
+from inputs. Use a separate output buffer per concurrent caller.
+
 ### Sparse matrix preparation
 
 - Call `matx_sparse_optimize_d` or `matx_sparse_optimize_z` to prepare a COO

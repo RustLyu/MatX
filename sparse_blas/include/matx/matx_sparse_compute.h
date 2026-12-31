@@ -575,6 +575,18 @@ MATX_SPARSE_BLAS_API matx_status_t matx_sptrsv_coo_z_i8(const matx_sparse_backen
                                            matx_coo_z_i8_t A,
                                            matx_vec_z_i8_t x);
 
+/* Per-calling-thread Native SpGEMM settings. 0,NULL restores automatic
+ * selection. Otherwise request 1..8 threads, subject to runtime/scratch
+ * limits. Optional cpu_ids[threads] are distinct logical CPU numbers, copied
+ * here. Binding is scoped to worker regions and best effort (Windows/Linux).
+ * NULL leaves placement to the runtime. No global OpenMP settings change. */
+MATX_SPARSE_BLAS_API matx_status_t matx_spgemm_set_threads_i8(int threads, const int* cpu_ids);
+/* Retained vector capacity on the calling thread, not a peak memory limit.
+ * A zero limit disables retention. Release does not change the limit. */
+MATX_SPARSE_BLAS_API void matx_spgemm_set_workspace_limit_i8(size_t bytes);
+MATX_SPARSE_BLAS_API size_t matx_spgemm_workspace_bytes_i8(void);
+MATX_SPARSE_BLAS_API void matx_spgemm_release_workspace_i8(void);
+
 /* Fixed-pattern Native CSR product. The input offsets have rows+1 entries,
  * start at zero and end at nnz. Column indices are zero-based. Analyze once
  * with *out=NULL. The plan owns the structure, not the caller's values.
@@ -596,6 +608,18 @@ MATX_SPARSE_BLAS_API matx_status_t matx_spgemm_numeric_d_i8(matx_spgemm_plan_i8_
 MATX_SPARSE_BLAS_API matx_status_t matx_spgemm_numeric_z_i8(matx_spgemm_plan_i8_t plan,
     matx_int_t na, const matx_complex_d_t* a, matx_int_t nb, const matx_complex_d_t* b,
     matx_int_t nc, matx_complex_d_t* c);
+/* Independent products sharing a plan. Strides are in elements. Zero
+ * input stride broadcasts one matrix. Other strides must cover one matrix;
+ * output storage (including padding) must not overlap either input.
+ * A zero batch validates the plan and counts but does not access buffers. */
+MATX_SPARSE_BLAS_API matx_status_t matx_spgemm_numeric_batch_d_i8(matx_spgemm_plan_i8_t plan,
+    matx_int_t batch, matx_int_t na, const double* a, matx_int_t stride_a,
+    matx_int_t nb, const double* b, matx_int_t stride_b,
+    matx_int_t nc, double* c, matx_int_t stride_c);
+MATX_SPARSE_BLAS_API matx_status_t matx_spgemm_numeric_batch_z_i8(matx_spgemm_plan_i8_t plan,
+    matx_int_t batch, matx_int_t na, const matx_complex_d_t* a, matx_int_t stride_a,
+    matx_int_t nb, const matx_complex_d_t* b, matx_int_t stride_b,
+    matx_int_t nc, matx_complex_d_t* c, matx_int_t stride_c);
 MATX_SPARSE_BLAS_API matx_status_t matx_spgemm_plan_destroy_i8(matx_spgemm_plan_i8_t* plan);
 
 /* Immutable, owned CSR (ROW_MAJOR) or CSC (COL_MAJOR) matrices.

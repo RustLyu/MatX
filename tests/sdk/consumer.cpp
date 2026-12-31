@@ -34,10 +34,14 @@ int main()
         matx_csr_pattern_t pattern{1,1,1,ptr,col}, result{};
         matx_spgemm_plan_t plan{};
         matx_compressed_d_t csr{};
-        double value=3, product=0;
+        double value=3, product=0, batch[2]{};
+        matx_spgemm_release_workspace();
+        if (matx_spgemm_workspace_bytes() || matx_spgemm_set_threads(0,nullptr)) return 43;
         if (matx_spgemm_analyze(&pattern,&pattern,&plan) ||
             matx_spgemm_pattern(plan,&result) || result.nnz!=1 ||
             matx_spgemm_numeric_d(plan,1,&value,1,&value,1,&product) || product!=9 ||
+            matx_spgemm_numeric_batch_d(plan,2,1,&value,0,1,&value,0,1,batch,1) ||
+            batch[0]!=9 || batch[1]!=9 ||
             matx_spgemm_numeric_csr_d(plan,1,&value,1,&value,&csr) ||
             matx_spgemm_plan_destroy(&plan) || plan ||
             matx_compressed_d_destroy(&csr)) return 42;

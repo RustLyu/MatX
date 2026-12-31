@@ -23,6 +23,8 @@ extern "C" {
 #include <utility>
 #include <vector>
 
+thread_local matx_product::Workspace matx_product::workspace;
+
 using Index = matx_int_t;
 using Complex = std::complex<double>;
 
@@ -368,7 +370,11 @@ matx_status_t spgemm(const M* a, const M* b, M** out)
 #endif
     // For CSC traverse B^T A^T to keep the same row accumulator.
     auto status = assemble(out, a->rows, b->cols, csr, [&](M& m) {
-        return csr ? matx_product::multiply(*a,*b,m) : matx_product::multiply(*b,*a,m);
+        M* previous = *out;
+#if MATX_HAVE_GRAPHBLAS || MATX_HAVE_AOCL_SPARSE
+        if (previous && previous->handle.impl) previous = nullptr;
+#endif
+        return csr ? matx_product::multiply(*a,*b,m,previous) : matx_product::multiply(*b,*a,m,previous);
     });
     if (csr && status==MATX_OK) lastCsr=MATX_SPARSE_BACKEND_REFERENCE;
     return status;
@@ -443,6 +449,47 @@ matx_status_t select_entries(const M* a, Index nr, const Index* rows, Index nc, 
         }, 0);
     });
 }
+}
+
+matx_status_t matx_spgemm_set_threads_i8(int threads, const int* cpu_ids)
+{
+    return matx_product::configure(threads, cpu_ids);
+}
+
+void matx_spgemm_set_workspace_limit_i8(size_t bytes)
+{
+    matx_product::workspace.limit = bytes;
+    matx_product::workspace.trim();
+}
+
+size_t matx_spgemm_workspace_bytes_i8(void)
+{
+    return matx_product::workspace.capacity();
+}
+
+void matx_spgemm_release_workspace_i8(void)
+{
+    matx_product::workspace.clear();
+}
+
+matx_status_t matx_spgemm_numeric_batch_d_i8(matx_spgemm_plan_i8_t plan, Index batch,
+    Index na, const double* a, Index sa, Index nb, const double* b, Index sb,
+    Index nc, double* c, Index sc)
+{
+    if (!plan) return MATX_ERR_INVALID_ARG;
+    auto rc = matx_product::batch_numeric(*plan,batch,na,a,sa,nb,b,sb,nc,c,sc);
+    if (rc == MATX_OK) lastCsr = MATX_SPARSE_BACKEND_REFERENCE;
+    return rc;
+}
+
+matx_status_t matx_spgemm_numeric_batch_z_i8(matx_spgemm_plan_i8_t plan, Index batch,
+    Index na, const matx_complex_d_t* a, Index sa, Index nb, const matx_complex_d_t* b, Index sb,
+    Index nc, matx_complex_d_t* c, Index sc)
+{
+    if (!plan) return MATX_ERR_INVALID_ARG;
+    auto rc = matx_product::batch_numeric(*plan,batch,na,a,sa,nb,b,sb,nc,c,sc);
+    if (rc == MATX_OK) lastCsr = MATX_SPARSE_BACKEND_REFERENCE;
+    return rc;
 }
 
 matx_status_t matx_spgemm_analyze_i8(const matx_csr_pattern_t* a, const matx_csr_pattern_t* b,

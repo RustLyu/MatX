@@ -9,6 +9,14 @@
 #include <type_traits>
 #if MATX_CSR_OPENMP
 #include <omp.h>
+#if defined(_WIN32)
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#elif defined(__linux__)
+#include <sched.h>
+#endif
 #endif
 
 struct matx_spgemm_plan_i8 {
@@ -21,6 +29,7 @@ struct matx_spgemm_plan_i8 {
     std::vector<I> wide;
     std::shared_ptr<const char> identity = std::make_shared<char>();
     std::vector<size_t> start;
+    I cuts[9][9]{}; // cuts[team][rank], immutable across concurrent evaluations
 };
 
 namespace matx_product
@@ -29,12 +38,120 @@ using I = matx_int_t;
 using Plan = matx_spgemm_plan_i8;
 using Pattern = matx_csr_pattern_t;
 
+struct Policy {
+    int threads = 0;
+    bool bind = false;
+    int cpus[8]{};
+};
+inline thread_local Policy policy;
+
+inline matx_status_t configure(int threads, const int* cpus)
+{
+    if (threads < 0 || threads > 8 || (cpus && !threads))
+        return MATX_ERR_INVALID_ARG;
+#if !MATX_CSR_OPENMP
+    if (threads > 1 || cpus)
+        return MATX_ERR_NOT_SUPPORTED;
+#endif
+    Policy next{threads, cpus != nullptr};
+    if (cpus) {
+#if MATX_CSR_OPENMP && defined(_WIN32)
+        DWORD_PTR allowed, system;
+        if (!GetProcessAffinityMask(GetCurrentProcess(), &allowed, &system))
+            return MATX_ERR_NOT_SUPPORTED;
+#elif MATX_CSR_OPENMP && defined(__linux__)
+        cpu_set_t allowed;
+        if (sched_getaffinity(0, sizeof(allowed), &allowed))
+            return MATX_ERR_NOT_SUPPORTED;
+#else
+        return MATX_ERR_NOT_SUPPORTED;
+#endif
+        for (int i = 0; i < threads; ++i) {
+            int cpu = cpus[i];
+            if (cpu < 0 || std::find(cpus, cpus + i, cpu) != cpus + i)
+                return MATX_ERR_INVALID_ARG;
+#if MATX_CSR_OPENMP && defined(_WIN32)
+            if (size_t(cpu) >= sizeof(DWORD_PTR) * 8 || !(allowed & (DWORD_PTR(1) << cpu)))
+                return MATX_ERR_INVALID_ARG;
+#elif MATX_CSR_OPENMP && defined(__linux__)
+            if (cpu >= CPU_SETSIZE || !CPU_ISSET(cpu, &allowed))
+                return MATX_ERR_INVALID_ARG;
+#endif
+            next.cpus[i] = cpu;
+        }
+    }
+    policy = next;
+    return MATX_OK;
+}
+
+// Save and restore the actual worker's mask, including the caller's mask.
+// The policy belongs to the initiating thread, not to the OpenMP worker.
+struct ScopedCpu {
+#if MATX_CSR_OPENMP && defined(_WIN32)
+    DWORD_PTR old = 0;
+    explicit ScopedCpu(int cpu)
+    {
+        if (cpu >= 0)
+            old = SetThreadAffinityMask(GetCurrentThread(), DWORD_PTR(1) << cpu);
+    }
+    ~ScopedCpu()
+    {
+        if (old)
+            SetThreadAffinityMask(GetCurrentThread(), old);
+    }
+#elif MATX_CSR_OPENMP && defined(__linux__)
+    cpu_set_t old;
+    bool restore = false;
+    explicit ScopedCpu(int cpu)
+    {
+        if (cpu >= 0 && !sched_getaffinity(0, sizeof(old), &old)) {
+            cpu_set_t one;
+            CPU_ZERO(&one);
+            CPU_SET(cpu, &one);
+            restore = !sched_setaffinity(0, sizeof(one), &one);
+        }
+    }
+    ~ScopedCpu()
+    {
+        if (restore)
+            sched_setaffinity(0, sizeof(old), &old);
+    }
+#else
+    explicit ScopedCpu(int) {}
+#endif
+};
+
+template <class Fn> void partitions(int team, const Fn& fn)
+{
+#if MATX_CSR_OPENMP
+    const Policy settings = policy;
+    if (team > 1) {
+#pragma omp parallel num_threads(team)
+        {
+            int tid = omp_get_thread_num();
+            ScopedCpu affinity(settings.bind ? settings.cpus[tid] : -1);
+            // A dynamic runtime may supply fewer workers than requested.
+            for (int rank = tid; rank < team; rank += omp_get_num_threads())
+                fn(rank);
+        }
+        return;
+    }
+    ScopedCpu affinity(settings.bind && !omp_in_parallel() ? settings.cpus[0] : -1);
+#endif
+    fn(0);
+}
+
 inline int workers(I rows, size_t work, size_t scratch = 0)
 {
 #if MATX_CSR_OPENMP
-    if (rows >= 256 && work >= 48000 && !omp_in_parallel()) {
+    if (work && !omp_in_parallel() && (policy.threads || (rows >= 256 && work >= 48000))) {
         // Bound additional private accumulators even for very wide matrices.
-        int count = std::min(omp_get_max_threads(), int(std::min<size_t>(8, 1 + work / 48000)));
+        int count = policy.threads
+                        ? policy.threads
+                        : std::min(omp_get_max_threads(), int(std::min<size_t>(8, 1 + work / 48000)));
+#if _OPENMP >= 200805
+        count = std::min(count, omp_get_thread_limit());
+#endif
         while (count > 1 && scratch > (128u << 20) / count)
             --count;
         return count;
@@ -62,22 +179,67 @@ template <class Prefix> I boundary(I rows, Prefix prefix, int part, int team)
     return lo;
 }
 
-template <class T> struct Part {
+template <class T> size_t bytes(const std::vector<T>& v)
+{
+    return v.capacity() * sizeof(T);
+}
+
+template <class T> struct alignas(64) Part {
     std::vector<I> columns;
     std::vector<T> values;
+    std::vector<I> mark, touched;
+    std::vector<T> sums;
+    size_t capacity() const
+    {
+        return bytes(columns) + bytes(values) + bytes(mark) + bytes(touched) + bytes(sums);
+    }
     matx_status_t status = MATX_OK;
+};
+
+template <class T> struct Scratch {
+    Part<T> parts[8];
+    size_t capacity() const
+    {
+        size_t total = 0;
+        for (auto& part : parts)
+            total += part.capacity();
+        return total;
+    }
+};
+struct Workspace {
+    std::vector<size_t> prefix;
+    Scratch<double> real;
+    Scratch<std::complex<double>> complex_data;
+    size_t limit = 96u << 20;
+    size_t capacity() const { return bytes(prefix) + real.capacity() + complex_data.capacity(); }
+    void clear()
+    {
+        std::vector<size_t>().swap(prefix);
+        real = {};
+        complex_data = {};
+    }
+    void trim()
+    {
+        if (capacity() > limit)
+            clear();
+    }
+};
+extern thread_local Workspace workspace;
+struct TrimOnExit {
+    ~TrimOnExit() { workspace.trim(); }
 };
 
 // One pass over the product per partition. Never share a row accumulator.
 // Partition cost uses the degrees of the right-hand rows actually visited.
-template <class M> matx_status_t multiply(const M& a, const M& b, M& out)
+template <class M> matx_status_t multiply(const M& a, const M& b, M& out, M* previous)
 {
     using T = typename decltype(out.values)::value_type;
     I rows = out.major(), cols = out.minor();
     if (a.values.empty() || b.values.empty())
         return MATX_OK;
     size_t work = 0;
-    std::vector<size_t> prefix;
+    TrimOnExit trim;
+    auto& prefix = workspace.prefix;
     bool split =
         workers(rows, std::numeric_limits<size_t>::max(), size_t(cols) * (sizeof(T) + sizeof(I))) > 1;
     if (split)
@@ -96,22 +258,36 @@ template <class M> matx_status_t multiply(const M& a, const M& b, M& out)
     if (!work)
         return MATX_OK;
     int team = split ? workers(rows, work, size_t(cols) * (sizeof(T) + sizeof(I))) : 1;
-    std::vector<Part<T>> parts(team);
-    auto bound = [&](int rank) { return boundary(rows, [&](I i) { return prefix[i]; }, rank, team); };
+    auto& scratch = []() -> Scratch<T>& {
+        if constexpr (std::is_same_v<T, double>)
+            return workspace.real;
+        else
+            return workspace.complex_data;
+    }();
+    auto* parts = scratch.parts;
+    // Capture pointers, not TLS references, before entering the team.
+    auto* costs = prefix.data();
+    auto bound = [&](int rank) { return boundary(rows, [&](I i) { return costs[i]; }, rank, team); };
     auto compute = [&](int rank) {
         auto& part = parts[rank];
+        part.status = MATX_OK;
+        part.columns.clear();
+        part.values.clear();
         try {
             I first = bound(rank), end = bound(rank + 1);
             if (first == end)
                 return;
-            size_t count = team == 1 ? work : prefix[end] - prefix[first];
+            size_t count = team == 1 ? work : costs[end] - costs[first];
             if (!count)
                 return;
             const size_t hint = std::min(count, size_t(a.offsets[end] - a.offsets[first]) * 4);
             part.columns.reserve(hint);
             part.values.reserve(hint);
-            std::vector<T> sums(cols);
-            std::vector<I> mark(cols, -1), touched;
+            auto& sums = part.sums;
+            auto& mark = part.mark;
+            auto& touched = part.touched;
+            sums.resize(cols);
+            mark.assign(cols, -1);
             for (I i = first; i < end; ++i) {
                 touched.clear();
                 for (I p = a.offsets[i]; p < a.offsets[i + 1]; ++p) {
@@ -145,32 +321,41 @@ template <class M> matx_status_t multiply(const M& a, const M& b, M& out)
             part.status = MATX_ERR_INVALID_ARG;
         }
     };
-#if MATX_CSR_OPENMP
-    if (team > 1) {
-#pragma omp parallel for schedule(static) num_threads(team)
-        for (int rank = 0; rank < team; ++rank)
-            compute(rank);
-    } else
-#endif
-        compute(0);
-    for (auto& part : parts)
-        if (part.status != MATX_OK)
-            return part.status;
+    partitions(team, compute);
+    for (int k = 0; k < team; ++k)
+        if (parts[k].status != MATX_OK)
+            return parts[k].status;
     for (I i = 0; i < rows; ++i) {
         if (out.offsets[i + 1] > MATX_INT_MAX - out.offsets[i])
             return MATX_ERR_INVALID_ARG;
         out.offsets[i + 1] += out.offsets[i];
     }
+    // Recycle an exclusively replaced, uncached output only after all
+    // fallible computation has succeeded. Never borrow an input's storage.
+    const size_t total = out.offsets.back();
+    // A nonempty traversal can still cancel completely. Keep the new
+    // matrix empty instead of importing the previous handle's values.
+    if (!total)
+        return MATX_OK;
+    if (previous && previous != &a && previous != &b && previous->indices.capacity() >= total &&
+        previous->values.capacity() >= total) {
+        out.indices.swap(previous->indices);
+        out.values.swap(previous->values);
+    }
     if (team == 1) {
         out.indices.swap(parts[0].columns);
         out.values.swap(parts[0].values);
     } else {
-        out.indices.reserve(out.offsets.back());
-        out.values.reserve(out.offsets.back());
-        for (auto& part : parts) {
-            out.indices.insert(out.indices.end(), part.columns.begin(), part.columns.end());
-            out.values.insert(out.values.end(), part.values.begin(), part.values.end());
-        }
+        out.indices.resize(total);
+        out.values.resize(total);
+        partitions(team, [&](int rank) {
+            const auto& part = parts[rank];
+            if (part.columns.empty())
+                return;
+            I base = out.offsets[bound(rank)];
+            std::copy(part.columns.begin(), part.columns.end(), out.indices.data() + base);
+            std::copy(part.values.begin(), part.values.end(), out.values.data() + base);
+        });
     }
     return MATX_OK;
 }
@@ -265,6 +450,11 @@ inline matx_status_t analyze(const Pattern& a, const Pattern& b, Plan** out)
         longest = std::max(longest, count - m.start[i]);
         m.start[i + 1] = count;
     }
+    for (int team = 1; team <= 8; ++team) {
+        m.cuts[team][team] = a.rows;
+        for (int rank = 1; rank < team; ++rank)
+            m.cuts[team][rank] = boundary(a.rows, [&](I i) { return m.start[i]; }, rank, team);
+    }
     const size_t paths = m.start.back();
     if (!paths) {
         *out = plan.release();
@@ -285,9 +475,8 @@ inline matx_status_t analyze(const Pattern& a, const Pattern& b, Plan** out)
         constexpr bool emit = !std::is_void_v<std::remove_pointer_t<decltype(slots)>>;
         auto process = [&](int rank) {
             try {
-                auto prefix = [&](I i) { return m.start[i]; };
-                I first = boundary(a.rows, prefix, rank, team);
-                I end = boundary(a.rows, prefix, rank + 1, team);
+                I first = m.cuts[team][rank];
+                I end = m.cuts[team][rank + 1];
                 if (first == end)
                     return;
                 std::vector<I> lookup(dense ? b.cols : 0, -1), row;
@@ -346,14 +535,7 @@ inline matx_status_t analyze(const Pattern& a, const Pattern& b, Plan** out)
                 status[rank] = MATX_ERR_INVALID_ARG;
             }
         };
-#if MATX_CSR_OPENMP
-        if (team > 1) {
-#pragma omp parallel for schedule(static) num_threads(team)
-            for (int rank = 0; rank < team; ++rank)
-                process(rank);
-        } else
-#endif
-            process(0);
+        partitions(team, process);
         for (auto rc : status)
             if (rc != MATX_OK)
                 return rc;
@@ -381,7 +563,7 @@ inline matx_status_t analyze(const Pattern& a, const Pattern& b, Plan** out)
     return MATX_OK;
 }
 
-template <class T> bool overlaps(const T* a, I na, const T* b, I nb)
+template <class T> bool overlaps(const T* a, size_t na, const T* b, size_t nb)
 {
     if (!na || !nb)
         return false;
@@ -390,9 +572,10 @@ template <class T> bool overlaps(const T* a, I na, const T* b, I nb)
 }
 
 template <class T, class U, class Slot>
-void evaluate(const Plan& m, const T* a, const T* b, U* c, const Slot* slots)
+void evaluate(const Plan& m, const T* left, const T* right, U* output, const Slot* slots, I batch = 1,
+              size_t sa = 0, size_t sb = 0, size_t sc = 0)
 {
-    auto run = [&](I first, I end) {
+    auto run = [&](I first, I end, const T* a, const T* b, U* c) {
         std::fill(c + m.offsets[first], c + m.offsets[end], U{});
         size_t s = m.start[first];
         for (I i = first; i < end; ++i)
@@ -415,16 +598,48 @@ void evaluate(const Plan& m, const T* a, const T* b, U* c, const Slot* slots)
                 }
             }
     };
-#if MATX_CSR_OPENMP
     int team = workers(m.rows, m.start.back());
-    if (team > 1) {
-        auto split = [&](int rank) { return boundary(m.rows, [&](I i) { return m.start[i]; }, rank, team); };
-#pragma omp parallel for schedule(static) num_threads(team)
-        for (int rank = 0; rank < team; ++rank)
-            run(split(rank), split(rank + 1));
-    } else
-#endif
-        run(0, m.rows);
+    // All products are independent. One parallel region, no inter-product
+    // barriers. Each logical partition owns the same rows in every output.
+    partitions(team, [&](int rank) {
+        I first = m.cuts[team][rank], end = m.cuts[team][rank + 1];
+        for (I k = 0; k < batch; ++k)
+            run(first, end, left + k * sa, right + k * sb, output + k * sc);
+    });
+}
+
+template <class T>
+matx_status_t batch_numeric(const Plan& m, I batch, I na, const T* a, I sa, I nb, const T* b, I sb, I nc,
+                            T* c, I sc)
+{
+    if (batch < 0 || na != m.left.back() || nb != m.nb || nc != m.offsets.back() || sa < 0 || sb < 0 ||
+        sc < 0 || (sa && sa < na) || (sb && sb < nb) || (batch > 1 && sc < nc))
+        return MATX_ERR_INVALID_ARG;
+    if (!batch)
+        return MATX_OK;
+    if ((na && !a) || (nb && !b) || (nc && !c))
+        return MATX_ERR_INVALID_ARG;
+    if (!nc)
+        return MATX_OK;
+    auto span = [&](I n, I stride, size_t& length) {
+        constexpr size_t limit = PTRDIFF_MAX / sizeof(T);
+        if (size_t(n) > limit || (stride && size_t(batch - 1) > (limit - size_t(n)) / size_t(stride)))
+            return false;
+        length = size_t(n) + size_t(batch - 1) * size_t(stride);
+        return true;
+    };
+    size_t la, lb, lc;
+    if (!span(na, sa, la) || !span(nb, sb, lb) || !span(nc, sc, lc) || overlaps(a, la, c, lc) ||
+        overlaps(b, lb, c, lc))
+        return MATX_ERR_INVALID_ARG;
+    auto apply = [&](const auto& slots) { evaluate(m, a, b, c, slots.data(), batch, sa, sb, sc); };
+    if (!m.small.empty())
+        apply(m.small);
+    else if (!m.medium.empty())
+        apply(m.medium);
+    else
+        apply(m.wide);
+    return MATX_OK;
 }
 
 template <class T, class U>
