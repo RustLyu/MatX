@@ -136,6 +136,18 @@ typedef enum matx_sparse_operation_t {
 MATX_SPARSE_BLAS_API matx_sparse_backend_kind_t matx_sparse_kernel_provider(
     const matx_sparse_backend_t* backend, matx_sparse_operation_t op);
 
+/* CSR dispatch is thread-local, shared between real and complex calls.
+ * AUTO uses shape heuristics. PROVIDER requests the configured implementation
+ * with native fallback for unsupported layouts. Only SPMV, SPMM and SPGEMM
+ * are accepted. Neither COO nor CSC dispatch is changed. */
+typedef enum matx_csr_policy_t {
+    MATX_CSR_AUTO, MATX_CSR_NATIVE, MATX_CSR_PROVIDER
+} matx_csr_policy_t;
+MATX_SPARSE_BLAS_API matx_status_t matx_csr_set_policy_i8(
+    matx_sparse_operation_t op, matx_csr_policy_t policy);
+/* Last successful CSR product on this thread. Initially REFERENCE. */
+MATX_SPARSE_BLAS_API matx_sparse_backend_kind_t matx_csr_last_provider_i8(void);
+
 /* Solve op(A) X = B in place. B may be row- or column-major. */
 MATX_SPARSE_BLAS_API matx_status_t matx_sptrsm_coo_d_i8(
     const matx_sparse_backend_t* backend, matx_uplo_t uplo, matx_trans_t trans,

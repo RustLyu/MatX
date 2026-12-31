@@ -152,7 +152,44 @@ coefficients. GraphBLAS uses direct kernels for unprepared COO SpMV and SpMM
 up to 3 million entries and 50 million scalar products. GraphBLAS JIT is
 disabled on Windows. Use `matx_sparse_by_type(MATX_SPARSE_BACKEND_REFERENCE)`
 to select native kernels explicitly for operations that take a backend.
-Compressed operations use the build's configured provider.
+Compressed products have a separate CSR policy. CSC still uses the configured
+provider when eligible.
+
+### CSR product selection
+
+Each calling thread can choose a policy separately for SpMV, SpMM and SpGEMM.
+Real and complex calls share that policy. This never loads a second vendor library.
+Use the neutral names below with both i4 and i8.
+
+```c
+matx_csr_set_policy(MATX_SPARSE_OP_SPMV, MATX_CSR_PROVIDER);
+matx_status_t rc = matx_spmv_csr_d(1.0, A, x, 0.0, y);
+if (rc == MATX_OK) {
+    matx_sparse_backend_kind_t used = matx_csr_last_provider();
+    /* Log matx_sparse_backend_name(used) here, before the next CSR product. */
+    (void)used;
+}
+matx_csr_set_policy(MATX_SPARSE_OP_SPMV, MATX_CSR_AUTO);
+```
+
+- `MATX_CSR_NATIVE` always uses the built-in kernel. `MATX_CSR_PROVIDER`
+  requests the configured provider with normal fallback for unsupported inputs.
+  `matx_csr_last_provider()` reports the last successful CSR product on this
+  thread, initially `MATX_SPARSE_BACKEND_REFERENCE`. A failed call leaves it unchanged.
+- `MATX_CSR_AUTO` is the default. For up to 16 entries per row on average
+  and at most 16 dense columns, GraphBLAS builds use native CSR SpMV and
+  SpMM to avoid conversion costs. AOCL-Sparse builds prefer the vendor for
+  serial work and native rows when the heuristic selects multiple threads.
+  For SpGEMM, AUTO selects native accumulation when both operands average
+  at most 16 entries per row and the result has at most 2,000,000 columns.
+  These heuristics target low-degree networks. Benchmark representative
+  inputs before overriding either policy.
+- Native CSR products partition contiguous rows by cumulative row and
+  nonzero counts. Thread teams are capped at eight and respect the OpenMP
+  maximum. Small products and calls inside active OpenMP regions run serially.
+  Configure with `-DMATX_SPARSE_OPENMP=OFF` to disable this path. If C++
+  OpenMP is unavailable the native path stays serial. A static SDK built with
+  this feature needs the OpenMP C++ runtime in the downstream CMake project.
 
 - Call `matx_sparse_optimize_d` or `matx_sparse_optimize_z` to prepare a COO
   matrix for repeated use. Compressed matrices cache their own handles on demand.
@@ -228,6 +265,7 @@ Check status values for unavailable features.
 | `-DMATX_ENABLE_MUMPS` | `ON` | Sequential MUMPS with the selected integer width |
 | `-DMATX_MUMPS_ROOT` | empty | Optional dedicated sequential MUMPS prefix using the same BLAS integer ABI. Otherwise build from source with a Fortran compiler |
 | `-DMATX_SPARSE_BLAS_BACKEND` | `AUTO` | `GRAPHBLAS`, `AOCL_SPARSE` or `NATIVE` |
+| `-DMATX_SPARSE_OPENMP` | `ON` | Use optional OpenMP for native CSR SpMV and SpMM |
 | `-DMATX_ENABLE_GRAPHBLAS` | `ON` | Allow GraphBLAS in automatic selection |
 | `-DMATX_ENABLE_GINKGO` | `OFF` | Ginkgo iterative sparse solver backend |
 | `-DMATX_ENABLE_PETSC` | `OFF` | PETSc KSP iterative sparse solver backend |

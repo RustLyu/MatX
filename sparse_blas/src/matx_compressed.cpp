@@ -4,6 +4,9 @@
 #include "matx_sparse_internal.h"
 #include <cstring>
 #include <mutex>
+#if MATX_CSR_OPENMP
+#include <omp.h>
+#endif
 #include <type_traits>
 #if MATX_HAVE_GRAPHBLAS
 extern "C" {
@@ -140,6 +143,87 @@ matx_status_t compress(COO a, matx_layout_t format, double tol, M** out)
     });
 }
 
+thread_local matx_csr_policy_t csrPolicy[MATX_SPARSE_OP_SPGEMM+1]{};
+thread_local matx_sparse_backend_kind_t lastCsr = MATX_SPARSE_BACKEND_REFERENCE;
+
+template<class M>
+int csr_threads(const M* a, Index rhs)
+{
+#if MATX_CSR_OPENMP
+    if (a->rows >= 1024 && !omp_in_parallel()) {
+        const size_t work = a->values.size() + size_t(a->rows);
+        // Bound team size on small products and on high core-count machines.
+        const size_t grain = 48000 / std::min<Index>(std::max<Index>(rhs,1),16);
+        return std::min(omp_get_max_threads(), int(std::min<size_t>(8, 1 + work / grain)));
+    }
+#endif
+    return 1;
+}
+
+template<class M, class Fn>
+void csr_rows(const M* a, Index rhs, Fn fn)
+{
+#if MATX_CSR_OPENMP
+    int threads = csr_threads(a,rhs);
+    if (threads > 1) {
+        // Prefix work = one unit per row plus one per entry. Keep rows intact
+        // so each output has a single writer and a deterministic reduction.
+        const size_t work = a->values.size()+size_t(a->rows);
+        auto split = [&](int rank, int team) {
+            const size_t goal = work / team * rank + (work % team) * rank / team;
+            Index lo=0, hi=a->rows;
+            while (lo < hi) {
+                Index mid=lo+(hi-lo)/2;
+                if (size_t(mid)+a->offsets[mid] < goal) lo=mid+1;
+                else hi=mid;
+            }
+            return lo;
+        };
+#pragma omp parallel num_threads(threads)
+        {
+            int rank = omp_get_thread_num(), team = omp_get_num_threads();
+            Index end = split(rank+1,team);
+            for (Index i=split(rank,team); i<end; ++i) fn(i);
+        }
+        return;
+    }
+#endif
+    for (Index i=0; i<a->rows; ++i) fn(i);
+}
+
+#if MATX_HAVE_GRAPHBLAS || MATX_HAVE_AOCL_SPARSE
+template<class M>
+bool use_provider(const M* a, matx_sparse_operation_t op, Index rhs=1, const M* b=nullptr)
+{
+    if (!a->csr) return true;
+    auto policy=csrPolicy[op];
+    if (policy!=MATX_CSR_AUTO) return policy==MATX_CSR_PROVIDER;
+    // Low-degree networks benefit from a row accumulator. Avoid large
+    // dense scratch arrays on very wide rectangular products.
+    auto low_degree=[](const M* m){return m->values.size() <= 16ULL*m->rows;};
+    if (op==MATX_SPARSE_OP_SPGEMM)
+        return b->cols>2000000 || !low_degree(a) || !low_degree(b);
+    if (!low_degree(a) || rhs>16) return true;
+#if MATX_HAVE_GRAPHBLAS
+    return false;
+#else
+    return csr_threads(a,rhs)==1;
+#endif
+}
+
+matx_status_t vendor_status(bool csr, matx_status_t status)
+{
+    if (csr && status==MATX_OK) {
+#if MATX_HAVE_GRAPHBLAS
+        lastCsr=MATX_SPARSE_BACKEND_GRAPHBLAS;
+#else
+        lastCsr=MATX_SPARSE_BACKEND_AOCL_SPARSE;
+#endif
+    }
+    return status;
+}
+#endif
+
 template<class D> auto& at(D m, Index r, Index c);
 #include "matx_sparse_products.hpp"
 
@@ -149,9 +233,10 @@ matx_status_t spmv(const M* a, T alpha, V x, T beta, V y)
     if (!a || !x || !y || !x->data || !y->data || x->n != a->cols || y->n != a->rows ||
         x->stride <= 0 || y->stride <= 0) return MATX_ERR_INVALID_ARG;
 #if MATX_HAVE_AOCL_SPARSE || MATX_HAVE_GRAPHBLAS
-    if (!a->values.empty() && x->data!=y->data && x->stride==1 && y->stride==1) {
+    if (!a->values.empty() && x->data!=y->data && x->stride==1 && y->stride==1 &&
+        use_provider(a,MATX_SPARSE_OP_SPMV)) {
         auto status = provider_multiply<true>(a,alpha,x,beta,y);
-        if (status != MATX_ERR_NOT_SUPPORTED) return status;
+        if (status != MATX_ERR_NOT_SUPPORTED) return vendor_status(a->csr,status);
     }
 #endif
     std::vector<T> backup;
@@ -163,13 +248,14 @@ matx_status_t spmv(const M* a, T alpha, V x, T beta, V y)
     }
     auto get = [&](Index j) { return backup.empty() ? load(x->data[j*x->stride]) : backup[j]; };
     if (a->csr) {
-        for (Index i = 0; i < a->rows; ++i) {
+        csr_rows(a,1,[&](Index i) {
             T sum{};
             for (Index p = a->offsets[i]; p < a->offsets[i+1]; ++p)
                 sum += a->values[p] * get(a->indices[p]);
             auto& v = y->data[i*y->stride];
             v = store(alpha*sum + (beta == T{} ? T{} : beta*load(v)));
-        }
+        });
+        lastCsr=MATX_SPARSE_BACKEND_REFERENCE;
     } else {
         for (Index i = 0; i < a->rows; ++i) {
             auto& v = y->data[i*y->stride];
@@ -199,11 +285,34 @@ matx_status_t spmm(const M* a, T alpha, D b, T beta, D c)
         b->nrows != a->cols || c->nrows != a->rows || b->ncols != c->ncols)
         return MATX_ERR_INVALID_ARG;
 #if MATX_HAVE_AOCL_SPARSE || MATX_HAVE_GRAPHBLAS
-    if (!a->values.empty() && b->layout==c->layout) {
+    if (!a->values.empty() && b->layout==c->layout &&
+        use_provider(a,MATX_SPARSE_OP_SPMM,b->ncols)) {
         auto status = provider_multiply<false>(a,alpha,b,beta,c);
-        if (status != MATX_ERR_NOT_SUPPORTED) return status;
+        if (status != MATX_ERR_NOT_SUPPORTED) return vendor_status(a->csr,status);
     }
 #endif
+    if (a->csr) {
+        // Accumulate small RHS tiles in registers, then write C once.
+        csr_rows(a,c->ncols,[&](Index r) {
+            for (Index j=0; j<c->ncols;) {
+                Index width=std::min<Index>(8,c->ncols-j);
+                T sum[8]{};
+                for (Index p=a->offsets[r]; p<a->offsets[r+1]; ++p) {
+                    Index k=a->indices[p];
+                    T factor=alpha*a->values[p];
+                    for (Index t=0;t<width;++t)
+                        sum[t]+=factor*load(at(b,k,j+t));
+                }
+                for (Index t=0;t<width;++t) {
+                    auto& v=at(c,r,j+t);
+                    v=store(sum[t]+(beta==T{} ? T{} : beta*load(v)));
+                }
+                j+=width;
+            }
+        });
+        lastCsr=MATX_SPARSE_BACKEND_REFERENCE;
+        return MATX_OK;
+    }
     for (Index r = 0; r < c->nrows; ++r)
         for (Index j = 0; j < c->ncols; ++j) {
             auto& v = at(c,r,j);
@@ -223,14 +332,15 @@ template<class M>
 matx_status_t spgemm(const M* a, const M* b, M** out)
 {
     if (!a || !b || a->cols != b->rows || a->csr != b->csr) return MATX_ERR_INVALID_ARG;
+    const bool csr=a->csr; // out can replace an input handle
 #if MATX_HAVE_AOCL_SPARSE || MATX_HAVE_GRAPHBLAS
-    if (!a->values.empty() && !b->values.empty()) {
+    if (!a->values.empty() && !b->values.empty() && use_provider(a,MATX_SPARSE_OP_SPGEMM,1,b)) {
         auto status = provider_result(a,b,out,MATX_SPARSE_OP_SPGEMM,a->rows,b->cols);
-        if (status != MATX_ERR_NOT_SUPPORTED) return status;
+        if (status != MATX_ERR_NOT_SUPPORTED) return vendor_status(csr,status);
     }
 #endif
     // For CSC traverse B^T A^T to keep the same row accumulator.
-    return assemble(out, a->rows, b->cols, a->csr, [&](M& m) {
+    auto status = assemble(out, a->rows, b->cols, csr, [&](M& m) {
         auto l = a->csr ? a : b;
         auto r = a->csr ? b : a;
         using T = typename decltype(m.values)::value_type;
@@ -261,6 +371,8 @@ matx_status_t spgemm(const M* a, const M* b, M** out)
         }
         return MATX_OK;
     });
+    if (csr && status==MATX_OK) lastCsr=MATX_SPARSE_BACKEND_REFERENCE;
+    return status;
 }
 
 template<class M>
@@ -332,6 +444,20 @@ matx_status_t select_entries(const M* a, Index nr, const Index* rows, Index nc, 
         }, 0);
     });
 }
+}
+
+matx_status_t matx_csr_set_policy_i8(matx_sparse_operation_t op, matx_csr_policy_t policy)
+{
+    if ((op!=MATX_SPARSE_OP_SPMV && op!=MATX_SPARSE_OP_SPMM && op!=MATX_SPARSE_OP_SPGEMM) ||
+        (policy!=MATX_CSR_AUTO && policy!=MATX_CSR_NATIVE && policy!=MATX_CSR_PROVIDER))
+        return MATX_ERR_INVALID_ARG;
+    csrPolicy[op]=policy;
+    return MATX_OK;
+}
+
+matx_sparse_backend_kind_t matx_csr_last_provider_i8(void)
+{
+    return lastCsr;
 }
 
 matx_status_t matx_compress_d_i8(matx_coo_d_i8_t A, matx_layout_t format,

@@ -19,6 +19,17 @@ target_link_libraries(${PROJECT_NAME}
     MatX::tools
 )
 
+option(MATX_SPARSE_OPENMP "Parallelize large native CSR products when OpenMP is available" ON)
+set(MATX_CSR_HAS_OPENMP OFF PARENT_SCOPE)
+if(MATX_SPARSE_OPENMP)
+    find_package(OpenMP QUIET COMPONENTS CXX)
+    if(OpenMP_CXX_FOUND)
+        target_link_libraries(matx_sparse_blas PRIVATE OpenMP::OpenMP_CXX)
+        target_compile_definitions(matx_sparse_blas PRIVATE MATX_CSR_OPENMP=1)
+        set(MATX_CSR_HAS_OPENMP ON PARENT_SCOPE)
+    endif()
+endif()
+
 target_include_directories(${PROJECT_NAME}
   PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>

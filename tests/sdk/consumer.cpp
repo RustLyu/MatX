@@ -27,6 +27,8 @@ int main()
     auto blas = matx_blas_default();
     auto vec = matx_vec_default();
     auto sp = matx_sparse_default();
+    if (matx_csr_set_policy(MATX_SPARSE_OP_SPMV, MATX_CSR_AUTO) ||
+        matx_csr_last_provider() != MATX_SPARSE_BACKEND_REFERENCE) return 41;
     std::puts(matx_backend_get_name());
     const char* sparse_name = matx_sparse_backend_name(sp.kind);
     std::printf("Sparse BLAS %s\n", sparse_name);

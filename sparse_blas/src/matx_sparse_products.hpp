@@ -324,43 +324,94 @@ matx_status_t scatter_dense(const Entries<T>& data, Index rows, Index n, T beta,
     return MATX_OK;
 }
 
+struct GraphVector {
+    GrB_Vector v = nullptr;
+    ~GraphVector() { GrB_Vector_free(&v); }
+};
+
+// Dense destinations need no coordinate tuples. Unpack full results directly
+// and use a bitmap to distinguish absent entries from stored zeros otherwise.
 template <bool Vector, class T, class D>
 matx_status_t graph_dense(VendorHandle h, Index rows, Index cols, T alpha, D x, T beta, D y)
 {
-    // GraphBLAS imports a private dense copy. User buffers remain MatX-owned.
-    Index n = 1;
-    if constexpr (!Vector)
-        n = x->ncols;
-    if (n <= 0 || cols > MATX_INT_MAX / n)
-        return MATX_ERR_INVALID_ARG;
-    const size_t count = size_t(cols) * n;
-    if (count > SIZE_MAX / sizeof(T))
-        return MATX_ERR_INVALID_ARG;
-    void* buf = std::malloc(count * sizeof(T));
-    if (!buf)
-        return MATX_ERR_OUT_OF_MEMORY;
-    auto copy = [&](Index i, Index j) {
-        if constexpr (Vector)
-            return load(x->data[i * x->stride]);
-        else
-            return load(at(x, i, j));
-    };
-    for (Index i = 0; i < cols; ++i)
-        for (Index j = 0; j < n; ++j) {
-            T v = copy(i, j);
-            std::memcpy(static_cast<char*>(buf) + (size_t(i) * n + j) * sizeof(T), &v, sizeof(T));
-        }
-    GraphMatrix rhs;
-    if (GxB_Matrix_import_FullR(&rhs.m, graph_type<T>(), cols, n, &buf, count * sizeof(T), false, nullptr) !=
-        GrB_SUCCESS) {
-        std::free(buf);
-        return MATX_ERR_INTERNAL;
+    Index n=1;
+    bool column=false;
+    if constexpr (!Vector) {
+        n=x->ncols;
+        column=x->layout==MATX_COL_MAJOR;
     }
-    Entries<T> data;
-    auto rc = compute(MATX_SPARSE_OP_SPGEMM, h, rhs.m, rows, n, alpha, T{}, data);
-    if (rc != MATX_OK)
-        return rc;
-    return scatter_dense<Vector>(data, rows, n, beta, y);
+    if(n<=0 || cols>MATX_INT_MAX/n || rows>MATX_INT_MAX/n ||
+       size_t(std::max(cols,rows))>SIZE_MAX/sizeof(T)/size_t(n))
+        return MATX_ERR_INVALID_ARG;
+    const size_t bytes=size_t(cols)*n*sizeof(T);
+    // SuiteSparse takes ownership of the imported array. Never pass a caller buffer.
+    void* buf=std::malloc(bytes);
+    if(!buf) return MATX_ERR_OUT_OF_MEMORY;
+    auto* input=static_cast<T*>(buf);
+    if constexpr(Vector) {
+        for(Index i=0;i<cols;++i) input[i]=load(x->data[i*x->stride]);
+    } else if(column){
+        for(Index j=0;j<n;++j)
+            for(Index i=0;i<cols;++i) input[j*cols+i]=load(at(x,i,j));
+    } else {
+        for(Index i=0;i<cols;++i)
+            for(Index j=0;j<n;++j) input[i*n+j]=load(at(x,i,j));
+    }
+    GrB_Info rc;
+    uint64_t count=0, valueBytes=0, bitmapBytes=0;
+    bool iso=false;
+    void* values=nullptr;
+    int8_t* bitmap=nullptr;
+    if constexpr(Vector){
+        GraphVector rhs,result;
+        rc=GxB_Vector_import_Full(&rhs.v,graph_type<T>(),cols,&buf,bytes,false,nullptr);
+        if(rc==GrB_SUCCESS) rc=GrB_Vector_new(&result.v,graph_type<T>(),rows);
+        if(rc==GrB_SUCCESS) rc=GrB_mxv(result.v,nullptr,nullptr,ring<T>(),h,rhs.v,nullptr);
+        if(rc==GrB_SUCCESS) rc=GrB_Vector_nvals(&count,result.v);
+        if(rc==GrB_SUCCESS){
+            if(count==uint64_t(rows))
+                rc=GxB_Vector_unpack_Full(result.v,&values,&valueBytes,&iso,nullptr);
+            else rc=GxB_Vector_unpack_Bitmap(result.v,&bitmap,&values,&bitmapBytes,&valueBytes,&iso,&count,nullptr);
+        }
+    } else {
+        GraphMatrix rhs,result;
+        auto importDense=column?GxB_Matrix_import_FullC:GxB_Matrix_import_FullR;
+        rc=importDense(&rhs.m,graph_type<T>(),cols,n,&buf,bytes,false,nullptr);
+        if(rc==GrB_SUCCESS) rc=GrB_Matrix_new(&result.m,graph_type<T>(),rows,n);
+        if(rc==GrB_SUCCESS) rc=GrB_mxm(result.m,nullptr,nullptr,ring<T>(),h,rhs.m,nullptr);
+        if(rc==GrB_SUCCESS) rc=GrB_Matrix_nvals(&count,result.m);
+        if(rc==GrB_SUCCESS){
+            if(count==uint64_t(rows)*n){
+                auto unpack=column?GxB_Matrix_unpack_FullC:GxB_Matrix_unpack_FullR;
+                rc=unpack(result.m,&values,&valueBytes,&iso,nullptr);
+            } else {
+                auto unpack=column?GxB_Matrix_unpack_BitmapC:GxB_Matrix_unpack_BitmapR;
+                rc=unpack(result.m,&bitmap,&values,&bitmapBytes,&valueBytes,&iso,&count,nullptr);
+            }
+        }
+    }
+    // GrB_init uses the default allocator. Successful imports clear buf.
+    std::free(buf);
+    std::unique_ptr<void,decltype(&std::free)> owner(values,&std::free), mask(bitmap,&std::free);
+    if(rc!=GrB_SUCCESS) return rc==GrB_OUT_OF_MEMORY?MATX_ERR_OUT_OF_MEMORY:MATX_ERR_INTERNAL;
+    auto write=[&](Index k,auto& dest){
+        T v{};
+        if(!bitmap || bitmap[k]){
+            std::memcpy(&v,static_cast<const char*>(values)+(iso?0:size_t(k)*sizeof(T)),sizeof(T));
+            v*=alpha;
+        }
+        dest=store(v+(beta==T{}?T{}:beta*load(dest)));
+    };
+    if constexpr(Vector){
+        for(Index i=0;i<rows;++i) write(i,y->data[i*y->stride]);
+    } else if(column){
+        for(Index j=0;j<n;++j)
+            for(Index i=0;i<rows;++i) write(j*rows+i,at(y,i,j));
+    } else {
+        for(Index i=0;i<rows;++i)
+            for(Index j=0;j<n;++j) write(i*n+j,at(y,i,j));
+    }
+    return MATX_OK;
 }
 
 template <class A> matx_status_t graph_handle(A a, VendorHandle& h)

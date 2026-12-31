@@ -9,6 +9,8 @@
 #include <complex>
 #include <cstring>
 #include <initializer_list>
+#include <vector>
+#include <thread>
 
 TEST(provider, capabilities)
 {
@@ -344,4 +346,94 @@ TEST(provider, integer_abi)
     EXPECT_EQ(matx_dense_d_create(&a,&A,MATX_COL_MAJOR,MATX_INT_MAX,2,nullptr),MATX_ERR_INVALID_ARG);
     EXPECT_EQ(matx_vec_d_wrap(&a,&x,3,MATX_INT_MAX,&value),MATX_ERR_INVALID_ARG);
     EXPECT_TRUE(!A && !x);
+}
+
+
+TEST(provider, csr_dispatch_and_empty_rows)
+{
+    using I = matx_int_t;
+    auto a = matx_alloc_default();
+    auto provider = matx_sparse_default().kind;
+    I r[]{0,2}, c[]{0,1};
+    double v[]{2,2}, input[]{1,1,1}, out[3]{};
+    matx_coo_d_t h{};
+    matx_compressed_d_t m{}, p{};
+    matx_vec_d_t x{}, y{};
+    ASSERT_EQ(matx_coo_sparse_d_create(&a,&h,3,3,2,r,c,v),MATX_OK);
+    ASSERT_EQ(matx_compress_d(h,MATX_ROW_MAJOR,0,&m),MATX_OK);
+    ASSERT_EQ(matx_vec_d_wrap(&a,&x,3,1,input),MATX_OK);
+    ASSERT_EQ(matx_vec_d_wrap(&a,&y,3,1,out),MATX_OK);
+    EXPECT_EQ(matx_csr_set_policy(MATX_SPARSE_OP_SPADD,MATX_CSR_AUTO),MATX_ERR_INVALID_ARG);
+    ASSERT_EQ(matx_csr_set_policy(MATX_SPARSE_OP_SPMV,MATX_CSR_PROVIDER),MATX_OK);
+    std::thread worker([]{matx_csr_set_policy(MATX_SPARSE_OP_SPMV,MATX_CSR_NATIVE);});
+    worker.join();
+    ASSERT_EQ(matx_spmv_csr_d(1,m,x,0,y),MATX_OK);
+    EXPECT_EQ(matx_csr_last_provider(),provider);
+    EXPECT_EQ(out[0],2.);
+    EXPECT_EQ(out[1],0.);
+    EXPECT_EQ(out[2],2.);
+    ASSERT_EQ(matx_spgemm_csr_d(m,m,&p),MATX_OK);
+    EXPECT_EQ(matx_csr_last_provider(),MATX_SPARSE_BACKEND_REFERENCE);
+    ASSERT_EQ(matx_csr_set_policy(MATX_SPARSE_OP_SPGEMM,MATX_CSR_PROVIDER),MATX_OK);
+    ASSERT_EQ(matx_spgemm_csr_d(m,m,&p),MATX_OK);
+    EXPECT_EQ(matx_csr_last_provider(),provider);
+    ASSERT_EQ(matx_spmv_csr_d(1,p,x,0,y),MATX_OK);
+    EXPECT_EQ(out[0],4.);
+    EXPECT_EQ(out[2],0.);
+    for(auto policy:{MATX_CSR_PROVIDER,MATX_CSR_NATIVE}){
+        ASSERT_EQ(matx_csr_set_policy(MATX_SPARSE_OP_SPMM,policy),MATX_OK);
+        for(auto layout:{MATX_COL_MAJOR,MATX_ROW_MAJOR}){
+            double b[12],d[12];
+            for(int k=0;k<12;k++){b[k]=k+1;d[k]=5;}
+            matx_dense_d_t B{},D{};
+            ASSERT_EQ(matx_dense_d_wrap(&a,&B,3,2,4,layout,b),MATX_OK);
+            ASSERT_EQ(matx_dense_d_wrap(&a,&D,3,2,4,layout,d),MATX_OK);
+            ASSERT_EQ(matx_spmm_csr_d(2,m,B,-1,D),MATX_OK);
+            EXPECT_EQ(matx_csr_last_provider(),policy==MATX_CSR_NATIVE?MATX_SPARSE_BACKEND_REFERENCE:provider);
+            auto idx=[&](int i,int j){return layout==MATX_COL_MAJOR?i+4*j:i*4+j;};
+            for(int j=0;j<2;j++){
+                EXPECT_EQ(d[idx(0,j)],4*b[idx(0,j)]-5);
+                EXPECT_EQ(d[idx(1,j)],-5.);
+                EXPECT_EQ(d[idx(2,j)],4*b[idx(1,j)]-5);
+            }
+            EXPECT_EQ(d[3],5.);
+            matx_dense_d_destroy(&a,B);matx_dense_d_destroy(&a,D);
+        }
+    }
+    for(auto op:{MATX_SPARSE_OP_SPMV,MATX_SPARSE_OP_SPMM,MATX_SPARSE_OP_SPGEMM})
+        matx_csr_set_policy(op,MATX_CSR_AUTO);
+    matx_compressed_d_destroy(&m);matx_compressed_d_destroy(&p);
+    matx_vec_d_destroy(&a,x);matx_vec_d_destroy(&a,y);
+    matx_coo_sparse_d_destroy(&a,h);
+}
+
+TEST(provider, parallel_complex_csr_with_tail)
+{
+    using I=matx_int_t;
+    using Z=matx_complex_d_t;
+    constexpr I n=32768, k=9;
+    auto a=matx_alloc_default();
+    std::vector<I> idx(n);
+    std::vector<Z> values(n,{0,1}), data(n*k), result(n*k,{1,2});
+    for(I i=0;i<n;++i) idx[i]=i;
+    for(I i=0;i<n*k;++i) data[i]={double(i),-2};
+    matx_coo_z_t h{};
+    matx_compressed_z_t m{};
+    matx_dense_z_t b{},c{};
+    matx_vec_z_t x{};
+    ASSERT_EQ(matx_coo_sparse_z_create(&a,&h,n,n,n,idx.data(),idx.data(),values.data()),MATX_OK);
+    ASSERT_EQ(matx_compress_z(h,MATX_ROW_MAJOR,0,&m),MATX_OK);
+    ASSERT_EQ(matx_dense_z_wrap(&a,&b,n,k,k,MATX_ROW_MAJOR,data.data()),MATX_OK);
+    ASSERT_EQ(matx_dense_z_wrap(&a,&c,n,k,n,MATX_COL_MAJOR,result.data()),MATX_OK);
+    ASSERT_EQ(matx_spmm_csr_z({1,0},m,b,{1,0},c),MATX_OK);
+    bool valid=true;
+    for(I i=0;i<n;i++) for(I j=0;j<k;j++)
+        valid &= result[i+n*j].real==3 && result[i+n*j].imag==i*k+j+2;
+    EXPECT_TRUE(valid);
+    ASSERT_EQ(matx_vec_z_wrap(&a,&x,n,1,data.data()),MATX_OK);
+    ASSERT_EQ(matx_spmv_csr_z({1,0},m,x,{0,0},x),MATX_OK);
+    for(I i=0;i<n;i++) valid &= data[i].real==2 && data[i].imag==i;
+    EXPECT_TRUE(valid);
+    matx_vec_z_destroy(&a,x);matx_dense_z_destroy(&a,b);matx_dense_z_destroy(&a,c);
+    matx_compressed_z_destroy(&m);matx_coo_sparse_z_destroy(&a,h);
 }
