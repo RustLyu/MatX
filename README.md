@@ -35,6 +35,7 @@ flowchart TD
     core --> tools
     vec_blas & dense_blas --> BLAS[MatX::BLAS]
     dense_solve & dense_blas --> LAPACK[MatX::LAPACK]
+    sparse_solve --> dense_solve
     LAPACK --> BLAS
     BLAS --> provider{One provider and integer ABI per build}
     provider -.-> OpenBLAS
@@ -317,6 +318,101 @@ SpGEMM routines, selection, Hadamard and Kronecker products. Release with
 `matx_compressed_{d,z}_destroy`.
 
 `matx_spmv_*`, `matx_spmm_*`, `matx_dsp2md_*`, `matx_zsp2md_*`, sparse-sparse to dense, transpose/conjugate, sparse matrix norms, sparse addition, row/column NNZ counts (`spnnz_rows`, `spnnz_cols`), row/column sums (`sprowsums`, `spcolsums`), diagonal extraction (`spdiag`), row/column scaling (`scale_rows`, `scale_cols`), COO helpers (`matx_coo_*_get_row`, `matx_coo_*_get_col`, `matx_coo_*_to_dense`)
+
+### Simulation math interfaces
+
+The following C headers use the selected integer ABI. Use the width-neutral
+names below. Link the corresponding installed MatX targets.
+
+| Header | Target | Operations |
+| --- | --- | --- |
+| `matx/matx_phasor.h` | `MatX::matx_vec_blas` | Polar and Cartesian conversion, phase, squared magnitude, conjugated products, wrapping, gathering and scattering |
+| `matx/matx_sparse_edit.h` | `MatX::matx_sparse_blas` | Fixed-pattern updates, COO blocks, permutations, transpose-aware products and real block conversion |
+| `matx/matx_operator.h` | `MatX::matx_sparse_solve` | Callback and COO operators, composition, sums, scaling, Schur complements and block solves |
+| `matx/matx_eigs.h` | `MatX::matx_sparse_solve` | Partial standard and generalized eigenpairs with real or complex inputs |
+
+#### Vectors and sparse assembly
+
+Angles are in radians. Wrapping uses `[-pi, pi)`. For a phasor vector use
+`matx_vec_polar_d(magnitude, angle, voltage)` and
+`matx_vec_mul_conj_z(voltage, current, power)`. Real block conversion stacks
+real parts above imaginary parts. The corresponding matrix is
+`[[Re(A), -Im(A)], [Im(A), Re(A)]]`.
+
+Indices start at zero. Gather reads one index per destination, scatter reads
+one per source. Repeated writes use the final value and scatter-add sums all
+contributions. Vector operations honor strides and snapshot inputs for aliasing.
+For permutation, `out(i,j) = in(rows[i],cols[j])`. A null permutation preserves
+that axis. Block placement uses row and column offsets. Overlapping blocks in
+`matx_sparse_bmat_d` are summed. Supply a COO output with sufficient capacity.
+Use `matx_spmv_ex_d`, `matx_spmm_ex_d` and `matx_spgemm_ex_d` or their complex
+variants with `MATX_NO_TRANS`, `MATX_TRANS` or `MATX_CONJ_TRANS`. Standard
+products can dispatch to the sparse backend. Transposed products and sparse
+products with a nonzero output coefficient use portable kernels.
+
+For repeated simulation steps, coalesce duplicate coordinates before creating
+a lookup table. Preserve explicit zeros if those entries can change later.
+
+```c
+/* A is an existing real COO matrix. The caller owns the slots array. */
+matx_sparse_pattern_t pattern = NULL;
+matx_status_t rc = matx_sparse_sum_duplicates_d(A);
+if (rc == MATX_OK) rc = matx_sparse_pattern_create_d(A, &pattern);
+if (rc == MATX_OK) rc = matx_sparse_find_positions(pattern, count, rows, cols, slots);
+matx_sparse_pattern_destroy(&pattern);
+/* Repeat this line with new values while the COO order is unchanged. */
+if (rc == MATX_OK) rc = matx_sparse_update_indexed_d(A, count, slots, values);
+```
+
+Recompute slots after sorting, removing entries or any structural edit.
+Updates invalidate optimized handles. Refresh compressed snapshots separately
+and refactor any affected LU factors before solving again.
+
+#### Operators and Schur complements
+
+Initialize handles to NULL. Operators borrow matrix storage, callback contexts,
+solvers and factors. Keep these alive with fixed dimensions until the last
+dependent operator is destroyed. Composed operators copy the expression, so
+intermediate operator handles may be released. Raw arrays use column-major order.
+
+Given blocks A, B, C, D and an existing LU factor of D,
+`matx_sparse_schur_operator_d(A, B, C, &solver, &factor_D, &op)` represents
+`S = A - B inv(D) C`. Use `matx_operator_apply_d(op, MATX_NO_TRANS, x, y)`
+for a single action or `matx_operator_materialize_d(op, buffer)` for all columns.
+`matx_sparse_block_solve_d` takes both the D and S factors and returns both
+blocks of the solution. Release the handle with `matx_operator_destroy_d(&op)`.
+
+#### Partial eigenpairs
+
+`matx_eigs_d` and `matx_eigs_z` solve `A v = lambda B v`. Pass NULL for B
+in a standard problem. A restarted Krylov projection uses two-pass
+orthogonalization and a dense eigensolve on the projected matrix. Storage
+grows with the subspace size m as O(n m + m^2), plus any LU storage.
+Choose k < m <= n, or k = m = n for a full projection on small problems.
+LM/SM, LR/SR and LI/SI order by magnitude, real part and imaginary part.
+TARGET orders by distance to the complex shift.
+
+```c
+/* n >= 24, A and B are n-by-n real COO matrices. */
+matx_eigs_options_t options = {2, 24, 50, 1e-9, MATX_EIG_TARGET, {-0.1, 6.28}, false};
+matx_eigs_result_t info = {0};
+matx_complex_d_t lambda[2];
+double residual[2];
+matx_status_t rc = matx_eigs_d(&solver, A, B, &options, lambda, NULL, residual, &info);
+```
+
+Generalized problems require a solver with complex LU and multi-RHS support.
+The default transform factors B. For singular B use TARGET with a nonsingular
+`A - shift B`. The solver factors this matrix once and searches for finite modes.
+Use `left = true` to solve the adjoint problem and report the original eigenvalues.
+An optional eigenvector buffer holds n*k complex entries. Residuals measure
+the original equation, scaled by the sum of the two action norms with a
+matrix scale floor on the first term to accommodate zero modes. Only the
+first `info.converged` entries are valid. Exhausting restarts returns
+`MATX_ERR_INTERNAL`. A small residual checks each returned pair and does
+not certify that all modes in a region have been found.
+`matx_operator_eigs_d` and `matx_operator_eigs_z` accept standard operators.
+They reject TARGET because a general callback provides no shifted solve.
 
 ### Dense solve
 Factor + solve and one-shot solve for real and complex doubles. Eigenvalue solvers (`matx_syev_*`, `matx_geev_*`), QR factorization (`matx_qr_*`), determinant (`matx_det_dense_*`), condition number (`matx_cond_dense_*`).

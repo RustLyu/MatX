@@ -1,6 +1,7 @@
 project (matx_vec_blas C)
 
 add_library(${PROJECT_NAME}
+  src/matx_phasor.cpp
   src/matx_vec_math.cpp
   src/matx_vec_blas_backend.c
   src/matx_vec_blas_ref.c

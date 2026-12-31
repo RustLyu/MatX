@@ -4,6 +4,8 @@ enable_language(CXX)
 
 add_library(${PROJECT_NAME}
   src/matx_solve_backend.c
+  src/matx_eigs.cpp
+  src/matx_operator.cpp
   src/matx_sparse_accuracy.cpp
   src/matx_agmg_stub.c
   src/matx_suitesparse_stub.c
@@ -31,7 +33,7 @@ target_link_libraries(${PROJECT_NAME}
 )
 
 # All direct solvers use the selected BLAS integer ABI.
-target_link_libraries(${PROJECT_NAME} PRIVATE MatX::LAPACK)
+target_link_libraries(${PROJECT_NAME} PRIVATE MatX::LAPACK MatX::dense_solve)
 
 target_include_directories(${PROJECT_NAME}
   PUBLIC

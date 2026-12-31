@@ -18,6 +18,10 @@ Dependencies are resolved through CMake `FetchContent` or CMake package discover
 
 Use existing C style in nearby files: tabs are common in C sources, two-space indentation appears in C++ tests and CMake. Public APIs use the `matx_` prefix and type suffixes such as `_f64` and `_c64`. Public headers belong under `*/include/matx/`; internal definitions should stay in internal headers or `src/`. Keep exported handle types opaque and preserve the vtable backend-dispatch pattern used by compute modules.
 
+## Simulation math APIs
+
+Keep new C entry points in the owning module. Declare the explicit i8 symbol in its public header so cmake/MatXInteger.cmake generates i4 and neutral aliases. The shared C++ numeric helpers in core/src/matx_numeric.hpp are private. Cover new numerical paths in tests/test_advanced.cpp and exercise installed interfaces in tests/sdk/consumer.cpp.
+
 ## Testing Guidelines
 
 Tests use GoogleTest. Add new coverage in `tests/test_<area>.cpp` and use descriptive `TEST(suite, case)` names such as `TEST(core_dense, create_destroy)`. Cover both real and complex variants when changing numeric APIs, and include backend-not-supported expectations where optional backends may differ. Run `ctest --test-dir build --output-on-failure` before submitting.

@@ -2,6 +2,7 @@ project (matx_tests CXX)
 
 add_executable(${PROJECT_NAME}
   main.cpp
+  test_advanced.cpp
   test_core_dense.cpp
   test_core_vec.cpp
   test_core_math.cpp

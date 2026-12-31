@@ -1,6 +1,7 @@
 ﻿project (matx_sparse_blas C)
 
 add_library(${PROJECT_NAME}
+  src/matx_sparse_edit.cpp
   src/matx_compressed.cpp
   src/matx_sparse_blas_backend.c
   src/matx_native.c

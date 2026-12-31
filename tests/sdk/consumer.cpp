@@ -4,6 +4,10 @@
 #include <matx/matx_sparse_compute.h>
 #include <matx/matx_dense_solve.h>
 #include <matx/matx_sparse_solve.h>
+#include <matx/matx_phasor.h>
+#include <matx/matx_sparse_edit.h>
+#include <matx/matx_eigs.h>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 
@@ -33,6 +37,22 @@ int main()
             matx_sparse_optimize_d(&sp,a) || matx_sparse_update_values_d(a,updated,2) ||
             matx_sptrsm_coo_d(&sp,MATX_LOWER,MATX_NO_TRANS,MATX_NON_UNIT_DIAG,a,rhs)) return 7;
         if (data[0]!=2 || data[1]!=3 || data[2]!=3 || data[3]!=5) return 8;
+        matx_sparse_pattern_t pattern{};
+        matx_linear_operator_d_t op{};
+        matx_eigs_options_t options{1,2,0,1e-10,MATX_EIG_LR,{},false};
+        matx_eigs_result_t info{};
+        matx_complex_d_t lambda{};
+        double residual{};
+        matx_vec_d_t v{};
+        if (matx_sparse_pattern_create_d(a,&pattern) ||
+            matx_operator_from_coo_d(a,&op) ||
+            matx_operator_eigs_d(op,&options,&lambda,nullptr,&residual,&info) ||
+            std::abs(lambda.real-4)>1e-10 || info.converged!=1 ||
+            matx_vec_d_wrap(&alloc,&v,2,1,updated) ||
+            matx_vec_reciprocal_d(v,v) || updated[0]!=0.25) return 9;
+        matx_vec_d_destroy(&alloc,v);
+        matx_sparse_pattern_destroy(&pattern);
+        matx_operator_destroy_d(&op);
         matx_dense_d_destroy(&alloc,rhs);
         matx_coo_sparse_d_destroy(&alloc,a);
     }
