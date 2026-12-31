@@ -8,6 +8,11 @@
 #include <matx/matx_sparse_edit.h>
 #include <matx/matx_eigs.h>
 #include <matx/matx_simulation.h>
+#include <matx/matx_signal.h>
+#include <matx/matx_control.h>
+#include <matx/matx_optimization.h>
+#include <matx/matx_reduction.h>
+#include <matx/matx_block_sparse.h>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -69,6 +74,19 @@ int main()
                 std::abs(result[0]-0.5)>1e-12 || std::abs(result[1]-2)>1e-12) return 12;
             matx_sparse_decomp_destroy_d(&qr);
         } else if (status != MATX_ERR_NOT_SUPPORTED) return 13;
+        double coeff=-1, unit=1, answer=0;
+        matx_complex_d_t bins[2]{};
+        matx_int_t rank=0;
+        matx_ls_result_t ls_info{};
+        matx_bsr_d_t blocks{};
+        if (matx_lyapunov_d(1,&coeff,&unit,&answer) || std::abs(answer-0.5)>1e-12 ||
+            matx_rfft_d(2,vals,bins) || bins[0].real!=6 ||
+            matx_weighted_lstsq_d(1,1,&unit,&coeff,nullptr,&answer,&rank) || rank!=1 ||
+            matx_lsmr_d(op,vals,1e-10,10,result,&ls_info) || !ls_info.converged ||
+            matx_bsr_create_d(a,2,&blocks) ||
+            matx_spmv_bsr_d(1,blocks,result,0,result) ||
+            std::abs(result[0]-2)>1e-9 || std::abs(result[1]-4)>1e-9) return 14;
+        matx_bsr_destroy_d(&blocks);
         matx_vec_d_destroy(&alloc,v);
         matx_sparse_pattern_destroy(&pattern);
         matx_operator_destroy_d(&op);

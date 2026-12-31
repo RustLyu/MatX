@@ -36,12 +36,13 @@ flowchart TD
     vec_blas & dense_blas --> BLAS[MatX::BLAS]
     dense_solve & dense_blas --> LAPACK[MatX::LAPACK]
     sparse_solve --> dense_solve
+    dense_solve --> dense_blas
     LAPACK --> BLAS
     BLAS --> provider{One provider and integer ABI per build}
     provider -.-> OpenBLAS
     provider -.-> AOCL[BLIS + libFLAME]
     provider -.-> Netlib
-    sparse_blas --> sparse_ops[COO / CSR / CSC]
+    sparse_blas --> sparse_ops[COO / CSR / CSC / BSR]
     sparse_ops --> sparse_provider{One sparse provider per build}
     sparse_provider -.-> GraphBLAS
     sparse_provider -.-> AOCL_Sparse[AOCL-Sparse]
@@ -516,6 +517,120 @@ callbacks free of irreversible state changes. A single optional scalar event
 stops integration at a detected zero or sign change using bisection. Crossings
 within one half step that leave both endpoint signs unchanged may be missed.
 Use a suitable maximum integration interval for closely spaced events.
+
+### Control, signals, optimization and reduction
+
+Use width-neutral function names with `matx_int_t` dimensions. All raw matrix
+arguments below use column-major order except the interiors of BSR blocks.
+The new interfaces are installed with their owning modules.
+
+| Header under `matx/` | Link target | Purpose |
+| --- | --- | --- |
+| `matx_control.h` | `MatX::matx_dense_solve` | Control equations, matrix functions, frequency response and balanced truncation |
+| `matx_optimization.h` | `MatX::matx_dense_solve` | Real linear and nonlinear least squares, bounded minimization |
+| `matx_signal.h` | `MatX::matx_vec_blas` | FFT, interpolation, roots, quadrature and structured matrices |
+| `matx_reduction.h` | `MatX::matx_sparse_solve` | Krylov bases, projection, iterative least squares, truncated SVD and sensitivities |
+| `matx_block_sparse.h` | `MatX::matx_sparse_blas` | Block sparse row storage and products |
+
+#### Control equations and frequency response
+
+The control routines accept real (`_d`) or complex (`_z`) data. H denotes
+conjugate transpose. Matrix square roots, logarithms and frequency responses
+always return complex values.
+
+| Function family | Equation or output |
+| --- | --- |
+| `matx_sylvester` | AX + XB = C, with X of shape m by n |
+| `matx_lyapunov` | AX + XA^H + Q = 0 |
+| `matx_discrete_lyapunov` | AXA^H - X + Q = 0 |
+| `matx_care` | A^H X + XA - XB inv(R) B^H X + Q = 0 |
+| `matx_dare` | A^H XA - X - A^H XB inv(R + B^H XB) B^H XA + Q = 0 |
+| `matx_frequency_response` | C inv(i omega E - A) B + D |
+| `matx_sqrtm`, `matx_logm` | Schur-based square root and principal logarithm |
+
+For n states, m inputs and p outputs, A and E are n by n, B is n by m,
+C is p by n and D is p by m. Use NULL for identity E or zero D. Frequencies
+are angular frequencies in rad/s. Output is a sequence of p by m matrices
+in input frequency order. A singular shifted system fails the whole call.
+
+```c
+#include <matx/matx_control.h>
+
+matx_status_t sweep(matx_complex_d_t response[3])
+{
+    double a = -2.0, b = 1.0, c = 2.0;
+    double omega[] = {0.0, 2.0, 20.0};
+    return matx_frequency_response_d(1, 1, 1, &a, &b, &c, NULL, NULL,
+                                     3, omega, response);
+}
+```
+
+Riccati routines require Hermitian Q and positive definite R. They use the
+stable invariant subspace of a Hamiltonian matrix or a symplectic pencil,
+return X and an m by n gain K for feedback u = -Kx, and check the residual
+and closed-loop spectrum. The principal logarithm excludes eigenvalues on
+the nonpositive real axis. Square root evaluation can fail for a singular
+triangular recurrence.
+
+For a stable continuous-time system, `matx_balanced_truncation_d` computes
+both Gramians, returns n Hankel singular values in descending order and fills
+Ar (r by r), Br (r by m) and Cr (p by r). Keep D unchanged. Choose r no
+larger than the numerical Hankel rank. This path uses dense storage.
+
+#### Krylov and operator routines
+
+Pass an operator created by `matx_operator_from_coo_d`, a Schur operator or
+a callback. The following functions also support complex operators.
+
+- Arnoldi accepts a square operator. Lanczos assumes a Hermitian operator.
+  Both use reorthogonalization. The returned actual dimension may be smaller
+  than the requested order at invariant subspace breakdown. The projected
+  matrix retains the requested leading dimension. Use the first actual basis
+  columns in `matx_project_model_d` to compute V^H A V, V^H B and C V.
+- LSQR and LSMR accept rectangular operators. Supply transpose actions for
+  real data and adjoint actions for complex data. Both start at zero and
+  report the norms of r = Ax - b and A^H r. Either residual reaching its
+  relative threshold is sufficient for convergence.
+- `matx_svds_d` uses block subspace iteration and a projected SVD. Choose
+  k <= subspace <= min(m,n). It returns the largest k positive singular
+  values, columns of U and V, and relative two-sided residuals. Clustered
+  spectra may need additional basis vectors or iterations.
+- `matx_operator_phi_multiply_d` applies phi_k(tA) to a vector via an
+  augmented exponential. Order zero gives the exponential action.
+- `matx_solve_sensitivity_d` solves A dx = db - dA x using an existing LU
+  and a derivative operator. NULL db means zero. `matx_solve_adjoint_d`
+  solves A^H y = g. The LU backend must support the requested solve mode.
+
+#### Optimization and signal processing
+
+Weighted least squares minimizes the sum of w_i times squared residuals.
+Supply nonnegative weights or NULL for unit weights. The SVD solve reports
+numerical rank. Equality-constrained least squares uses Cx = d with p
+independent constraints and full column rank of the stacked system.
+The BFGS and Levenberg-Marquardt interfaces take a feasible initial vector
+and optional lower and upper bounds. Callbacks supply a real objective and
+gradient, or m residuals and an m by n Jacobian. On success x is updated.
+On iteration failure inspect the result structure for the last objective
+and projected gradient norm.
+
+FFT uses a negative forward exponent with no scaling and divides by n on
+inverse. Real transforms store floor(n/2)+1 bins. DC and the even-length
+Nyquist bin must have zero imaginary parts. Non-power-of-two lengths use
+Bluestein convolution. Interpolation requires strictly increasing samples
+and rejects out-of-domain queries. Choose linear, natural cubic or PCHIP.
+Bisection and Brent require a sign bracket. Secant uses two starting points.
+Quadrature offers composite trapezoid, Simpson with even panel count, and
+eight-point Gauss-Legendre per panel. Toeplitz and Hankel arrays must agree
+at their shared corner. Vandermonde columns start at exponent zero.
+
+#### Block sparse matrices
+
+`matx_bsr_create_d` converts COO into an owned snapshot. Initialize the output
+handle to NULL. Duplicate entries add, edge blocks are zero padded, and each
+square block is row-major. `matx_bsr_view_d` exposes borrowed offsets, column
+indices and values until `matx_bsr_destroy_d`. SpMV and SpMM use portable
+block kernels and support in-place right-hand sides. Multiple RHS vectors
+are contiguous columns. Complex variants use the same layout.
 
 ### Dense solve
 Factor + solve and one-shot solve for real and complex doubles. Eigenvalue solvers (`matx_syev_*`, `matx_geev_*`), QR factorization (`matx_qr_*`), determinant (`matx_det_dense_*`), condition number (`matx_cond_dense_*`).

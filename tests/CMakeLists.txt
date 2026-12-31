@@ -4,6 +4,7 @@ add_executable(${PROJECT_NAME}
   main.cpp
   test_advanced.cpp
   test_simulation.cpp
+  test_control.cpp
   test_core_dense.cpp
   test_core_vec.cpp
   test_core_math.cpp

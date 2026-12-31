@@ -1,6 +1,8 @@
 ﻿project (matx_dense_solve C)
 
 add_library(${PROJECT_NAME}
+  src/matx_control.cpp
+  src/matx_optimization.cpp
   src/matx_cblas_solve_backend.c
   src/matx_cblas_stub.c
 )
@@ -29,7 +31,7 @@ target_compile_definitions(${PROJECT_NAME}
 )
 
 target_compile_definitions(${PROJECT_NAME} PRIVATE MATX_ENABLE_NETLIB=$<BOOL:${MATX_ENABLE_NETLIB}>)
-target_link_libraries(${PROJECT_NAME} PRIVATE MatX::LAPACK)
+target_link_libraries(${PROJECT_NAME} PRIVATE MatX::LAPACK MatX::dense_blas)
 
 target_sources(${PROJECT_NAME}
   PUBLIC
