@@ -844,7 +844,7 @@ TEST(provider, parallel_spgemm_and_reuse)
     }
     auto repeat = [&]() -> matx_status_t {
         for (int step=0; step<24; ++step) {
-            if (step==12) std::this_thread::sleep_for(std::chrono::milliseconds(2));
+            if (step>=11 && step<=13) std::this_thread::sleep_for(std::chrono::milliseconds(2));
             auto status=matx_spgemm_numeric_batch_d(plan,3,a.nnz,v.data(),0,a.nnz,v.data(),0,
                                                    result.nnz,batch.data(),result.nnz);
             if (status!=MATX_OK) return status;
@@ -855,7 +855,7 @@ TEST(provider, parallel_spgemm_and_reuse)
         return MATX_OK;
     };
     for (int t : {1,2,5,8}) {
-        for (int spin : {0,200}) {
+        for (int spin : {0,1,200}) {
             std::fill(batch.begin(),batch.end(),-99.);
             auto status=matx_spgemm_run_team(t,nullptr,spin,[](void* ctx) {
                 return (*static_cast<decltype(repeat)*>(ctx))();

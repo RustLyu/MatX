@@ -278,9 +278,12 @@ The default APIs outside this scope continue to use normal scheduling.
   Changing the thread policy inside the callback returns an error.
 - Set spin_us to zero for passive waiting. Values 1 to 10000 bound the
   initial busy wait per handoff in microseconds before parking. Short waits
-  can reduce wakeups at the cost of CPU time. This provides no deadline
-  guarantee. Amortize startup over several calls and avoid oversubscribing
-  the machine with concurrent teams.
+  can reduce wakeups at the cost of CPU time. After two consecutive idle
+  waits exceed their spin windows by at least 1 ms, the worker limits its next idle spin
+  to one eighth of the budget (rounded up). The first short handoff
+  restores the full budget. Completion waits retain the configured limit.
+  This provides no deadline guarantee. Amortize startup over several calls
+  and avoid oversubscribing the machine with concurrent teams.
 - A rank keeps the same row range across repeated evaluations for a given
   plan and team size. Numeric partition cuts prefer multiples of eight
   output entries within eight rows and 1% of nominal per-rank work.
@@ -667,6 +670,33 @@ nonlinear equations stack the real and imaginary parts in a real system.
   GMRES. The other three use dense Jacobians. Fixed-point and depth-one
   Anderson iteration take the map g(x) instead. `matx_continuation_d` solves
   at equally spaced parameter values, starting with the initial parameter.
+
+#### Repeated sparse Newton solves
+
+For fixed topology, create one plan per simultaneous solve. Creation copies
+the square COO coordinates and solver, and computes the column coloring.
+The input matrix can then be released. Keep the allocator context alive.
+The plan retains work vectors and LU symbolic information across calls.
+Every correction uses a fresh numeric Jacobian and tries refactorization
+when available. If that fails, it retries with a full factorization.
+
+```c
+matx_sparse_newton_plan_d_t plan = NULL;
+matx_nonlinear_result_t info;
+matx_status_t status = matx_sparse_newton_plan_create_d(&solver, pattern, &plan);
+for (int k = 0; status == MATX_OK && k < steps; ++k) {
+    status = matx_sparse_newton_plan_solve_d(plan, residual, NULL,
+                                            &loads[k], x, NULL, &info);
+}
+matx_sparse_newton_plan_destroy_d(&plan);
+```
+
+Pass a `matx_sparse_jacobian_d_t` instead of the first `NULL` to supply
+analytic derivatives. Fill all `nnz` values in the original COO order,
+including explicit zeros. The residual and Jacobian share the context.
+Use Newton or damped Newton. A failed step leaves `x` unchanged. Rebuild
+the plan if the coordinates change. See [newton_steps.cpp](benchmarks/newton_steps.cpp)
+for a complete example with changing active power injections.
 
 #### ODE and DAE steps
 

@@ -393,3 +393,126 @@ TEST(simulation, adaptive_retry_and_event_tolerance)
         MATX_ERR_INTERNAL);
     EXPECT_EQ(info.rejected, 0);
 }
+
+namespace
+{
+struct NewtonProbe {
+    matx_sparse_linsolve_vtable_t backend;
+    int factors = 0, updates = 0;
+    bool fail_update = false;
+};
+thread_local NewtonProbe probe;
+
+matx_status_t scaled_residual(void* ctx, I, const double* x, double* r)
+{
+    double a = *static_cast<double*>(ctx);
+    r[0] = a * x[0] + x[1] - 5;
+    r[1] = 2 * x[1] - 4;
+    return MATX_OK;
+}
+matx_status_t scaled_jac(void* ctx, I n, const double*, I nnz, double* values)
+{
+    if (n != 2 || nnz != 3)
+        return MATX_ERR_INVALID_ARG;
+    values[0] = 1;
+    values[1] = 2;
+    values[2] = *static_cast<double*>(ctx);
+    return MATX_OK;
+}
+} // namespace
+
+TEST(simulation, sparse_newton_plan_reuses_symbolic_and_recovers)
+{
+    auto ls = matx_sparse_linsolve_by_type(MATX_LINSOLVE_BACKEND_SUITESPARSE_KLU, matx_alloc_default());
+    matx_sparse_newton_plan_d_t plan{};
+    {
+        I rows[]{0, 1, 0}, cols[]{1, 1, 0};
+        double values[]{9, 8, 7};
+        Data m(2, 2, 3, rows, cols, values);
+        auto unsupported = ls;
+        unsupported.vt.solve_ex_d = nullptr;
+        ASSERT_EQ(matx_sparse_newton_plan_create_d(&unsupported, m.a, &plan), MATX_ERR_NOT_SUPPORTED);
+        if (!ls.vt.solve_ex_d || !ls.vt.refactor_csc_d_i8)
+            return;
+        probe = NewtonProbe{ls.vt};
+        ls.vt.factor_csc_d_i8 = [](const matx_alloc_t* alloc, matx_coo_d_t a, matx_factor_sparse_d_t* f) {
+            ++probe.factors;
+            return probe.backend.factor_csc_d_i8(alloc, a, f);
+        };
+        ls.vt.refactor_csc_d_i8 = [](const matx_alloc_t* alloc, matx_coo_d_t a, matx_factor_sparse_d_t* f) {
+            ++probe.updates;
+            if (probe.fail_update)
+                return MATX_ERR_INTERNAL;
+            return probe.backend.refactor_csc_d_i8(alloc, a, f);
+        };
+        ASSERT_EQ(matx_sparse_newton_plan_create_d(&ls, m.a, &plan), MATX_OK);
+        EXPECT_EQ(matx_sparse_newton_plan_create_d(&ls, m.a, &plan), MATX_ERR_INVALID_ARG);
+    }
+    ls = {};
+    matx_nonlinear_result_t info{};
+    double x[]{0, 0}, a = 3;
+    ASSERT_EQ(matx_sparse_newton_plan_solve_d(plan, scaled_residual, scaled_jac, &a, x, nullptr, &info), MATX_OK);
+    EXPECT_EQ(info.evaluations, 2);
+    EXPECT_NEAR(x[0], 1, 1e-12);
+    EXPECT_NEAR(x[1], 2, 1e-12);
+    EXPECT_EQ(probe.factors, 1);
+    EXPECT_EQ(probe.updates, 0);
+    a = 6;
+    ASSERT_EQ(matx_sparse_newton_plan_solve_d(plan, scaled_residual, nullptr, &a, x, nullptr, &info), MATX_OK);
+    EXPECT_NEAR(x[0], .5, 1e-9);
+    EXPECT_EQ(probe.factors, 1);
+    EXPECT_EQ(probe.updates, 1);
+    a = 12;
+    auto fail = [](void*, I, const double*, I, double*) { return MATX_ERR_INVALID_ARG; };
+    EXPECT_EQ(matx_sparse_newton_plan_solve_d(plan, scaled_residual, fail, &a, x, nullptr, &info),
+              MATX_ERR_INVALID_ARG);
+    EXPECT_NEAR(x[0], .5, 1e-9);
+    probe.fail_update = true;
+    ASSERT_EQ(matx_sparse_newton_plan_solve_d(plan, scaled_residual, scaled_jac, &a, x, nullptr, &info), MATX_OK);
+    EXPECT_EQ(probe.factors, 2);
+    EXPECT_EQ(probe.updates, 2);
+    EXPECT_NEAR(x[0], .25, 1e-12);
+    ASSERT_EQ(matx_sparse_newton_plan_destroy_d(&plan), MATX_OK);
+    EXPECT_TRUE(!plan);
+    EXPECT_EQ(matx_sparse_newton_plan_destroy_d(&plan), MATX_OK);
+}
+
+TEST(simulation, sparse_newton_plan_without_refactor)
+{
+    I rows[]{0, 1};
+    double values[]{1, 1};
+    Data m(2, 2, 2, rows, rows, values);
+    auto ls = matx_sparse_linsolve_default(m.alloc);
+    if (!ls.vt.solve_ex_d)
+        return;
+    ls.vt.refactor_csc_d_i8 = nullptr;
+    matx_sparse_newton_plan_d_t plan{};
+    I repeated[]{0, 0};
+    Data invalid(2, 2, 2, repeated, repeated, values);
+    EXPECT_EQ(matx_sparse_newton_plan_create_d(&ls, invalid.a, &plan), MATX_ERR_INVALID_ARG);
+    EXPECT_TRUE(!plan);
+    ASSERT_EQ(matx_sparse_newton_plan_create_d(&ls, m.a, &plan), MATX_OK);
+    matx_nonlinear_result_t info{};
+    double x[]{1, 2};
+    matx_nonlinear_options_t options{};
+    ASSERT_EQ(matx_nonlinear_options_default(&options), MATX_OK);
+    options.max_iterations = 1;
+    EXPECT_EQ(matx_sparse_newton_plan_solve_d(plan, system_f, nullptr, nullptr, x, &options, &info),
+              MATX_ERR_INTERNAL);
+    EXPECT_TRUE(!info.converged);
+    EXPECT_EQ(x[0], 1.);
+    EXPECT_EQ(x[1], 2.);
+    auto invalid_jac = [](void*, I, const double*, I, double* vals) {
+        vals[0] = NAN;
+        vals[1] = 1;
+        return MATX_OK;
+    };
+    EXPECT_EQ(matx_sparse_newton_plan_solve_d(plan, system_f, invalid_jac, nullptr, x, nullptr, &info),
+              MATX_ERR_INTERNAL);
+    ASSERT_EQ(matx_sparse_newton_plan_solve_d(plan, system_f, nullptr, nullptr, x, nullptr, &info), MATX_OK);
+    EXPECT_TRUE(info.converged);
+    EXPECT_NEAR(x[0], std::sqrt(2.), 1e-8);
+    EXPECT_NEAR(x[1], std::sqrt(3.), 1e-8);
+    EXPECT_EQ(m.a->values[0], 1.);
+    ASSERT_EQ(matx_sparse_newton_plan_destroy_d(&plan), MATX_OK);
+}

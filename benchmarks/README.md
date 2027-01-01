@@ -165,3 +165,38 @@ checks the known solution after each series. Disabled backends are skipped.
 For accuracy-sensitive real dense solves, `matx_solve_dense_d_i8_refined`
 tries up to three LU corrections and can return componentwise backward error.
 Use `matx_cond_dense_d_i8` separately when sensitivity to input error matters.
+
+## Persistent SpGEMM and repeated Newton solves
+
+Enable `MATX_BUILD_BENCHMARKS`, `MATX_SPARSE_OPENMP` and SuiteSparse.
+The two programs print CSV. Exit code 77 indicates an unavailable backend
+or team configuration.
+
+~~~sh
+cmake --build build-verify --target matx_spgemm_latency matx_newton_steps -j4
+export OPENBLAS_NUM_THREADS=1
+build-verify/benchmarks/matx_spgemm_latency
+build-verify/benchmarks/matx_spgemm_latency --gap
+build-verify/benchmarks/matx_newton_steps
+build-verify/benchmarks/matx_newton_steps --power-flow
+~~~
+
+- SpGEMM squares a 4096-row complex periodic stencil with a fixed CSR plan,
+  four unbound threads and spin limits of 0, 20 and 200 microseconds. Each
+  series warms up 50 calls, then times 5000 consecutive calls or 500 calls
+  separated by 2 ms sleeps. Timings exclude sleeps and team creation.
+  Linux process CPU usage (100% per core) and context switches include the
+  gaps. Other platforms report -1 for both. Percentiles use nearest ranks,
+  so P99.9 equals the maximum in gap mode. The final product is checked
+  against the exact stencil square. Run alternating builds on an idle host
+  and compare several rounds, including counts above 1 ms.
+- Newton compares the existing one-shot API, a reusable plan with colored
+  differences, and a plan with an analytic COO Jacobian. Each uses KLU on
+  2048 unknowns, five warm-up steps and 100 timed steps, with the previous
+  solution as initial state. Each timed call includes residuals, Jacobian
+  updates, factorization, correction and damping. Setup and input generation
+  are separate. The default problem is a ring with cubic shunts. The
+  `--power-flow` variant solves active power balance on a synthetic lossless
+  ring with unit voltages and a line from each bus to the reference bus.
+  Injections come from known changing angles. Both examples check every
+  solution against its known target with an absolute tolerance of 1e-8.

@@ -12,33 +12,57 @@
 namespace matx_product
 {
 // Each rank has one producer and one consumer. The alternating state
-// transfers ownership of both the command and its result. The mutex
-// closes the gap between the last spin check and parking on the CV.
+// transfers ownership of both the command and its result. A passive waiter marks
+// the current phase before parking. The peer can still observe that phase
+// while it owns the command, and only has to notify a parked waiter.
+// Spinning teams use the CV path to avoid a second spin inside atomic::wait.
 class ResidentTeam
 {
-    enum State { Starting, Idle, Run, Stop };
+    enum State : unsigned { Starting, Idle, Run, Stop };
+    static constexpr unsigned parked = 4;
     struct alignas(64) Lane {
-        std::atomic<State> state{Starting};
+        std::atomic<unsigned> state{Starting};
         std::mutex mutex;
         std::condition_variable cv;
         std::thread thread;
+        bool passive = false;
         std::exception_ptr error;
 
         void publish(State next)
         {
+            if (passive) {
+                if (state.exchange(next, std::memory_order_release) & parked)
+                    state.notify_one();
+                return;
+            }
             std::lock_guard<std::mutex> lock(mutex);
             state.store(next, std::memory_order_release);
             cv.notify_one();
         }
-        State await_change(State from, int spin_us)
+        State await_change(State from, int spin_us, int* long_gaps = nullptr)
         {
-            auto load = [&] { return state.load(std::memory_order_acquire); };
+            auto load = [&] { return State(state.load(std::memory_order_acquire) & ~parked); };
+            // Only workers shorten idle waits after consecutive long gaps.
+            // A hot handoff restores the full budget. Completion waits never adapt.
+            int gaps = long_gaps ? *long_gaps : 0;
+            if (long_gaps)
+                *long_gaps = 0;
             State next = load();
             if (next != from)
                 return next;
-            if (spin_us) {
-                using Clock = std::chrono::steady_clock;
-                const auto until = Clock::now() + std::chrono::microseconds(spin_us);
+            if (passive) {
+                // Only the peer can advance this phase. If it won the race
+                // we must not park, even if its notification already passed.
+                unsigned expected = from;
+                if (state.compare_exchange_strong(expected, from | parked, std::memory_order_relaxed))
+                    state.wait(from | parked, std::memory_order_relaxed);
+                return load();
+            }
+            const int budget = gaps >= 2 ? (spin_us + 7) / 8 : spin_us;
+            using Clock = std::chrono::steady_clock;
+            Clock::time_point until{};
+            if (budget) {
+                until = Clock::now() + std::chrono::microseconds(budget);
                 do {
                     for (int i = 0; i < 32; ++i) {
                         next = load();
@@ -52,6 +76,8 @@ class ResidentTeam
             }
             std::unique_lock<std::mutex> lock(mutex);
             cv.wait(lock, [&] { return load() != from; });
+            if (long_gaps && Clock::now() - until >= std::chrono::milliseconds(1))
+                *long_gaps = gaps < 2 ? gaps + 1 : 2;
             return load();
         }
     };
@@ -66,11 +92,13 @@ class ResidentTeam
     {
         for (int rank = 1; rank < cfg.threads; ++rank) {
             Lane& lane = lanes[rank];
+            lane.passive = spin == 0;
             lane.thread = std::thread([this, rank, cpu = cfg.bind ? cfg.cpus[rank] : -1] {
                 ScopedCpu affinity(cpu);
                 auto& slot = lanes[rank];
                 slot.publish(Idle);
-                while (slot.await_change(Idle, spin) == Run) {
+                int long_gaps = 0;
+                while (slot.await_change(Idle, spin, &long_gaps) == Run) {
                     try {
                         invoke(task, rank);
                     } catch (...) {

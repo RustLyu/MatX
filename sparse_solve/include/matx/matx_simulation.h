@@ -79,6 +79,22 @@ MATX_SPARSE_SOLVE_API matx_status_t matx_sparse_newton_d_i8(const matx_sparse_li
                                                             void* ctx, double* x,
                                                             const matx_nonlinear_options_t* options,
                                                             matx_nonlinear_result_t* info);
+/* Reusable real Newton plan. Creation copies the solver and square COO pattern
+ * (no duplicate coordinates). Keep the allocator context alive until destruction.
+ * Use a separate plan for concurrent solves and recreate it on topology changes.
+ * Initialize *out to NULL. Destroy clears the handle.
+ * jac may be NULL for colored central differences. Otherwise write one value
+ * per original COO entry, in input order, using the same context as fn.
+ * Each correction refreshes the numeric factor. Only convergence commits x. */
+typedef struct matx_sparse_newton_plan_d_i8* matx_sparse_newton_plan_d_i8_t;
+typedef matx_status_t (*matx_sparse_jacobian_d_i8_t)(void* ctx, matx_int_t n, const double* x,
+                                                      matx_int_t nnz, double* values);
+MATX_SPARSE_SOLVE_API matx_status_t matx_sparse_newton_plan_create_d_i8(
+    const matx_sparse_linsolve_t* ls, matx_coo_d_i8_t pattern, matx_sparse_newton_plan_d_i8_t* out);
+MATX_SPARSE_SOLVE_API matx_status_t matx_sparse_newton_plan_solve_d_i8(
+    matx_sparse_newton_plan_d_i8_t plan, matx_function_d_t fn, matx_sparse_jacobian_d_i8_t jac,
+    void* ctx, double* x, const matx_nonlinear_options_t* options, matx_nonlinear_result_t* info);
+MATX_SPARSE_SOLVE_API matx_status_t matx_sparse_newton_plan_destroy_d_i8(matx_sparse_newton_plan_d_i8_t* plan);
 MATX_SPARSE_SOLVE_API matx_status_t matx_continuation_d_i8(matx_int_t n, matx_parametric_d_t fn, void* ctx,
                                                            double start, double end, matx_int_t steps,
                                                            double* x, const matx_nonlinear_options_t* options,

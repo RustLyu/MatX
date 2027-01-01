@@ -62,6 +62,20 @@ int main()
             matx_sparse_optimize_d(&sp,a) || matx_sparse_update_values_d(a,updated,2) ||
             matx_sptrsm_coo_d(&sp,MATX_LOWER,MATX_NO_TRANS,MATX_NON_UNIT_DIAG,a,rhs)) return 7;
         if (data[0]!=2 || data[1]!=3 || data[2]!=3 || data[3]!=5) return 8;
+        if (sparse.vt.solve_ex_d) {
+            matx_sparse_newton_plan_d_t plan{};
+            matx_nonlinear_result_t result{};
+            double x[]{0, 0};
+            auto residual = [](void*, matx_int_t, const double* u, double* y) {
+                y[0] = u[0] - 1;
+                y[1] = u[1] - 2;
+                return MATX_OK;
+            };
+            if (matx_sparse_newton_plan_create_d(&sparse,a,&plan) ||
+                matx_sparse_newton_plan_solve_d(plan,residual,nullptr,nullptr,x,nullptr,&result) ||
+                !result.converged || std::abs(x[1]-2)>1e-8 ||
+                matx_sparse_newton_plan_destroy_d(&plan) || plan) return 44;
+        }
         matx_sparse_pattern_t pattern{};
         matx_linear_operator_d_t op{};
         matx_eigs_options_t options{1,2,0,1e-10,MATX_EIG_LR,{},false};

@@ -3,6 +3,7 @@
 using namespace matx_numeric;
 #include "matx_correction.hpp"
 #include <numeric>
+#include <memory>
 #include <functional>
 namespace
 {
@@ -145,6 +146,7 @@ matx_pattern_view_t view(matx_coo_d_t a)
 struct Coloring {
     std::vector<std::vector<I>> groups, slots;
     std::vector<I> colors;
+    Vec vals, y, z, u, v;
     matx_status_t init(matx_pattern_view_t p)
     {
         if (p.rows <= 0 || p.cols <= 0 || !indices(p.nnz, p.row, p.rows) || !indices(p.nnz, p.col, p.cols))
@@ -179,7 +181,10 @@ struct Coloring {
     }
     matx_status_t fill(matx_coo_d_t a, const Fn& f, const Vec& x, double step)
     {
-        Vec vals(a->nnz), y(x.size()), z(x.size()), u = x, v = x;
+        vals.resize(a->nnz);
+        y.resize(x.size());
+        z.resize(x.size());
+        u = v = x;
         for (auto& group : groups) {
             for (I j : group) {
                 double h = delta(step, x[j]);
@@ -265,8 +270,11 @@ matx_status_t krylov(const Fn& f, const Vec& x, const Vec& rhs, const Options& o
     return finite_vec(dx) ? MATX_OK : MATX_ERR_INTERNAL;
 }
 using Correction = std::function<matx_status_t(const Fn&, const Vec&, const Vec&, Vec&)>;
+struct Iterates {
+    Vec x, r, dx, u, v;
+};
 matx_status_t nonlinear(I n, const Fn& fn, matx_function_d_t jac, void* ctx, double* data, const Options& o,
-                        Info& info, const Correction& custom = {})
+                        Info& info, const Correction& custom = {}, Iterates* reuse = nullptr)
 {
     info = {};
     if (!options_ok(o))
@@ -282,7 +290,14 @@ matx_status_t nonlinear(I n, const Fn& fn, matx_function_d_t jac, void* ctx, dou
                 v[i] -= u[i];
         return rc;
     };
-    Vec x(data, data + n), r(n), dx(n), u(n), v(n), prev, old, j;
+    Iterates local;
+    auto& [x, r, dx, u, v] = reuse ? *reuse : local;
+    x.assign(data, data + n);
+    r.resize(n);
+    dx.resize(n);
+    u.resize(n);
+    v.resize(n);
+    Vec prev, old, j;
     auto rc = evaluate(f, x, r);
     if (rc != MATX_OK)
         return rc;
@@ -374,45 +389,64 @@ matx_status_t nonlinear(I n, const Fn& fn, matx_function_d_t jac, void* ctx, dou
     }
     return MATX_ERR_INTERNAL;
 }
-struct SparseLU {
-    const matx_sparse_linsolve_t* ls;
+struct NewtonWork {
+    matx_sparse_linsolve_t solver;
     matx_factor_sparse_d_t factor{};
-    ~SparseLU()
+    Coloring coloring;
+    Iterates iterates;
+
+    explicit NewtonWork(const matx_sparse_linsolve_t& ls) : solver(ls) {}
+    NewtonWork(const NewtonWork&) = delete;
+    NewtonWork& operator=(const NewtonWork&) = delete;
+    void reset()
     {
         if (factor.reserved)
-            matx_factor_csc_d_destroy(ls, &factor);
+            matx_factor_csc_d_destroy(&solver, &factor);
+        factor = {};
+    }
+    ~NewtonWork() { reset(); }
+
+    matx_status_t correct(matx_coo_d_t a, Vec& dx)
+    {
+        auto rc = MATX_ERR_NOT_SUPPORTED;
+        if (factor.reserved && solver.vt.refactor_csc_d_i8)
+            rc = matx_refactor_csc_d(&solver, a, &factor);
+        if (rc != MATX_OK) {
+            reset();
+            rc = matx_factor_csc_d(&solver, a, &factor);
+        }
+        if (rc == MATX_OK)
+            rc = matx_solve_csc_d_factor_mrhs(&solver, &factor, MATX_NO_TRANS, a->nrows, 1,
+                                              dx.data(), dx.data());
+        if (rc != MATX_OK)
+            reset();
+        return rc;
+    }
+
+    matx_status_t solve(matx_coo_d_t a, matx_function_d_t fn, matx_sparse_jacobian_d_t jac,
+                        void* ctx, double* x, const Options& o, Info* info)
+    {
+        if (!fn || !x || !info || (o.method != MATX_NEWTON && o.method != MATX_DAMPED_NEWTON))
+            return MATX_ERR_INVALID_ARG;
+        Correction step = [&](const Fn& f, const Vec& state, const Vec&, Vec& dx) -> matx_status_t {
+            if (jac) {
+                invalidate(a, false);
+                auto rc = jac(ctx, a->nrows, state.data(), a->nnz, a->values);
+                if (rc != MATX_OK)
+                    return rc;
+                for (I k = 0; k < a->nnz; ++k)
+                    if (!std::isfinite(a->values[k]))
+                        return MATX_ERR_INTERNAL;
+            } else {
+                auto rc = coloring.fill(a, f, state, o.fd_step);
+                if (rc != MATX_OK)
+                    return rc;
+            }
+            return correct(a, dx);
+        };
+        return nonlinear(a->nrows, bind_fn(fn, ctx, a->nrows), nullptr, nullptr, x, o, *info, step, &iterates);
     }
 };
-matx_status_t sparse_newton(const matx_sparse_linsolve_t* ls, matx_coo_d_t a, matx_function_d_t fn, void* ctx,
-                            double* x, const Options& o, Info* info)
-{
-    if (!ls || !matrix_ok(a) || a->nrows != a->ncols || !fn || !x || !info ||
-        (o.method != MATX_NEWTON && o.method != MATX_DAMPED_NEWTON))
-        return MATX_ERR_INVALID_ARG;
-    Coloring plan;
-    auto st = plan.init(view(a));
-    if (st != MATX_OK)
-        return st;
-    SparseLU lu{ls};
-    Correction step = [&](const Fn& f, const Vec& state, const Vec&, Vec& dx) {
-        auto rc = plan.fill(a, f, state, o.fd_step);
-        if (rc != MATX_OK)
-            return rc;
-        if (lu.factor.reserved && ls->vt.refactor_csc_d_i8)
-            rc = matx_refactor_csc_d(ls, a, &lu.factor);
-        else
-            rc = MATX_ERR_NOT_SUPPORTED;
-        if (rc != MATX_OK) {
-            if (lu.factor.reserved)
-                matx_factor_csc_d_destroy(ls, &lu.factor);
-            rc = matx_factor_csc_d(ls, a, &lu.factor);
-        }
-        if (rc != MATX_OK)
-            return rc;
-        return matx_solve_csc_d_factor_mrhs(ls, &lu.factor, MATX_NO_TRANS, a->nrows, 1, dx.data(), dx.data());
-    };
-    return nonlinear(a->nrows, bind_fn(fn, ctx, a->nrows), nullptr, nullptr, x, o, *info, step);
-}
 using Step = matx_step_options_t;
 Step step_defaults()
 {
@@ -781,6 +815,58 @@ matx_status_t integrate(I n, matx_dae_d_t fn, matx_dae_jac_d_t jac, void* ctx, m
 }
 } // namespace
 
+struct matx_sparse_newton_plan_d_i8 {
+    NewtonWork work;
+    matx_coo_d_t matrix{};
+    explicit matx_sparse_newton_plan_d_i8(const matx_sparse_linsolve_t& ls) : work(ls) {}
+    ~matx_sparse_newton_plan_d_i8()
+    {
+        work.reset();
+        if (matrix)
+            matx_coo_sparse_d_destroy(&work.solver.alloc, matrix);
+    }
+};
+
+matx_status_t matx_sparse_newton_plan_create_d_i8(const matx_sparse_linsolve_t* ls,
+                                                  matx_coo_d_t a, matx_sparse_newton_plan_d_t* out)
+{
+    return guarded([&]() -> matx_status_t {
+        if (!ls || !out || *out || !matrix_ok(a) || a->nrows != a->ncols)
+            return MATX_ERR_INVALID_ARG;
+        if (!ls->vt.factor_csc_d_i8 || !ls->vt.factor_csc_d_i8_destroy || !ls->vt.solve_ex_d)
+            return MATX_ERR_NOT_SUPPORTED;
+        auto plan = std::make_unique<matx_sparse_newton_plan_d_i8>(*ls);
+        auto rc = plan->work.coloring.init(view(a));
+        if (rc != MATX_OK)
+            return rc;
+        rc = matx_coo_sparse_d_create(&ls->alloc, &plan->matrix, a->nrows, a->ncols, a->nnz,
+                                      a->rows, a->columns, nullptr);
+        if (rc == MATX_OK)
+            *out = plan.release();
+        return rc;
+    });
+}
+
+matx_status_t matx_sparse_newton_plan_solve_d_i8(matx_sparse_newton_plan_d_t plan, matx_function_d_t fn,
+                                                 matx_sparse_jacobian_d_t jac, void* ctx, double* x,
+                                                 const Options* options, Info* info)
+{
+    return guarded([&]() -> matx_status_t {
+        if (!plan)
+            return MATX_ERR_INVALID_ARG;
+        return plan->work.solve(plan->matrix, fn, jac, ctx, x, options ? *options : defaults(), info);
+    });
+}
+
+matx_status_t matx_sparse_newton_plan_destroy_d_i8(matx_sparse_newton_plan_d_t* plan)
+{
+    if (!plan)
+        return MATX_ERR_INVALID_ARG;
+    delete *plan;
+    *plan = nullptr;
+    return MATX_OK;
+}
+
 matx_status_t matx_nonlinear_options_default_i8(matx_nonlinear_options_t* o)
 {
     return guarded([&]() -> matx_status_t {
@@ -889,7 +975,13 @@ matx_status_t matx_sparse_newton_d_i8(const matx_sparse_linsolve_t* ls, matx_coo
                                       const matx_nonlinear_options_t* options, matx_nonlinear_result_t* info)
 {
     return guarded([&]() -> matx_status_t {
-        return sparse_newton(ls, pattern, fn, ctx, x, options ? *options : defaults(), info);
+        if (!ls || !matrix_ok(pattern) || pattern->nrows != pattern->ncols || !fn || !x || !info)
+            return MATX_ERR_INVALID_ARG;
+        NewtonWork work(*ls);
+        auto rc = work.coloring.init(view(pattern));
+        if (rc != MATX_OK)
+            return rc;
+        return work.solve(pattern, fn, nullptr, ctx, x, options ? *options : defaults(), info);
     });
 }
 matx_status_t matx_continuation_d_i8(matx_int_t n, matx_parametric_d_t fn, void* ctx, double start,
